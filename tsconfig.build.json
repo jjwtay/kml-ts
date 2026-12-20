@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/kml22-gx/tsconfig.build.json" },
+    { "path": "packages/kml23/tsconfig.build.json" },
+    { "path": "packages/parser/tsconfig.build.json" }
+  ]
+}
