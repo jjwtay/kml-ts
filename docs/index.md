@@ -1,0 +1,32 @@
+---
+layout: home
+
+hero:
+  name: kml-ts
+  text: Typed KML for TypeScript
+  tagline: Types generated from the KML schemas, and a parser and builder that reads each document as the version it is.
+  actions:
+    - theme: brand
+      text: Get started
+      link: /guide/getting-started
+    - theme: alt
+      text: KML versions
+      link: /guide/versions
+    - theme: alt
+      text: View on GitHub
+      link: https://github.com/jjwtay/kml-ts
+
+features:
+  - title: Parse and build
+    details: parseKml reads a document as KML 2.2 with the gx extension or as KML 2.3, and tells you which. buildKml writes it back.
+    link: /packages/parser
+    linkText: "@kml-ts/parser"
+  - title: KML 2.3
+    details: Types for every element of OGC KML 2.3, generated from the schema.
+    link: /packages/kml23
+    linkText: "@kml-ts/kml23"
+  - title: KML 2.2 with gx
+    details: Types for OGC KML 2.2 with the Google gx extension elements where KML allows them.
+    link: /packages/kml22-gx
+    linkText: "@kml-ts/kml22-gx"
+---
