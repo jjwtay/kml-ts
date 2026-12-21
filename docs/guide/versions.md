@@ -32,6 +32,13 @@ The `gx` extension schema extends KML 2.2 only. A document that says
 `version="2.3"` is read with the 2.3 types, which have no `gx` elements, so
 `gx:` elements in it are left out of the result.
 
+## What a round trip keeps
+
+Parsing a document and building it again gives equivalent KML: the same
+elements, attributes and values in the same structure, though not always the
+same text. The [`@kml-ts/parser`](/packages/parser#round-trips) page lists
+what may be written differently, and the two cases that are not kept yet.
+
 ## Where the types come from
 
 The schemas are committed under `schemas/`, as published:

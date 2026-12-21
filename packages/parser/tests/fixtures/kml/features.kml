@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+  <Document>
+    <name>Feature details</name>
+    <atom:author><atom:name>A. Mapper</atom:name></atom:author>
+    <atom:link href="http://example.com/trip"/>
+    <Placemark>
+      <name>Viewpoint</name>
+      <address>1 Main Street</address>
+      <phoneNumber>+1 555 0100</phoneNumber>
+      <Snippet maxLines="1">Short text</Snippet>
+      <description>A place with a view.</description>
+      <LookAt>
+        <longitude>-122.08</longitude>
+        <latitude>37.42</latitude>
+        <altitude>0</altitude>
+        <heading>90</heading>
+        <tilt>45</tilt>
+        <range>1000</range>
+        <altitudeMode>relativeToGround</altitudeMode>
+      </LookAt>
+      <TimeSpan>
+        <begin>2020-01-01</begin>
+        <end>2020-12-31T23:59:59Z</end>
+      </TimeSpan>
+      <Region>
+        <LatLonAltBox>
+          <north>38</north>
+          <south>37</south>
+          <east>-122</east>
+          <west>-123</west>
+          <minAltitude>0</minAltitude>
+          <maxAltitude>500</maxAltitude>
+        </LatLonAltBox>
+        <Lod>
+          <minLodPixels>128</minLodPixels>
+          <maxLodPixels>-1</maxLodPixels>
+        </Lod>
+      </Region>
+      <ExtendedData>
+        <Data name="population">
+          <displayName>Population</displayName>
+          <value>1200</value>
+        </Data>
+        <Data name="note">
+          <value>windy</value>
+        </Data>
+      </ExtendedData>
+      <Point><coordinates>-122.08,37.42,0</coordinates></Point>
+    </Placemark>
+    <Placemark>
+      <name>From above</name>
+      <Camera>
+        <longitude>-122.08</longitude>
+        <latitude>37.42</latitude>
+        <altitude>5000</altitude>
+        <heading>0</heading>
+        <tilt>10</tilt>
+        <roll>0</roll>
+        <altitudeMode>absolute</altitudeMode>
+      </Camera>
+      <TimeStamp>
+        <when>2020-06-01T12:00:00Z</when>
+      </TimeStamp>
+    </Placemark>
+    <NetworkLink>
+      <name>More</name>
+      <refreshVisibility>false</refreshVisibility>
+      <flyToView>true</flyToView>
+      <Link>
+        <href>http://example.com/more.kml</href>
+        <refreshMode>onInterval</refreshMode>
+        <refreshInterval>60</refreshInterval>
+      </Link>
+    </NetworkLink>
+    <GroundOverlay>
+      <name>Map sheet</name>
+      <color>7fffffff</color>
+      <drawOrder>2</drawOrder>
+      <Icon><href>http://example.com/sheet.png</href></Icon>
+      <altitude>0</altitude>
+      <altitudeMode>clampToGround</altitudeMode>
+      <LatLonBox>
+        <north>38</north>
+        <south>37</south>
+        <east>-122</east>
+        <west>-123</west>
+        <rotation>15</rotation>
+      </LatLonBox>
+    </GroundOverlay>
+    <ScreenOverlay>
+      <name>Logo</name>
+      <Icon><href>http://example.com/logo.png</href></Icon>
+      <overlayXY x="0" y="1" xunits="fraction" yunits="fraction"/>
+      <screenXY x="10" y="10" xunits="pixels" yunits="insetPixels"/>
+      <size x="0" y="0" xunits="fraction" yunits="fraction"/>
+      <rotation>0</rotation>
+    </ScreenOverlay>
+  </Document>
+</kml>

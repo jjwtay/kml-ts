@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildKml, parseKml } from "../src/index.js";
 import { KML_22_GX, KML_22_GX_NAMESAKES, KML_23 } from "./fixtures/documents.js";
+import { withoutNamespaceDeclarations } from "./helpers/declarations.js";
 
 describe("buildKml", () => {
   it("writes a KML 2.2 document that parses back to the same value", () => {
@@ -30,13 +31,12 @@ describe("buildKml", () => {
     expect(parseKml(xml, adapter)).toEqual(document);
   });
 
-  // A 2.3 <kml> accepts attributes of other namespaces, and the generated
-  // parser keeps namespace declarations among them, so only the content is compared.
-  it("writes a KML 2.3 document that parses back as 2.3 with the same content", () => {
+  // A parsed 2.3 document keeps namespace declarations in otherAttributes, and a
+  // built one declares more of them, so the documents are compared without them.
+  it("writes a KML 2.3 document that parses back to the same value, declarations aside", () => {
     const document = parseKml(KML_23, adapter);
     const again = parseKml(buildKml(document, adapter), adapter);
-    expect(again.version).toBe("2.3");
-    expect(again.kml.AbstractFeatureGroup).toEqual(document.kml.AbstractFeatureGroup);
+    expect(withoutNamespaceDeclarations(again)).toEqual(withoutNamespaceDeclarations(document));
   });
 
   it("writes version 2.3 when a 2.3 document does not say its version", () => {

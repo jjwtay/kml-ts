@@ -63,6 +63,34 @@ const xml = buildKml(
 A 2.3 document whose `kml` has no `version` is written with `version="2.3"`,
 so that it is read as 2.3 again.
 
+## Round trips
+
+Parsing a document and building it again gives equivalent KML: every
+element, attribute and value is kept, in the same structure. Documents,
+folders, placemarks, geometries, styles and the rest come back exactly as they
+were. What may differ is how the XML is written:
+
+- Elements are written with the `kml:` prefix, and the namespaces are
+  declared on `<kml>`. Declarations the document does not need can be added
+  or repeated.
+- Booleans given as `1` and `0` are written as `true` and `false`.
+- Numbers are written in their shortest form: `1.50` as `1.5`.
+- Coordinates keep each tuple as written, with one space between tuples.
+- Child elements are written in the order of the KML schema.
+- A parsed KML 2.3 document has the namespace declarations of its elements in
+  their `otherAttributes`; ignore them when comparing documents.
+
+After one round trip the result is stable: parsing and building again gives
+exactly the same document.
+
+Two things are not kept yet:
+
+- `gx:` elements in a document read as KML 2.3 (see above).
+- In a document read as KML 2.2, elements of another namespace inside
+  `<ExtendedData>` are kept, but the declaration of their prefix is not, so
+  the built XML is missing an `xmlns:` declaration. KML 2.3 documents are not
+  affected.
+
 ## One version only
 
 `@kml-ts/parser/kml23` and `@kml-ts/parser/kml22-gx` each export `parseKml`

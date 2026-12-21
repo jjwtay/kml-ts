@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <Placemark>
+      <name>Point</name>
+      <Point id="p1">
+        <extrude>true</extrude>
+        <altitudeMode>relativeToGround</altitudeMode>
+        <coordinates>-122.08,37.42,30</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <name>Polyline</name>
+      <LineString>
+        <extrude>false</extrude>
+        <tessellate>true</tessellate>
+        <altitudeMode>clampToGround</altitudeMode>
+        <coordinates>
+          -122.08,37.42,0
+          -122.09,37.43,0
+          -122.10,37.43,0
+          -122.11,37.44,0
+        </coordinates>
+      </LineString>
+    </Placemark>
+    <Placemark>
+      <name>Polygon with holes</name>
+      <Polygon>
+        <extrude>true</extrude>
+        <tessellate>false</tessellate>
+        <altitudeMode>absolute</altitudeMode>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>0,0,100 10,0,100 10,10,100 0,10,100 0,0,100</coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+        <innerBoundaryIs>
+          <LinearRing>
+            <coordinates>1,1,100 2,1,100 2,2,100 1,2,100 1,1,100</coordinates>
+          </LinearRing>
+        </innerBoundaryIs>
+        <innerBoundaryIs>
+          <LinearRing>
+            <coordinates>5,5,100 6,5,100 6,6,100 5,6,100 5,5,100</coordinates>
+          </LinearRing>
+        </innerBoundaryIs>
+      </Polygon>
+    </Placemark>
+    <Placemark>
+      <name>Ring</name>
+      <LinearRing>
+        <coordinates>0,0 1,0 1,1 0,0</coordinates>
+      </LinearRing>
+    </Placemark>
+    <Placemark>
+      <name>Several</name>
+      <MultiGeometry id="m1">
+        <Point><coordinates>1,2,3</coordinates></Point>
+        <LineString><coordinates>1,2,3 4,5,6</coordinates></LineString>
+        <MultiGeometry>
+          <Polygon>
+            <outerBoundaryIs>
+              <LinearRing><coordinates>0,0 1,0 1,1 0,0</coordinates></LinearRing>
+            </outerBoundaryIs>
+          </Polygon>
+        </MultiGeometry>
+      </MultiGeometry>
+    </Placemark>
+  </Document>
+</kml>
