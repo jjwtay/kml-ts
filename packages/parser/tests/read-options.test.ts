@@ -43,6 +43,49 @@ const SLOPPY = [
   ],
 ] as const;
 
+const GX_NAMESPACES = `xmlns="${KML_NAMESPACE}" xmlns:gx="http://www.google.com/kml/ext/2.2"`;
+
+/** Empty elements that are read as an object with a value, and what is left. */
+const EMPTY_GX_VALUES = [
+  [
+    "<altitudeMode>",
+    "<Point><altitudeMode/><coordinates>1,2</coordinates></Point>",
+    { AbstractGeometryGroup: { kind: "Point", coordinates: ["1,2"] } },
+  ],
+  [
+    "<altitudeMode> with white space",
+    "<Point><altitudeMode> </altitudeMode></Point>",
+    { AbstractGeometryGroup: { kind: "Point" } },
+  ],
+  [
+    "<gx:altitudeMode>",
+    "<LookAt><gx:altitudeMode/></LookAt>",
+    { AbstractViewGroup: { kind: "LookAt" } },
+  ],
+  [
+    "<gx:altitudeOffset>",
+    "<LineString><gx:altitudeOffset/></LineString>",
+    { AbstractGeometryGroup: { kind: "LineString" } },
+  ],
+  [
+    "<gx:drawOrder>",
+    "<LineString><gx:drawOrder/></LineString>",
+    { AbstractGeometryGroup: { kind: "LineString" } },
+  ],
+  ["<gx:balloonVisibility>", "<gx:balloonVisibility/>", {}],
+  ["<gx:rank>", "<gx:rank/>", {}],
+  [
+    "<gx:outerWidth> and <gx:physicalWidth>",
+    "<Style><LineStyle><gx:outerWidth/><gx:physicalWidth/></LineStyle></Style>",
+    { AbstractStyleSelectorGroup: [{ kind: "Style", LineStyle: {} }] },
+  ],
+  [
+    "<gx:x>, <gx:y>, <gx:w> and <gx:h>",
+    "<Style><IconStyle><Icon><gx:x/><gx:y/><gx:w/><gx:h/></Icon></IconStyle></Style>",
+    { AbstractStyleSelectorGroup: [{ kind: "Style", IconStyle: { Icon: {} } }] },
+  ],
+] as const;
+
 describe("reading with the default options", () => {
   it.each(OLD_NAMESPACES)("reads a document in the namespace %s as KML 2.2", (namespace) => {
     const document = parseKml(placemark("", `xmlns="${namespace}"`), adapter);
@@ -85,15 +128,32 @@ describe("reading with the default options", () => {
     });
   });
 
-  // Where KML 2.2 allows <gx:altitudeMode> in place of <altitudeMode>, the
-  // element is read as an object with a required value, and an empty one is a
-  // missing value, not a missing element. The gx elements that hold one value
-  // are read the same way.
-  it.fails("reads an empty <altitudeMode/> of KML 2.2 where gx has one too", () => {
-    const xml = placemark("<Point><altitudeMode/><coordinates>1,2</coordinates></Point>");
+  it.each(EMPTY_GX_VALUES)("leaves out an empty %s of KML 2.2 with gx", (_, content, expected) => {
+    const xml = placemark(content, GX_NAMESPACES);
+    const { kml } = parseKml(xml, adapter);
+    expect(kml.AbstractFeatureGroup).toEqual({ kind: "Placemark", name: "Home", ...expected });
+    expect(() => parseKml(xml, adapter, { read: strictReadOptions })).toThrow(XmlDataError);
+  });
+
+  it("keeps the gx values beside an empty one", () => {
+    const xml = placemark(
+      "<gx:balloonVisibility/><gx:balloonVisibility>1</gx:balloonVisibility>",
+      GX_NAMESPACES,
+    );
     expect(parseKml(xml, adapter).kml.AbstractFeatureGroup).toMatchObject({
-      AbstractGeometryGroup: { kind: "Point", coordinates: ["1,2"] },
+      AbstractFeatureSimpleExtensionGroup: [{ kind: "gx:balloonVisibility", value: true }],
     });
+  });
+
+  // An empty element still counts towards the one that is allowed:
+  // https://github.com/jjwtay/xmlez/issues/15
+  it.each([
+    ["<visibility/><visibility>1</visibility>"],
+    ["<Point><altitudeMode/><gx:altitudeMode>clampToSeaFloor</gx:altitudeMode></Point>"],
+  ])("throws on an empty element beside one with a value: %s", (content) => {
+    expect(() => parseKml(placemark(content, GX_NAMESPACES), adapter)).toThrow(
+      /expected at most one .*, found 2/,
+    );
   });
 
   it("still throws on a value no option covers", () => {
