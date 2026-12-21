@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document id="root">
+    <name>Trip</name>
+    <visibility>true</visibility>
+    <open>true</open>
+    <description>Everything from the trip.</description>
+    <Folder id="days">
+      <name>Days</name>
+      <open>false</open>
+      <Folder id="day-1">
+        <name>Day 1</name>
+        <description><![CDATA[<b>Bold</b> &amp; plain]]></description>
+        <Placemark id="start">
+          <name>Start</name>
+          <Point><coordinates>-122.08,37.42,0</coordinates></Point>
+        </Placemark>
+        <Placemark id="end">
+          <name>End</name>
+          <visibility>false</visibility>
+          <Point><coordinates>-122.10,37.44,0</coordinates></Point>
+        </Placemark>
+      </Folder>
+      <Folder id="day-2">
+        <name>Day 2</name>
+      </Folder>
+    </Folder>
+    <Document id="appendix">
+      <name>Appendix</name>
+      <Placemark>
+        <name>Hotel</name>
+        <Point><coordinates>-122.09,37.43,12.5</coordinates></Point>
+      </Placemark>
+    </Document>
+    <Placemark id="empty">
+      <name>No geometry</name>
+    </Placemark>
+  </Document>
+</kml>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Styles</name>
+    <Style id="normal">
+      <IconStyle>
+        <color>ff0000ff</color>
+        <colorMode>normal</colorMode>
+        <scale>1.5</scale>
+        <heading>45</heading>
+        <Icon><href>http://example.com/pin.png</href></Icon>
+        <hotSpot x="0.5" y="0" xunits="fraction" yunits="pixels"/>
+      </IconStyle>
+      <LabelStyle>
+        <color>ffffffff</color>
+        <scale>0.8</scale>
+      </LabelStyle>
+      <LineStyle>
+        <color>7f00ffff</color>
+        <colorMode>random</colorMode>
+        <width>4</width>
+      </LineStyle>
+      <PolyStyle>
+        <color>7f00ff00</color>
+        <fill>true</fill>
+        <outline>false</outline>
+      </PolyStyle>
+      <BalloonStyle>
+        <bgColor>ffffffff</bgColor>
+        <textColor>ff000000</textColor>
+        <text>$[name]: $[description]</text>
+        <displayMode>default</displayMode>
+      </BalloonStyle>
+      <ListStyle>
+        <listItemType>checkHideChildren</listItemType>
+        <bgColor>ffeeeeee</bgColor>
+      </ListStyle>
+    </Style>
+    <Style id="highlight">
+      <LineStyle>
+        <color>ff00ffff</color>
+        <width>6</width>
+      </LineStyle>
+    </Style>
+    <StyleMap id="both">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Placemark>
+      <name>Shared style</name>
+      <styleUrl>#both</styleUrl>
+      <LineString><coordinates>0,0 1,1</coordinates></LineString>
+    </Placemark>
+    <Placemark>
+      <name>Own style</name>
+      <Style>
+        <PolyStyle>
+          <color>ff112233</color>
+        </PolyStyle>
+      </Style>
+      <Polygon>
+        <outerBoundaryIs>
+          <LinearRing><coordinates>0,0 1,0 1,1 0,0</coordinates></LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>
+  </Document>
+</kml>
