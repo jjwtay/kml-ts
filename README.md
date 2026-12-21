@@ -27,6 +27,11 @@ if (document.version === "2.3") {
 }
 ```
 
+Files that are not quite valid KML are read too: an old
+`http://earth.google.com/kml/2.x` namespace, `TRUE` for a boolean, an element
+with no value. Pass `{ read: strictReadOptions }` to read valid KML only; see
+[`@kml-ts/parser`](packages/parser#files-that-are-not-valid-kml).
+
 A `.kmz` file is a zip archive with the KML in it. `parseKml` reads one when
 it is given a zip adapter:
 

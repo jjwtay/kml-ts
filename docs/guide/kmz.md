@@ -216,7 +216,9 @@ The promise is rejected with:
 - a `KmzError` when the archive has no `.kml` file, or when no zip adapter
   was given;
 - the error of the zip library when the bytes are not a zip archive;
-- the errors of parsing KML text, when the main file is not valid KML.
+- the errors of parsing KML text, when the main file cannot be read as KML.
+  What is forgiven in it is set by the
+  [read options](/guide/read-options), as for KML text.
 
 ## When you know the version
 

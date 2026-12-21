@@ -24,6 +24,11 @@ export async function parseKmz(
     );
   }
   const { path, xml, files, file } = await readKmz(kmz, zip);
-  const parsed: ParsedKmz = { document: parseKmlText(xml, adapter), path, files, file };
+  const parsed: ParsedKmz = {
+    document: parseKmlText(xml, adapter, options?.read),
+    path,
+    files,
+    file,
+  };
   return options?.dataUrls === true ? toStoredKmz(parsed) : parsed;
 }

@@ -15,6 +15,16 @@ export const THIRD_PARTY_FILES: readonly string[] = [
   "libkml/xal/gaddr.kml",
 ];
 
+/**
+ * Files that are not valid KML, with the error of reading each with the
+ * strict read options. The default read options read them.
+ */
+export const SLOPPY_THIRD_PARTY_FILES: readonly (readonly [string, RegExp])[] = [
+  ["libkml/kml/outline_space.kml", /expected root/],
+  ["libkml/kml/all-arrays.kml", /maxSnippetLines: expected a number, got ""/],
+  ["libkml/kmz/outside.kml", /expected root/],
+];
+
 /** The text of a third-party file. */
 export function thirdPartyFile(path: string): string {
   return readFileSync(new URL(`./third-party/${path}`, import.meta.url), "utf8");

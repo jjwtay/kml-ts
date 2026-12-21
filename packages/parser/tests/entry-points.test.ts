@@ -5,8 +5,16 @@ import * as kml23 from "@kml-ts/parser/kml23";
 import { fastXmlParserAdapter as adapter } from "@xmlez/adapter-fast-xml-parser";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
+import { defaultReadOptions, strictReadOptions } from "../src/index.js";
 import { KML_22_GX, KML_23 } from "./fixtures/documents.js";
 import { withoutNamespaceDeclarations } from "./helpers/declarations.js";
+
+const EXPORTS = ["buildKml", "defaultReadOptions", "parseKml", "strictReadOptions"];
+
+/** A placemark that is not valid KML: an old namespace and a boolean in capitals. */
+function sloppy(attributes = ""): string {
+  return `<kml xmlns="http://earth.google.com/kml/2.1" ${attributes}><Placemark><visibility>TRUE</visibility></Placemark></kml>`;
+}
 
 describe("@kml-ts/parser/kml22-gx", () => {
   it("parses and builds KML 2.2 without detecting the version", () => {
@@ -15,8 +23,18 @@ describe("@kml-ts/parser/kml22-gx", () => {
     expect(kml22Gx.parseKml(kml22Gx.buildKml(kml, adapter), adapter)).toEqual(kml);
   });
 
-  it("exports nothing else", () => {
-    expect(Object.keys(kml22Gx).toSorted()).toEqual(["buildKml", "parseKml"]);
+  it("reads with the default read options, or with those given", () => {
+    const xml = sloppy();
+    expect(kml22Gx.parseKml(xml, adapter).AbstractFeatureGroup).toMatchObject({ visibility: true });
+    expect(() => kml22Gx.parseKml(xml, adapter, { read: kml22Gx.strictReadOptions })).toThrow(
+      /expected root/,
+    );
+  });
+
+  it("exports the read options of the main entry point, and nothing else", () => {
+    expect(kml22Gx.defaultReadOptions).toBe(defaultReadOptions);
+    expect(kml22Gx.strictReadOptions).toBe(strictReadOptions);
+    expect(Object.keys(kml22Gx).toSorted()).toEqual(EXPORTS);
   });
 });
 
@@ -28,7 +46,17 @@ describe("@kml-ts/parser/kml23", () => {
     expect(withoutNamespaceDeclarations(again)).toEqual(withoutNamespaceDeclarations(kml));
   });
 
-  it("exports nothing else", () => {
-    expect(Object.keys(kml23).toSorted()).toEqual(["buildKml", "parseKml"]);
+  it("reads with the default read options, or with those given", () => {
+    const xml = sloppy('version="2.3"');
+    expect(kml23.parseKml(xml, adapter).AbstractFeatureGroup).toMatchObject({ visibility: true });
+    expect(() => kml23.parseKml(xml, adapter, { read: kml23.strictReadOptions })).toThrow(
+      /expected root/,
+    );
+  });
+
+  it("exports the read options of the main entry point, and nothing else", () => {
+    expect(kml23.defaultReadOptions).toBe(defaultReadOptions);
+    expect(kml23.strictReadOptions).toBe(strictReadOptions);
+    expect(Object.keys(kml23).toSorted()).toEqual(EXPORTS);
   });
 });

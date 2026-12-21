@@ -1,0 +1,213 @@
+import { XmlDataError, type XmlReadOptions } from "@xmlez/adapter";
+import { fastXmlParserAdapter as adapter } from "@xmlez/adapter-fast-xml-parser";
+import { describe, expect, expectTypeOf, it } from "vitest";
+
+import {
+  buildKml,
+  defaultReadOptions,
+  detectKmlVersion,
+  parseKml,
+  strictReadOptions,
+  type KmlReadOptions,
+  type ParseKmlOptions,
+} from "../src/index.js";
+import { fakeZip } from "./helpers/fake-zip.js";
+
+const KML_NAMESPACE = "http://www.opengis.net/kml/2.2";
+
+/** A `<kml>` element in `namespace` holding one placemark with `content`. */
+function placemark(content: string, namespace = `xmlns="${KML_NAMESPACE}"`): string {
+  return `<kml ${namespace}><Placemark><name>Home</name>${content}</Placemark></kml>`;
+}
+
+const OLD_NAMESPACES = [
+  "http://earth.google.com/kml/2.0",
+  "http://earth.google.com/kml/2.1",
+  "http://earth.google.com/kml/2.2",
+] as const;
+
+/** Content that is not valid KML, and what it is read as by default. */
+const SLOPPY = [
+  ["a boolean in capitals", "<visibility>TRUE</visibility>", { visibility: true }],
+  ["a boolean with a capital", "<open>False</open>", { open: false }],
+  ["an empty boolean", "<visibility/>", {}],
+  [
+    "an empty number",
+    "<Camera><heading> </heading></Camera>",
+    { AbstractViewGroup: { kind: "Camera" } },
+  ],
+  [
+    "an empty enumeration",
+    "<Style><LineStyle><colorMode/></LineStyle></Style>",
+    { AbstractStyleSelectorGroup: [{ kind: "Style", LineStyle: {} }] },
+  ],
+] as const;
+
+describe("reading with the default options", () => {
+  it.each(OLD_NAMESPACES)("reads a document in the namespace %s as KML 2.2", (namespace) => {
+    const document = parseKml(placemark("", `xmlns="${namespace}"`), adapter);
+    expect(document).toEqual(parseKml(placemark(""), adapter));
+    expect(document.version).toBe("2.2");
+  });
+
+  it("reads a document in no namespace", () => {
+    expect(parseKml(placemark("", ""), adapter)).toEqual(parseKml(placemark(""), adapter));
+  });
+
+  it("reads an old namespace under a prefix", () => {
+    const xml = `<k:kml xmlns:k="http://earth.google.com/kml/2.1"><k:Placemark><k:name>Home</k:name></k:Placemark></k:kml>`;
+    expect(parseKml(xml, adapter)).toEqual(parseKml(placemark(""), adapter));
+  });
+
+  it("reads a document in an old namespace as 2.3 when it says so", () => {
+    const xml = `<kml xmlns="http://earth.google.com/kml/2.2" version="2.3"><Placemark><Track/></Placemark></kml>`;
+    expect(detectKmlVersion(xml, adapter)).toBe("2.3");
+    expect(parseKml(xml, adapter)).toMatchObject({
+      version: "2.3",
+      kml: { AbstractFeatureGroup: { AbstractGeometryGroup: { kind: "Track" } } },
+    });
+  });
+
+  it.each(SLOPPY)("reads %s", (_, content, expected) => {
+    const { kml } = parseKml(placemark(content), adapter);
+    expect(kml.AbstractFeatureGroup).toEqual({ kind: "Placemark", name: "Home", ...expected });
+  });
+
+  it("reads a boolean with white space around it", () => {
+    const { kml } = parseKml(placemark("<visibility>\n  1\n</visibility>"), adapter);
+    expect(kml.AbstractFeatureGroup).toMatchObject({ visibility: true });
+  });
+
+  it("reads an empty <altitudeMode/> of KML 2.3", () => {
+    const xml = `<kml xmlns="${KML_NAMESPACE}" version="2.3"><Placemark><Point><altitudeMode/></Point></Placemark></kml>`;
+    expect(parseKml(xml, adapter).kml.AbstractFeatureGroup).toMatchObject({
+      AbstractGeometryGroup: { kind: "Point" },
+    });
+  });
+
+  // Where KML 2.2 allows <gx:altitudeMode> in place of <altitudeMode>, the
+  // element is read as an object with a required value, and an empty one is a
+  // missing value, not a missing element. The gx elements that hold one value
+  // are read the same way.
+  it.fails("reads an empty <altitudeMode/> of KML 2.2 where gx has one too", () => {
+    const xml = placemark("<Point><altitudeMode/><coordinates>1,2</coordinates></Point>");
+    expect(parseKml(xml, adapter).kml.AbstractFeatureGroup).toMatchObject({
+      AbstractGeometryGroup: { kind: "Point", coordinates: ["1,2"] },
+    });
+  });
+
+  it("still throws on a value no option covers", () => {
+    expect(() => parseKml(placemark("<visibility>yes</visibility>"), adapter)).toThrow(
+      XmlDataError,
+    );
+  });
+
+  it("builds the KML namespace and canonical values from what it read", () => {
+    const xml = placemark("<visibility>TRUE</visibility><open/>", `xmlns="${OLD_NAMESPACES[1]}"`);
+    const built = buildKml(parseKml(xml, adapter), adapter);
+    expect(built).toContain(`xmlns:kml="${KML_NAMESPACE}"`);
+    expect(built).toContain("<kml:visibility>true</kml:visibility>");
+    expect(built).not.toContain("earth.google.com");
+    expect(built).not.toContain("<kml:open");
+    expect(parseKml(built, adapter, { read: strictReadOptions })).toEqual(parseKml(xml, adapter));
+  });
+
+  it("reads the main file of a KMZ the same way", async () => {
+    const xml = placemark("<visibility>TRUE</visibility>", `xmlns="${OLD_NAMESPACES[1]}"`);
+    const zip = fakeZip([["doc.kml", xml]]);
+    const kmz = await parseKml(new Uint8Array([80, 75, 3, 4]), adapter, { zip });
+    expect(kmz.document).toEqual(parseKml(xml, adapter));
+  });
+});
+
+describe("reading with strictReadOptions", () => {
+  const options: ParseKmlOptions = { read: strictReadOptions };
+
+  it.each([...OLD_NAMESPACES, ""])("rejects a document in the namespace '%s'", (namespace) => {
+    const xml = placemark("", namespace === "" ? "" : `xmlns="${namespace}"`);
+    expect(() => parseKml(xml, adapter, options)).toThrow(/expected root/);
+  });
+
+  it.each(SLOPPY)("rejects %s", (_, content) => {
+    expect(() => parseKml(placemark(content), adapter, options)).toThrow(XmlDataError);
+  });
+
+  it("reads valid KML to the same document as the default options", () => {
+    const xml = placemark("<visibility>1</visibility>");
+    expect(parseKml(xml, adapter, options)).toEqual(parseKml(xml, adapter));
+  });
+
+  it("rejects a KMZ whose main file is not valid KML", async () => {
+    const zip = fakeZip([["doc.kml", placemark("<visibility>TRUE</visibility>")]]);
+    const kmz = new Uint8Array([80, 75, 3, 4]);
+    await expect(parseKml(kmz, adapter, { zip, read: strictReadOptions })).rejects.toThrow(
+      XmlDataError,
+    );
+  });
+});
+
+describe("reading with options of one's own", () => {
+  it("takes them in place of the defaults, not merged with them", () => {
+    const xml = placemark("<visibility>TRUE</visibility>");
+    expect(() => parseKml(xml, adapter, { read: {} })).toThrow(XmlDataError);
+    expect(() => parseKml(xml, adapter, { read: { emptyScalars: "absent" } })).toThrow(
+      XmlDataError,
+    );
+  });
+
+  it("changes one of the defaults by spreading them", () => {
+    const read: KmlReadOptions = { ...defaultReadOptions, booleans: "exact" };
+    const old = `xmlns="${OLD_NAMESPACES[1]}"`;
+    expect(parseKml(placemark("<open/>", old), adapter, { read }).version).toBe("2.2");
+    expect(() =>
+      parseKml(placemark("<visibility>TRUE</visibility>", old), adapter, { read }),
+    ).toThrow(/expected a boolean/);
+  });
+
+  it("reads a namespace of one's own as KML", () => {
+    const read: KmlReadOptions = { namespaceAliases: { "urn:mine": KML_NAMESPACE } };
+    const xml = placemark("", 'xmlns="urn:mine"');
+    expect(parseKml(xml, adapter, { read })).toEqual(parseKml(placemark(""), adapter));
+  });
+
+  it("throws a TypeError, not an XmlDataError, when an alias reads a namespace as none", () => {
+    const read: KmlReadOptions = { namespaceAliases: { "urn:mine": "" } };
+    expect(() => parseKml(placemark(""), adapter, { read })).toThrow(TypeError);
+  });
+});
+
+describe("the read options", () => {
+  it("are, by default, the old namespaces, booleans in any case and empty values left out", () => {
+    expect(defaultReadOptions).toEqual({
+      namespaceAliases: {
+        "": KML_NAMESPACE,
+        "http://earth.google.com/kml/2.0": KML_NAMESPACE,
+        "http://earth.google.com/kml/2.1": KML_NAMESPACE,
+        "http://earth.google.com/kml/2.2": KML_NAMESPACE,
+      },
+      booleans: "ignoreCase",
+      emptyScalars: "absent",
+    });
+  });
+
+  it("are, when strict, what the schema says", () => {
+    expect(strictReadOptions).toEqual({
+      namespaceAliases: {},
+      booleans: "exact",
+      emptyScalars: "error",
+    });
+  });
+
+  it("cannot be changed", () => {
+    expect(Object.isFrozen(defaultReadOptions)).toBe(true);
+    expect(Object.isFrozen(defaultReadOptions.namespaceAliases)).toBe(true);
+    expect(Object.isFrozen(strictReadOptions)).toBe(true);
+  });
+
+  it("are the read options of the generated parsers", () => {
+    expectTypeOf<KmlReadOptions>().toEqualTypeOf<XmlReadOptions>();
+    expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();
+    expectTypeOf(strictReadOptions).toExtend<KmlReadOptions>();
+    expectTypeOf<ParseKmlOptions["read"]>().toEqualTypeOf<KmlReadOptions | undefined>();
+  });
+});

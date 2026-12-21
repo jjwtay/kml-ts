@@ -37,3 +37,76 @@ export interface Kml23Document {
  * ```
  */
 export type KmlDocument = Kml22GxDocument | Kml23Document;
+
+/**
+ * How a document that is not valid KML is read. Files written by hand and by
+ * older programs often differ from the schema in a few small ways, and
+ * without these options one such difference makes the whole document
+ * unreadable.
+ *
+ * {@link parseKml} reads with {@link defaultReadOptions} unless it is given
+ * others in {@link ParseKmlTextOptions.read}; {@link strictReadOptions} reads
+ * valid KML only. The options change what is read, not what is written:
+ * {@link buildKml} always writes the KML namespace and the values the schema
+ * has.
+ *
+ * @example
+ * The defaults with one of them changed:
+ * ```ts
+ * import { defaultReadOptions, parseKml } from "@kml-ts/parser";
+ *
+ * const document = parseKml(xml, adapter, {
+ *   read: { ...defaultReadOptions, booleans: "exact" },
+ * });
+ * ```
+ */
+export interface KmlReadOptions {
+  /**
+   * Namespaces read as another one: a name in a namespace that is a key is
+   * read as the same name in the namespace that is its value. With
+   * `{ "http://earth.google.com/kml/2.1": "http://www.opengis.net/kml/2.2" }`
+   * a document Google Earth wrote before KML 2.2 is read as KML.
+   *
+   * The key `""` is a name in no namespace, so that a document with no
+   * namespace declaration can be read. A value of `""` is not allowed:
+   * parsing then throws a `TypeError`. Aliases are not chained.
+   *
+   * Elements of other namespaces that are kept as they are, such as those in
+   * `<ExtendedData>`, keep the namespaces the document declared.
+   *
+   * @defaultValue `{}`: no namespace is read as another one.
+   */
+  readonly namespaceAliases?: Readonly<Record<string, string>>;
+  /**
+   * `"exact"` reads `true`, `false`, `1` and `0` only, which is what KML
+   * allows. `"ignoreCase"` also reads other capitalisations of `true` and
+   * `false`, such as `True` and `TRUE`. White space around the value is read
+   * with either.
+   *
+   * @defaultValue `"exact"`
+   */
+  readonly booleans?: "exact" | "ignoreCase";
+  /**
+   * What an element or attribute that takes a number, a boolean or one of a
+   * list of words is read as when it has no value, such as `<drawOrder/>`.
+   * `"error"` throws. `"absent"` reads it as if it were not in the document,
+   * so the parsed document has no such property. Elements that take text,
+   * such as `<name/>`, are read as `""` with either.
+   *
+   * @defaultValue `"error"`
+   */
+  readonly emptyScalars?: "error" | "absent";
+}
+
+/** The options of parsing KML text: those of {@link parseKml} that are not about KMZ archives. */
+export interface ParseKmlTextOptions {
+  /**
+   * How a document that is not valid KML is read. Options given here are used
+   * in place of the defaults and not merged with them: spread
+   * {@link defaultReadOptions} to change one of them, and pass
+   * {@link strictReadOptions} to read valid KML only.
+   *
+   * @defaultValue {@link defaultReadOptions}
+   */
+  readonly read?: KmlReadOptions;
+}

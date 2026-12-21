@@ -51,4 +51,6 @@ The parser's KML fixtures are in `packages/parser/tests/fixtures/`:
 - `third-party/` holds unmodified files written by others, with a README and
   the licence of each source. They are compared by what they contain: every
   element, attribute and value. Add a file there only when its licence allows
-  redistribution, and list it in `third-party-files.ts`.
+  redistribution, and list it in `third-party-files.ts`: in
+  `THIRD_PARTY_FILES` when it is valid KML, and in `SLOPPY_THIRD_PARTY_FILES`
+  when only the default read options read it.

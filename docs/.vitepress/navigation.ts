@@ -7,6 +7,7 @@ const guideItems: DefaultTheme.SidebarItem[] = [
   { text: "Introduction", link: "/guide/introduction" },
   { text: "Getting started", link: "/guide/getting-started" },
   { text: "KML versions", link: "/guide/versions" },
+  { text: "Files that are not valid KML", link: "/guide/read-options" },
   { text: "KMZ archives", link: "/guide/kmz" },
   { text: "Contributing", link: "/guide/contributing" },
 ];

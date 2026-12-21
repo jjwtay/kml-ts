@@ -1,5 +1,5 @@
 /** Public types of @kml-ts/parser for KMZ archives and the zip adapters that open them. */
-import type { KmlDocument } from "./types.js";
+import type { KmlDocument, ParseKmlTextOptions } from "./types.js";
 
 /** A file in a zip archive. */
 export interface ZipEntry {
@@ -180,7 +180,7 @@ export interface StoredKmz {
 }
 
 /** Options of {@link parseKml}. */
-export interface ParseKmlOptions {
+export interface ParseKmlOptions extends ParseKmlTextOptions {
   /**
    * Opens the archive when a KMZ is parsed. Not used for KML text.
    *

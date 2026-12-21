@@ -10,6 +10,7 @@ export { filesFromDataUrls, filesToDataUrls } from "./internal/kmz/files-data-ur
 export { readKmz } from "./internal/kmz/read.js";
 export { fromStoredKmz, toStoredKmz } from "./internal/kmz/stored.js";
 export { parseKml } from "./internal/parse.js";
+export { defaultReadOptions, strictReadOptions } from "./internal/read-options.js";
 export type {
   BuildKmzOptions,
   KmzArchive,
@@ -24,4 +25,11 @@ export type {
   ZipEntry,
   ZipFile,
 } from "./kmz-types.js";
-export type { Kml22GxDocument, Kml23Document, KmlDocument, KmlVersion } from "./types.js";
+export type {
+  Kml22GxDocument,
+  Kml23Document,
+  KmlDocument,
+  KmlReadOptions,
+  KmlVersion,
+  ParseKmlTextOptions,
+} from "./types.js";
