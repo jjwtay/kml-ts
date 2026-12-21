@@ -9,6 +9,7 @@
     "kmz",
     "zip"
   ],
+  "license": "MIT",
   "files": [
     "dist"
   ],

@@ -9,6 +9,7 @@
     "unzipit",
     "zip"
   ],
+  "license": "MIT",
   "files": [
     "dist"
   ],

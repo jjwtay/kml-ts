@@ -9,6 +9,7 @@
     "typescript",
     "xml"
   ],
+  "license": "MIT",
   "files": [
     "dist"
   ],
