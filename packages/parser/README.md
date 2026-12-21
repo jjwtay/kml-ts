@@ -83,13 +83,11 @@ were. What may differ is how the XML is written:
 After one round trip the result is stable: parsing and building again gives
 exactly the same document.
 
-Two things are not kept yet:
+One thing is not kept yet: `gx:` elements in a document read as KML 2.3 (see
+above).
 
-- `gx:` elements in a document read as KML 2.3 (see above).
-- In a document read as KML 2.2, elements of another namespace inside
-  `<ExtendedData>` are kept, but the declaration of their prefix is not, so
-  the built XML is missing an `xmlns:` declaration. KML 2.3 documents are not
-  affected.
+Elements of another namespace inside `<ExtendedData>` are kept in both
+versions, each written with the declaration of its namespace.
 
 ## One version only
 

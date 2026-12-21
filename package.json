@@ -25,9 +25,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@xmlez/adapter-fast-xml-parser": "^0.3.0",
-    "@xmlez/xml-docs": "^0.3.0",
-    "@xmlez/xsd-codegen": "^0.3.0",
+    "@xmlez/adapter-fast-xml-parser": "^0.4.0",
+    "@xmlez/xml-docs": "^0.4.0",
+    "@xmlez/xsd-codegen": "^0.4.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "typescript": "^7.1.2",
