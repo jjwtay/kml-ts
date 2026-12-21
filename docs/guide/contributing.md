@@ -44,6 +44,10 @@ The parser's KML fixtures are in `packages/parser/tests/fixtures/`:
   values, schema order), so a round trip must give back the same KML exactly.
   Add a file there and list it in `kml-files.ts` with the versions it is read
   as.
+- KMZ archives for the zip adapters are in
+  `packages/zip-adapter-testing/fixtures/`, with the suite every adapter
+  passes, `describeZipAdapter`, and `describeZipWriter` for one that writes. A new
+  adapter package calls them from its tests.
 - `third-party/` holds unmodified files written by others, with a README and
   the licence of each source. They are compared by what they contain: every
   element, attribute and value. Add a file there only when its licence allows

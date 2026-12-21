@@ -6,7 +6,9 @@ This repository houses the `@kml-ts` packages: TypeScript types generated from t
 
 - **`@kml-ts/kml22-gx`** (`packages/kml22-gx`): types for OGC KML 2.2 with the Google `gx` extension. Types only.
 - **`@kml-ts/kml23`** (`packages/kml23`): types for OGC KML 2.3. Types only.
-- **`@kml-ts/parser`** (`packages/parser`): parses and builds KML, choosing the version from the document. Its entry points `@kml-ts/parser/kml22-gx` and `@kml-ts/parser/kml23` handle one version each.
+- **`@kml-ts/parser`** (`packages/parser`): parses and builds KML, choosing the version from the document, and reads and writes KMZ archives through the `ZipAdapter` interface it exports. Its entry points `@kml-ts/parser/kml22-gx` and `@kml-ts/parser/kml23` handle one version each.
+- **`@kml-ts/zip-adapter-fflate`**, **`-jszip`**, **`-unzipit`**, **`-zip-js`** (`packages/zip-adapter-*`): one `ZipAdapter` each, backed by the zip library in its name, which is its only runtime dependency. `@kml-ts/parser` is a peer dependency.
+- **`@kml-ts/zip-adapter-testing`** (`packages/zip-adapter-testing`): private and not published. `describeZipAdapter` declares the tests every zip adapter must pass, and `describeZipWriter` those of an adapter that has the optional `write`; each adapter package's tests call them.
 
 ## Tech Stack & Tooling
 
@@ -23,6 +25,8 @@ This repository houses the `@kml-ts` packages: TypeScript types generated from t
 ├── packages/
 │   ├── kml22-gx/             # Types: KML 2.2 + gx
 │   ├── kml23/                # Types: KML 2.3
+│   ├── zip-adapter-<lib>/    # A ZipAdapter backed by one zip library
+│   ├── zip-adapter-testing/  # Private: the tests every zip adapter passes
 │   └── parser/               # Parser and builder for both
 │       ├── src/
 │       │   ├── index.ts      # Public API entry point (re-exports only)

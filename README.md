@@ -5,11 +5,15 @@ and builder that reads each document as the version it is.
 
 ## Packages
 
-| Package                                 | What it is                                              |
-| --------------------------------------- | ------------------------------------------------------- |
-| [`@kml-ts/parser`](packages/parser)     | Parses KML into typed objects and builds KML from them. |
-| [`@kml-ts/kml23`](packages/kml23)       | Types for OGC KML 2.3.                                  |
-| [`@kml-ts/kml22-gx`](packages/kml22-gx) | Types for OGC KML 2.2 with the Google `gx` extension.   |
+| Package                                                       | What it is                                                |
+| ------------------------------------------------------------- | --------------------------------------------------------- |
+| [`@kml-ts/parser`](packages/parser)                           | Parses KML and KMZ into typed objects, and builds both.   |
+| [`@kml-ts/kml23`](packages/kml23)                             | Types for OGC KML 2.3.                                    |
+| [`@kml-ts/kml22-gx`](packages/kml22-gx)                       | Types for OGC KML 2.2 with the Google `gx` extension.     |
+| [`@kml-ts/zip-adapter-fflate`](packages/zip-adapter-fflate)   | Reads and writes KMZ archives for the parser with fflate. |
+| [`@kml-ts/zip-adapter-jszip`](packages/zip-adapter-jszip)     | Reads and writes KMZ archives for the parser with JSZip.  |
+| [`@kml-ts/zip-adapter-unzipit`](packages/zip-adapter-unzipit) | Reads KMZ archives for the parser with unzipit.           |
+| [`@kml-ts/zip-adapter-zip-js`](packages/zip-adapter-zip-js)   | Reads and writes KMZ archives for the parser with zip.js. |
 
 ```ts
 import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
@@ -23,6 +27,23 @@ if (document.version === "2.3") {
 }
 ```
 
+A `.kmz` file is a zip archive with the KML in it. `parseKml` reads one when
+it is given a zip adapter:
+
+```ts
+import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
+
+const kmz = await parseKml(bytes, fastXmlParserAdapter, { zip: fflateAdapter });
+kmz.document; // the main KML file, parsed
+kmz.files; // the images and other files of the archive
+kmz.file("files/icon.png"); // one of them, by the link written in the KML
+
+const again = await buildKmz(kmz, fastXmlParserAdapter, { zip: fflateAdapter }); // a KMZ again
+```
+
+With the option `dataUrls: true` the files come as `data:` URLs, and the
+whole result is plain data that `JSON.stringify` keeps, for local storage.
+
 ## How it is put together
 
 - `schemas/` holds unmodified copies of the published XML Schemas, laid out
@@ -31,7 +52,10 @@ if (document.version === "2.3") {
   [`@xmlez/xsd-codegen`](https://github.com/jjwtay/xmlez), into
   `packages/<version>/src/generated/`, and the parser of each version from
   those types with `@xmlez/xml-docs`, into `packages/parser/src/generated/`.
-- `@kml-ts/parser` adds the detection of the version on top.
+- `@kml-ts/parser` adds the detection of the version on top, and the reading
+  and writing of KMZ archives through a `ZipAdapter`. It has no zip library of its own:
+  each `@kml-ts/zip-adapter-*` package implements `ZipAdapter` with one, and
+  `packages/zip-adapter-testing` (private) holds the tests they all pass.
 
 ## Development
 

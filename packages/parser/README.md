@@ -29,6 +29,166 @@ if (document.version === "2.3") {
 the types of [`@kml-ts/kml23`](../kml23) or [`@kml-ts/kml22-gx`](../kml22-gx).
 The XML is parsed once.
 
+## Parsing a KMZ
+
+A `.kmz` file is a zip archive: a main KML file, usually `doc.kml`, and the
+images, models and other files it refers to. `parseKml` reads one from its
+bytes when it is given a zip adapter, which opens the archive with a zip
+library:
+
+```sh
+npm install @kml-ts/zip-adapter-fflate
+```
+
+```ts
+import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
+import { parseKml } from "@kml-ts/parser";
+import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
+
+const kmz = await parseKml(bytes, fastXmlParserAdapter, { zip: fflateAdapter });
+
+kmz.document; // { version, kml } of the main KML file
+kmz.path; // "doc.kml"
+kmz.files; // the other files: [{ path: "files/icon.png", bytes() }, ...]
+
+const icon = kmz.file("files/icon.png"); // by the link as written in the KML
+const png = await icon?.bytes(); // Uint8Array
+```
+
+- `bytes` is a `Uint8Array` or an `ArrayBuffer`, such as
+  `await file.arrayBuffer()` of a `File` or `await readFile(path)` in Node.js.
+- Given bytes, `parseKml` returns a promise; given a string it returns the
+  document at once, as before.
+- The main KML file is the first file of the archive whose name ends in
+  `.kml`, in any folder, as in Google Earth. Further `.kml` files are among
+  `files`.
+- Only the main file is uncompressed. Each other file is read when its
+  `bytes()` is called.
+- `kmz.file(href)` finds a file by a link exactly as the KML has it, such as
+  the `files/icon.png` of `<href>files/icon.png</href>`. It resolves the link
+  from the folder of the main file as a URL is resolved (`./`, `../`,
+  percent-escapes such as `%20`, a `?query` or `#fragment`), takes `\` as
+  `/`, and falls back to ignoring the case of letters. It gives `undefined`
+  for a link that is not in the archive, such as `http://...`.
+- The main file is read as UTF-8, or in the encoding its XML declaration or
+  byte order mark gives.
+- Without a zip adapter, and for an archive without a `.kml` file, the
+  promise is rejected with a `KmzError`.
+
+There is a zip adapter for each of four libraries; they read the same
+archives the same way:
+
+| Package                                                 | Library                                            | Reads | Writes |
+| ------------------------------------------------------- | -------------------------------------------------- | ----- | ------ |
+| [`@kml-ts/zip-adapter-fflate`](../zip-adapter-fflate)   | [fflate](https://github.com/101arrowz/fflate)      | yes   | yes    |
+| [`@kml-ts/zip-adapter-jszip`](../zip-adapter-jszip)     | [JSZip](https://stuk.github.io/jszip/)             | yes   | yes    |
+| [`@kml-ts/zip-adapter-unzipit`](../zip-adapter-unzipit) | [unzipit](https://github.com/greggman/unzipit)     | yes   | no     |
+| [`@kml-ts/zip-adapter-zip-js`](../zip-adapter-zip-js)   | [zip.js](https://gildas-lormeau.github.io/zip.js/) | yes   | yes    |
+
+For any other library, implement `ZipAdapter`: one method that lists the
+files of an archive, and optionally one that makes an archive.
+
+```ts
+import type { ZipAdapter } from "@kml-ts/parser";
+
+const myZipAdapter: ZipAdapter = {
+  async read(data) {
+    const archive = await openArchive(data); // the library of your choice
+    return archive.files
+      .filter((file) => !file.isFolder)
+      .map((file) => ({ path: file.name, bytes: () => file.read() }));
+  },
+};
+```
+
+`read` returns the files in the order of the archive's table of contents,
+without the entries that are folders, and rejects for data that is not a zip
+archive. Add `write(files)`, which takes `[{ path, bytes }, ...]` and resolves
+to the bytes of an archive with those files in that order, to build KMZ with
+the adapter too.
+
+`readKmz(bytes, zipAdapter)` opens an archive without parsing: it returns the
+main KML file as text, with `path`, `files` and `file(href)`. Use it with the parser of
+[one version only](#one-version-only).
+
+## Keeping a parsed KMZ
+
+A parsed KMZ has functions and bytes in it, which `JSON.stringify` does not
+keep. To store one, in local storage for example, have the files as `data:`
+URLs. Then all of it is plain data:
+
+```ts
+const stored = await parseKml(bytes, fastXmlParserAdapter, {
+  zip: fflateAdapter,
+  dataUrls: true,
+});
+
+stored.document; // the parsed KML, as always
+stored.path; // "doc.kml"
+stored.files; // { "files/icon.png": "data:image/png;base64,iVBORw0KGgo..." }
+
+localStorage.setItem("trip", JSON.stringify(stored));
+```
+
+and back, to a parsed KMZ with `files`, `bytes()` and `file(href)`:
+
+```ts
+import { fromStoredKmz } from "@kml-ts/parser";
+
+const kmz = fromStoredKmz(JSON.parse(localStorage.getItem("trip") ?? ""));
+```
+
+| Function                  | What it converts                                              |
+| ------------------------- | ------------------------------------------------------------- |
+| `toStoredKmz(kmz)`        | A parsed KMZ to plain data, later than at parsing. A promise. |
+| `fromStoredKmz(stored)`   | Plain data back to a parsed KMZ.                              |
+| `filesToDataUrls(files)`  | Only the files: entries to `{ path: dataUrl }`. A promise.    |
+| `filesFromDataUrls(urls)` | Only the files: `{ path: dataUrl }` back to entries.          |
+
+- With `dataUrls`, every file of the archive is read while parsing; without
+  it, none is until asked for.
+- A `data:` URL is about a third larger than its file, and local storage
+  holds a few megabytes for a site: a KMZ with large images will not fit.
+- Each URL has the media type of its file's extension, so one for an image
+  can be given to an `<img>` as it is.
+- What comes back from storage is not checked beyond its `data:` URLs.
+
+## Building a KMZ
+
+`buildKmz` is the reverse: it builds the document as the main KML file and
+zips it with the files that go with it.
+
+```ts
+import { buildKmz } from "@kml-ts/parser";
+
+const bytes = await buildKmz(
+  { document, files: [{ path: "files/icon.png", bytes: async () => png }] },
+  fastXmlParserAdapter,
+  { zip: fflateAdapter },
+); // Uint8Array
+```
+
+- The document is written first, as `doc.kml` unless you give a `path`, in
+  UTF-8 and with an XML declaration.
+- Each of `files` has the `path` it gets in the archive and a `bytes()` that
+  gives its content. Nothing in the document is changed: a link in it has to
+  be that path, as in `<href>files/icon.png</href>`.
+- What `parseKml` gave for a KMZ can be passed as it is, so a KMZ can be
+  read, changed and written again with all its files:
+
+  ```ts
+  const kmz = await parseKml(bytes, fastXmlParserAdapter, { zip: fflateAdapter });
+  const again = await buildKmz(kmz, fastXmlParserAdapter, { zip: fflateAdapter });
+  ```
+
+- The zip adapter has to be one that can write, a `WritableZipAdapter`: its
+  optional `write` method is there. The adapters for fflate, JSZip and zip.js
+  have it; the one for unzipit does not, because unzipit only reads. With
+  such an adapter `buildKmz` is a type error, and a rejected `KmzError` at
+  run time.
+- `writeKmz({ xml, path, files }, zipAdapter)` zips KML text you already
+  have, such as from `buildKml` of [one version only](#one-version-only).
+
 ## Which version a document is
 
 KML 2.2 and 2.3 share one XML namespace. They are told apart by the

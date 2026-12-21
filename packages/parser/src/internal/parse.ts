@@ -1,10 +1,9 @@
 import type { XmlAdapter } from "@xmlez/adapter";
 
-import { parseKml as parseKml22Gx } from "../generated/kml22-gx.xml.js";
-import { parseKml as parseKml23 } from "../generated/kml23.xml.js";
+import type { ParsedKmz, ParseKmlOptions, ParseKmzOptions, StoredKmz } from "../kmz-types.js";
 import type { KmlDocument } from "../types.js";
-import { parsedAdapter } from "./parsed-adapter.js";
-import { versionOf } from "./version.js";
+import { parseKmz } from "./kmz/parse.js";
+import { parseKmlText } from "./parse-text.js";
 
 /**
  * Parses a KML document as the version it is: KML 2.3 when its `<kml>`
@@ -15,12 +14,29 @@ import { versionOf } from "./version.js";
  * or `@kml-ts/parser/kml23` reads that version only, without the code for
  * the other one.
  *
- * @param xml - The KML document.
+ * Given the bytes of a KMZ archive in place of text, `parseKml` opens the
+ * archive with the zip adapter of `options` and parses its main KML file;
+ * see {@link readKmz} for which file that is. It then returns a promise of a
+ * {@link ParsedKmz}: the document, and the other files of the archive.
+ *
+ * With `dataUrls: true` in `options` the promise is of a {@link StoredKmz}
+ * instead: the same, with the files as `data:` URLs, all of it plain data
+ * that `JSON.stringify` keeps.
+ *
+ * @param xml - The KML document as text, or the bytes of a KMZ archive as a
+ * `Uint8Array` or an `ArrayBuffer`.
  * @param adapter - Parses the XML, such as `fastXmlParserAdapter` from `@xmlez/adapter-fast-xml-parser`.
- * @returns The document with its version; see {@link KmlDocument}.
+ * @param options - Not needed for KML text. For a KMZ archive, has the zip
+ * adapter that opens it; see {@link ParseKmlOptions}.
+ * @returns For text, the document with its version; see {@link KmlDocument}.
+ * For a KMZ archive, a promise of a {@link ParsedKmz}, or of a
+ * {@link StoredKmz} with `dataUrls: true`.
  * @throws `XmlDataError` from `@xmlez/adapter` when the root element is not
  * `<kml>` in the KML namespace or the content does not fit the types, and
- * what the adapter throws when `xml` is not well-formed.
+ * what the adapter throws when `xml` is not well-formed. For a KMZ archive
+ * these reject the promise, as do a {@link KmzError} when there is no zip
+ * adapter or no `.kml` file in the archive, and what the zip adapter throws
+ * when the bytes are not a zip archive.
  *
  * @example
  * ```ts
@@ -34,11 +50,90 @@ import { versionOf } from "./version.js";
  *   document.kml; // Kml of @kml-ts/kml22-gx
  * }
  * ```
+ *
+ * @example
+ * A KMZ archive:
+ * ```ts
+ * import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
+ *
+ * const kmz = await parseKml(bytes, fastXmlParserAdapter, { zip: fflateAdapter });
+ * kmz.document; // the KmlDocument of doc.kml
+ * kmz.files; // the other files: [{ path: "files/icon.png", bytes() }, ...]
+ * kmz.file("files/icon.png"); // one of them, by the link written in the KML
+ * ```
  */
-export function parseKml(xml: string, adapter: XmlAdapter): KmlDocument {
-  const document = adapter.parse(xml);
-  const parsed = parsedAdapter(adapter, document);
-  return versionOf(document) === "2.3"
-    ? { version: "2.3", kml: parseKml23(xml, parsed) }
-    : { version: "2.2", kml: parseKml22Gx(xml, parsed) };
+export function parseKml(xml: string, adapter: XmlAdapter, options?: ParseKmlOptions): KmlDocument;
+/**
+ * Parses a KMZ archive: opens it with the zip adapter of `options`, and
+ * parses its main KML file as the version it is. The main file is the first
+ * `.kml` file of the archive; see {@link readKmz}. The other files of the
+ * archive come with the result and are read when asked for.
+ *
+ * Text is parsed at once and an archive is not: this form returns a promise.
+ *
+ * @param kmz - The bytes of the archive, such as `await file.arrayBuffer()` of a `File`.
+ * @param adapter - Parses the XML, such as `fastXmlParserAdapter` from `@xmlez/adapter-fast-xml-parser`.
+ * @param options - Has the zip adapter that opens the archive, such as
+ * `fflateAdapter` from `@kml-ts/zip-adapter-fflate`.
+ * @returns The parsed main KML file, its path and the other files; see {@link ParsedKmz}.
+ * @throws {@link KmzError} when there is no zip adapter or the archive has
+ * no `.kml` file, what the zip adapter throws when `kmz` is not a zip
+ * archive, and the errors of parsing KML text. All of them reject the promise.
+ *
+ * @example
+ * ```ts
+ * import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
+ * import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
+ * import { parseKml } from "@kml-ts/parser";
+ *
+ * const kmz = await parseKml(bytes, fastXmlParserAdapter, { zip: fflateAdapter });
+ * kmz.document; // the KmlDocument of doc.kml
+ * const icon = kmz.file("files/icon.png"); // by the link as written in the KML
+ * const png = await icon?.bytes();
+ * ```
+ */
+export function parseKml(
+  kmz: Uint8Array | ArrayBuffer,
+  adapter: XmlAdapter,
+  options: ParseKmzOptions & { readonly dataUrls?: false },
+): Promise<ParsedKmz>;
+/**
+ * Parses a KMZ archive to plain data: as the form above, with the files of
+ * the archive read and given as `data:` URLs. The result has no functions
+ * and no bytes in it, so it can be kept with `JSON.stringify`, such as in
+ * local storage; {@link fromStoredKmz} makes a {@link ParsedKmz} of it.
+ *
+ * @param kmz - The bytes of the archive.
+ * @param adapter - Parses the XML.
+ * @param options - Has the zip adapter that opens the archive, and `dataUrls: true`.
+ * @returns The parsed main KML file, its path and the other files as `data:` URLs; see {@link StoredKmz}.
+ *
+ * @example
+ * ```ts
+ * const stored = await parseKml(bytes, fastXmlParserAdapter, { zip: fflateAdapter, dataUrls: true });
+ * localStorage.setItem("trip", JSON.stringify(stored));
+ * ```
+ */
+export function parseKml(
+  kmz: Uint8Array | ArrayBuffer,
+  adapter: XmlAdapter,
+  options: ParseKmzOptions & { readonly dataUrls: true },
+): Promise<StoredKmz>;
+/**
+ * Parses a KMZ archive when it is not known beforehand whether `dataUrls`
+ * is set: the result is one form or the other.
+ */
+export function parseKml(
+  kmz: Uint8Array | ArrayBuffer,
+  adapter: XmlAdapter,
+  options: ParseKmzOptions,
+): Promise<ParsedKmz | StoredKmz>;
+export function parseKml(
+  input: string | Uint8Array | ArrayBuffer,
+  adapter: XmlAdapter,
+  options?: ParseKmlOptions,
+): KmlDocument | Promise<ParsedKmz | StoredKmz> {
+  return typeof input === "string"
+    ? parseKmlText(input, adapter)
+    : parseKmz(input, adapter, options);
 }
