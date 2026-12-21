@@ -35,3 +35,16 @@ The schemas in `schemas/<host>/<path>` are unmodified copies of the published
 files, laid out by their URL, so generation never uses the network. To add a
 schema, save it at the path of its URL and add a target to
 `scripts/generate/targets.ts`.
+
+## Test fixtures
+
+The parser's KML fixtures are in `packages/parser/tests/fixtures/`:
+
+- `kml/` holds files written the way the builder writes KML (canonical
+  values, schema order), so a round trip must give back the same KML exactly.
+  Add a file there and list it in `kml-files.ts` with the versions it is read
+  as.
+- `third-party/` holds unmodified files written by others, with a README and
+  the licence of each source. They are compared by what they contain: every
+  element, attribute and value. Add a file there only when its licence allows
+  redistribution, and list it in `third-party-files.ts`.
