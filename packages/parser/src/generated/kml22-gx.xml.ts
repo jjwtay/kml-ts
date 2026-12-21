@@ -194,6 +194,28 @@ function byXsiType<T>(
   };
 }
 
+function unlessEmpty<T>(
+  read: Read<T>,
+  attributes: readonly string[] | "any",
+): Read<T | undefined> {
+  return (element, path, scope, options) => {
+    const empty =
+      options.emptyScalars === "absent" &&
+      getChildren(element).every(isXmlText) &&
+      /^[ \t\r\n]*$/.test(textOf(element)) &&
+      !Object.keys(getAttributes(element)).some((raw) => {
+        const name = attributeName(raw, scope, options);
+        return (
+          raw !== "xmlns" &&
+          !raw.startsWith("xmlns:") &&
+          !name.startsWith("{http://www.w3.org/2001/XMLSchema-instance}") &&
+          (attributes === "any" || attributes.includes(raw) || attributes.includes(name))
+        );
+      });
+    return empty ? undefined : read(element, path, scope, options);
+  };
+}
+
 function optionalText<T>(
   element: XmlElement,
   path: string,
@@ -1865,7 +1887,7 @@ function readBasicLinkTypeDefault(
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": readXElement, "{http://www.google.com/kml/ext/2.2}y": readYElement, "{http://www.google.com/kml/ext/2.2}w": readW, "{http://www.google.com/kml/ext/2.2}h": readH }, options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
   const v4 = xsiTypeOf(element, scope, options) === "{http://www.opengis.net/kml/2.2}BasicLinkType" ? "BasicLinkType" : undefined;
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -1990,7 +2012,7 @@ function readCamera(
   const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
   const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tilt", scalarElement(orAbsent(scalarNumber)), options);
   const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}roll", scalarElement(orAbsent(scalarNumber)), options);
-  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
     ...(v1 === undefined ? {} : { targetId: v1 }),
@@ -2754,7 +2776,7 @@ function readDocument(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}Schema", readSchemaType, options);
   const v22 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder, "{http://www.opengis.net/kml/2.2}Placemark": readPlacemark, "{http://www.opengis.net/kml/2.2}NetworkLink": readNetworkLink, "{http://www.opengis.net/kml/2.2}GroundOverlay": readGroundOverlay, "{http://www.opengis.net/kml/2.2}ScreenOverlay": readScreenOverlay, "{http://www.opengis.net/kml/2.2}PhotoOverlay": readPhotoOverlay, "{http://www.google.com/kml/ext/2.2}Tour": readTour }, options);
   return {
@@ -3214,7 +3236,7 @@ function readFolder(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder, "{http://www.opengis.net/kml/2.2}Placemark": readPlacemark, "{http://www.opengis.net/kml/2.2}NetworkLink": readNetworkLink, "{http://www.opengis.net/kml/2.2}GroundOverlay": readGroundOverlay, "{http://www.opengis.net/kml/2.2}ScreenOverlay": readScreenOverlay, "{http://www.opengis.net/kml/2.2}PhotoOverlay": readPhotoOverlay, "{http://www.google.com/kml/ext/2.2}Tour": readTour }, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -3406,12 +3428,12 @@ function readGroundOverlay(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
   const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}drawOrder", scalarElement(orAbsent(scalarNumber)), options);
   const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", readLinkType, options);
   const v24 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}altitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v25 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v25 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v26 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LatLonBox", readLatLonBoxType, options);
   const v27 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}LatLonQuad", readLatLonQuadType, options);
   return {
@@ -3653,7 +3675,7 @@ function readIcon(
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": readXElement, "{http://www.google.com/kml/ext/2.2}y": readYElement, "{http://www.google.com/kml/ext/2.2}w": readW, "{http://www.google.com/kml/ext/2.2}h": readH }, options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
@@ -4393,7 +4415,7 @@ function readLatLonAltBox(
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}west", scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minAltitude", scalarElement(orAbsent(scalarNumber)), options);
   const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxAltitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
     ...(v1 === undefined ? {} : { targetId: v1 }),
@@ -4465,7 +4487,7 @@ function readLatLonAltBoxType(
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}west", scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minAltitude", scalarElement(orAbsent(scalarNumber)), options);
   const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxAltitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
     ...(v1 === undefined ? {} : { targetId: v1 }),
@@ -4696,10 +4718,10 @@ function readLinearRing(
 ): $kml22_gx.LinearRing {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -4767,10 +4789,10 @@ function readLinearRingType(
 ): $kml22_gx.LinearRingType {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -4837,10 +4859,10 @@ function readLineString(
 ): $kml22_gx.LineString {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -4912,7 +4934,7 @@ function readLineStyle(
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
   const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}width", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}outerColor": readOuterColor, "{http://www.google.com/kml/ext/2.2}outerWidth": readOuterWidth, "{http://www.google.com/kml/ext/2.2}physicalWidth": readPhysicalWidth }, options);
+  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}outerColor": readOuterColor, "{http://www.google.com/kml/ext/2.2}outerWidth": unlessEmpty(readOuterWidth, []), "{http://www.google.com/kml/ext/2.2}physicalWidth": unlessEmpty(readPhysicalWidth, []) }, options));
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
     ...(v1 === undefined ? {} : { targetId: v1 }),
@@ -4978,7 +5000,7 @@ function readLineStyleType(
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
   const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}width", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}outerColor": readOuterColor, "{http://www.google.com/kml/ext/2.2}outerWidth": readOuterWidth, "{http://www.google.com/kml/ext/2.2}physicalWidth": readPhysicalWidth }, options);
+  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}outerColor": readOuterColor, "{http://www.google.com/kml/ext/2.2}outerWidth": unlessEmpty(readOuterWidth, []), "{http://www.google.com/kml/ext/2.2}physicalWidth": unlessEmpty(readPhysicalWidth, []) }, options));
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
     ...(v1 === undefined ? {} : { targetId: v1 }),
@@ -5085,7 +5107,7 @@ function readLinkElement(
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": readXElement, "{http://www.google.com/kml/ext/2.2}y": readYElement, "{http://www.google.com/kml/ext/2.2}w": readW, "{http://www.google.com/kml/ext/2.2}h": readH }, options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
@@ -5197,7 +5219,7 @@ function readLinkType(
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": readXElement, "{http://www.google.com/kml/ext/2.2}y": readYElement, "{http://www.google.com/kml/ext/2.2}w": readW, "{http://www.google.com/kml/ext/2.2}h": readH }, options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
@@ -5283,7 +5305,7 @@ function readLinkTypeTyped(
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": readXElement, "{http://www.google.com/kml/ext/2.2}y": readYElement, "{http://www.google.com/kml/ext/2.2}w": readW, "{http://www.google.com/kml/ext/2.2}h": readH }, options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
@@ -5783,7 +5805,7 @@ function readLookAt(
   const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
   const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tilt", scalarElement(orAbsent(scalarNumber)), options);
   const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}range", scalarElement(orAbsent(scalarNumber)), options);
-  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
     ...(v1 === undefined ? {} : { targetId: v1 }),
@@ -6034,8 +6056,8 @@ function readModel(
 ): $kml22_gx.Model {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Location", readLocationType, options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Orientation", readOrientationType, options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Scale", readScaleType, options);
@@ -6115,8 +6137,8 @@ function readModelType(
 ): $kml22_gx.ModelType {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Location", readLocationType, options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Orientation", readOrientationType, options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Scale", readScaleType, options);
@@ -6195,7 +6217,7 @@ function readMultiGeometry(
 ): $kml22_gx.MultiGeometry {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = choice<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(element, path, scope, { "{http://www.opengis.net/kml/2.2}MultiGeometry": readMultiGeometry, "{http://www.opengis.net/kml/2.2}Point": readPoint, "{http://www.opengis.net/kml/2.2}LineString": readLineString, "{http://www.opengis.net/kml/2.2}LinearRing": readLinearRing, "{http://www.opengis.net/kml/2.2}Polygon": readPolygon, "{http://www.opengis.net/kml/2.2}Model": readModel, "{http://www.google.com/kml/ext/2.2}Track": readTrack, "{http://www.google.com/kml/ext/2.2}MultiTrack": readMultiTrack }, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -6268,8 +6290,8 @@ function readMultiTrack(
 ): $kml22_gx.MultiTrack {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v4 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}interpolate", scalarElement(orAbsent(scalarBoolean)), options);
   const v5 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}Track", readTrackType, options);
   return {
@@ -6374,7 +6396,7 @@ function readNetworkLink(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshVisibility", scalarElement(orAbsent(scalarBoolean)), options);
   const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}flyToView", scalarElement(orAbsent(scalarBoolean)), options);
   const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Url", readLinkType, options);
@@ -7045,7 +7067,7 @@ function readPhotoOverlay(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
   const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}drawOrder", scalarElement(orAbsent(scalarNumber)), options);
   const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", readLinkType, options);
@@ -7265,7 +7287,7 @@ function readPlacemark(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = oneOf<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(element, path, scope, { "{http://www.opengis.net/kml/2.2}MultiGeometry": readMultiGeometry, "{http://www.opengis.net/kml/2.2}Point": readPoint, "{http://www.opengis.net/kml/2.2}LineString": readLineString, "{http://www.opengis.net/kml/2.2}LinearRing": readLinearRing, "{http://www.opengis.net/kml/2.2}Polygon": readPolygon, "{http://www.opengis.net/kml/2.2}Model": readModel, "{http://www.google.com/kml/ext/2.2}Track": readTrack, "{http://www.google.com/kml/ext/2.2}MultiTrack": readMultiTrack }, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -7539,9 +7561,9 @@ function readPoint(
 ): $kml22_gx.Point {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -7605,9 +7627,9 @@ function readPointType(
 ): $kml22_gx.PointType {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -7670,10 +7692,10 @@ function readPolygon(
 ): $kml22_gx.Polygon {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}outerBoundaryIs", readBoundaryType, options);
   const v7 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}innerBoundaryIs", readBoundaryType, options);
   return {
@@ -9521,7 +9543,7 @@ function readScreenOverlay(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
   const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}drawOrder", scalarElement(orAbsent(scalarNumber)), options);
   const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", readLinkType, options);
@@ -11356,7 +11378,7 @@ function readTour(
   const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
   const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
   const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": readBalloonVisibility, "{http://www.google.com/kml/ext/2.2}rank": readRank }, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
   const v21 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}Playlist", readPlaylistType, options);
   return {
     ...(v0 === undefined ? {} : { id: v0 }),
@@ -11535,10 +11557,10 @@ function readTrack(
 ): $kml22_gx.Track {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v6 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}when", scalarElement(scalarString), options);
   const v7 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}coord", scalarElement(scalarString), options);
   const v8 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}angles", scalarElement(scalarString), options);
@@ -11632,10 +11654,10 @@ function readTrackType(
 ): $kml22_gx.TrackType {
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": readAltitudeOffset, "{http://www.google.com/kml/ext/2.2}drawOrder": readDrawOrderElement }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
   const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": readAltitudeMode, "{http://www.google.com/kml/ext/2.2}altitudeMode": readAltitudeModeElement }, options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
   const v6 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}when", scalarElement(scalarString), options);
   const v7 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}coord", scalarElement(scalarString), options);
   const v8 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}angles", scalarElement(scalarString), options);
@@ -11818,7 +11840,7 @@ function readUrl(
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": readXElement, "{http://www.google.com/kml/ext/2.2}y": readYElement, "{http://www.google.com/kml/ext/2.2}w": readW, "{http://www.google.com/kml/ext/2.2}h": readH }, options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
   const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
   const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);

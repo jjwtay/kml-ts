@@ -260,10 +260,9 @@ What the options do not cover:
   options.
 - An element that KML does not have is left out without an error, with any
   options.
-- In KML 2.2, an empty `<altitudeMode/>` still throws where `<gx:altitudeMode>`
-  is allowed in its place, and so does an empty `gx:` element that holds one
-  value, such as `<gx:drawOrder/>`. In KML 2.3 an empty `<altitudeMode/>` is
-  left out.
+- An empty element still counts where only one is allowed, so
+  `<visibility/><visibility>1</visibility>` throws, and so does an empty
+  `<altitudeMode/>` beside a `<gx:altitudeMode>` that has a value.
 
 ## Building
 
