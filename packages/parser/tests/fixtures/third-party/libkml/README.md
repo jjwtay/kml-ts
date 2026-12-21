@@ -21,3 +21,11 @@ Copyright 2010, Google Inc. Redistributed under the terms in
 | `style/allstyles.kml`          | Every kind of sub-style in one `Style`                 |
 | `links/alllinks.kml`           | Every element that links to another resource           |
 | `xal/gaddr.kml`                | An xAL `AddressDetails` as a geocoder returns it       |
+
+These are not valid KML, and are read only with the default read options:
+
+| File                    | What it has                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `kml/outline_space.kml` | The namespace `http://earth.google.com/kml/2.2`, and booleans with line breaks around them |
+| `kml/all-arrays.kml`    | An empty `<maxSnippetLines/>`, which takes a number                                        |
+| `kmz/outside.kml`       | No namespace                                                                               |

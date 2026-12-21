@@ -10,6 +10,12 @@ import { parseKmlText } from "./parse-text.js";
  * element says `version="2.3"`, and otherwise KML 2.2 with the Google `gx`
  * extension. See {@link detectKmlVersion} for the rule. The XML is parsed once.
  *
+ * A document that is not quite valid KML is read all the same, as far as
+ * {@link defaultReadOptions} go: one in a namespace KML had before 2.2, with
+ * `TRUE` for a boolean, or with an element that has no value. Pass other
+ * {@link KmlReadOptions} as `read` in `options`, such as
+ * {@link strictReadOptions} to read valid KML only.
+ *
  * When the version is known beforehand, `parseKml` of `@kml-ts/parser/kml22-gx`
  * or `@kml-ts/parser/kml23` reads that version only, without the code for
  * the other one.
@@ -26,13 +32,15 @@ import { parseKmlText } from "./parse-text.js";
  * @param xml - The KML document as text, or the bytes of a KMZ archive as a
  * `Uint8Array` or an `ArrayBuffer`.
  * @param adapter - Parses the XML, such as `fastXmlParserAdapter` from `@xmlez/adapter-fast-xml-parser`.
- * @param options - Not needed for KML text. For a KMZ archive, has the zip
- * adapter that opens it; see {@link ParseKmlOptions}.
+ * @param options - For KML text, optional: how a document that is not valid
+ * KML is read. For a KMZ archive, also has the zip adapter that opens it.
+ * See {@link ParseKmlOptions}.
  * @returns For text, the document with its version; see {@link KmlDocument}.
  * For a KMZ archive, a promise of a {@link ParsedKmz}, or of a
  * {@link StoredKmz} with `dataUrls: true`.
  * @throws `XmlDataError` from `@xmlez/adapter` when the root element is not
- * `<kml>` in the KML namespace or the content does not fit the types, and
+ * `<kml>` or the content does not fit the types, in a way the read options
+ * do not forgive; a `TypeError` when the read options make no sense; and
  * what the adapter throws when `xml` is not well-formed. For a KMZ archive
  * these reject the promise, as do a {@link KmzError} when there is no zip
  * adapter or no `.kml` file in the archive, and what the zip adapter throws
@@ -49,6 +57,14 @@ import { parseKmlText } from "./parse-text.js";
  * } else {
  *   document.kml; // Kml of @kml-ts/kml22-gx
  * }
+ * ```
+ *
+ * @example
+ * Valid KML only:
+ * ```ts
+ * import { parseKml, strictReadOptions } from "@kml-ts/parser";
+ *
+ * const document = parseKml(xml, fastXmlParserAdapter, { read: strictReadOptions });
  * ```
  *
  * @example
@@ -134,6 +150,6 @@ export function parseKml(
   options?: ParseKmlOptions,
 ): KmlDocument | Promise<ParsedKmz | StoredKmz> {
   return typeof input === "string"
-    ? parseKmlText(input, adapter)
+    ? parseKmlText(input, adapter, options?.read)
     : parseKmz(input, adapter, options);
 }

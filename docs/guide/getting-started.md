@@ -46,6 +46,11 @@ bytes and with a zip adapter. See [KMZ archives](/guide/kmz).
 `parseKml` returns the `<kml>` element together with the version it was read
 as. Comparing `version` narrows `kml` to the types of that version.
 
+Files written by hand and by older programs are often not quite valid KML:
+an old namespace, `TRUE` for a boolean, an element with no value. `parseKml`
+reads these by default, and can be told to read valid KML only. See
+[Files that are not valid KML](/guide/read-options).
+
 ## Build a document
 
 ```ts

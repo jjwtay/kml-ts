@@ -26,6 +26,10 @@ the `<kml>` element, and requires it to say `2.3` for a document to use what
 | any other `version`                | KML 2.2 |
 | no `version`                       | KML 2.2 |
 
+A document in one of the namespaces KML had before 2.2, or in none, is read
+as KML 2.2 unless it says `version="2.3"`; see
+[Files that are not valid KML](/guide/read-options).
+
 ## gx elements in a 2.3 document
 
 The `gx` extension schema extends KML 2.2 only. A document that says
