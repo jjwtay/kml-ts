@@ -40,7 +40,8 @@ input?.addEventListener("change", () => {
 
 Any other source of a string works the same way: `await response.text()`
 after a `fetch`, or `await readFile(path, "utf8")` in Node.js. A `.kmz` file
-is a zip archive with the KML inside it, so it has to be unzipped first.
+is a zip archive with the KML inside it: `parseKml` reads it too, from its
+bytes and with a zip adapter. See [KMZ archives](/guide/kmz).
 
 `parseKml` returns the `<kml>` element together with the version it was read
 as. Comparing `version` narrows `kml` to the types of that version.

@@ -1,0 +1,24 @@
+# @kml-ts/zip-adapter-testing
+
+The tests every zip adapter of `@kml-ts` must pass. Private: it is used by the
+tests of the `@kml-ts/zip-adapter-*` packages and is not published.
+
+```ts
+import { describeZipAdapter } from "@kml-ts/zip-adapter-testing";
+
+import { myZipAdapter } from "../src/index.js";
+
+describeZipAdapter("myZipAdapter", myZipAdapter);
+```
+
+`describeZipAdapter` declares a Vitest suite that checks the adapter against:
+
+- an archive built for the purpose: stored and compressed files, an empty
+  file, a folder entry, a name outside ASCII, and bytes that sit in the
+  middle of a larger buffer;
+- data that is not a zip archive;
+- for an adapter that writes, `describeZipWriter("myZipAdapter", myZipAdapter)`:
+  archives it writes are read back by itself and by another library, and a
+  KMZ goes through `parseKml`, `buildKmz` and `parseKml` again unchanged;
+- KMZ files of libkml in [`fixtures/libkml`](fixtures/libkml), made by other
+  zip tools, read on their own and through `parseKml` of `@kml-ts/parser`.

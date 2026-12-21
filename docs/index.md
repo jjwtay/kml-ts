@@ -21,6 +21,10 @@ features:
     details: parseKml reads a document as KML 2.2 with the gx extension or as KML 2.3, and tells you which. buildKml writes it back.
     link: /packages/parser
     linkText: "@kml-ts/parser"
+  - title: KMZ too
+    details: Give parseKml the bytes of a .kmz file and a zip adapter for fflate, JSZip, unzipit or zip.js, and get the parsed KML with the files beside it. buildKmz writes one.
+    link: /guide/kmz
+    linkText: KMZ archives
   - title: KML 2.3
     details: Types for every element of OGC KML 2.3, generated from the schema.
     link: /packages/kml23
