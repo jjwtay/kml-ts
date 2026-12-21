@@ -22,9 +22,13 @@
     "docs:api": "node docs/scripts/api.ts",
     "docs:dev": "npm run docs:api && vitepress dev docs",
     "docs:build": "npm run docs:api && vitepress build docs",
-    "docs:preview": "vitepress preview docs"
+    "docs:preview": "vitepress preview docs",
+    "changeset": "changeset",
+    "version": "changeset version && npm install --package-lock-only",
+    "release": "npm run check && changeset publish"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@types/node": "^26.6.12",
     "@xmlez/adapter-fast-xml-parser": "^0.5.1",
     "@xmlez/xml-docs": "^0.5.1",

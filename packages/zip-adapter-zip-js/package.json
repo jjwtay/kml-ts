@@ -1,6 +1,6 @@
 {
   "name": "@kml-ts/zip-adapter-zip-js",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Zip adapter for @kml-ts/parser backed by zip.js, to read and write KMZ archives.",
   "keywords": [
     "adapter",
@@ -9,7 +9,14 @@
     "zip",
     "zip-js"
   ],
+  "homepage": "https://jjwtay.github.io/kml-ts/packages/zip-adapter-zip-js",
+  "bugs": "https://github.com/jjwtay/kml-ts/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/kml-ts.git",
+    "directory": "packages/zip-adapter-zip-js"
+  },
   "files": [
     "dist"
   ],
@@ -40,7 +47,7 @@
     "@kml-ts/zip-adapter-testing": "0.0.0"
   },
   "peerDependencies": {
-    "@kml-ts/parser": "0.0.0"
+    "@kml-ts/parser": "^0.1.0"
   },
   "engines": {
     "node": ">=20"

@@ -43,6 +43,23 @@ network once after each `npm ci`. Its SHA-256 is pinned in
 file is another one. To take a new version, review what it changes, update
 the hash and generate again.
 
+## Releasing
+
+All `@kml-ts/*` packages share one version, managed with
+[changesets](https://github.com/changesets/changesets):
+
+```sh
+npm run changeset   # describe a change that should be released; commit the file
+npm run version     # apply pending changesets: versions, changelogs, lockfile
+npm run release     # npm run check, then publish what is not on npm yet
+```
+
+Packages are published with only `dist`. In this repository each package's
+`exports` also has a `@kml-ts/source` condition pointing at its TypeScript
+source, so that tests never need a build; `scripts/source-condition.ts`
+removes it from `package.json` while a package is packed (`prepack`) and
+puts it back afterwards (`postpack`).
+
 ## Test fixtures
 
 The parser's KML fixtures are in `packages/parser/tests/fixtures/`:

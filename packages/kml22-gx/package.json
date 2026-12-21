@@ -1,13 +1,20 @@
 {
   "name": "@kml-ts/kml22-gx",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "TypeScript types for OGC KML 2.2 with the Google gx extension, generated from the schemas.",
   "keywords": [
     "kml",
     "types",
     "typescript"
   ],
+  "homepage": "https://jjwtay.github.io/kml-ts/packages/kml22-gx",
+  "bugs": "https://github.com/jjwtay/kml-ts/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/kml-ts.git",
+    "directory": "packages/kml22-gx"
+  },
   "files": [
     "dist"
   ],

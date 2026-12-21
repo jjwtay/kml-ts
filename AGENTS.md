@@ -37,6 +37,7 @@ This repository houses the `@kml-ts` packages: TypeScript types generated from t
 │       ├── tests/            # Unit and integration tests mirroring src/
 │       ├── package.json
 │       └── tsconfig.json
+├── .changeset/               # Pending release notes (changesets) and their configuration
 ├── schemas/                  # Unmodified copies of the XML Schemas, as <host>/<path> of their URL (Google's gx schema is downloaded)
 ├── scripts/                  # Repository tooling: `generate.ts` and its modules, with tests
 ├── docs/                     # Documentation site (VitePress), deployed to GitHub Pages
@@ -127,6 +128,9 @@ npm run docs:dev
 
 # Rebuild the documentation site (API reference, then VitePress)
 npm run docs:build
+
+# Describe a change for the next release
+npm run changeset
 ```
 
 ## Definition of Done (Completion Gate)
@@ -141,3 +145,4 @@ Before considering any task complete, verify that all of the following pass clea
 6. `npm run build` succeeds cleanly for every package under `packages/*`.
 7. All `README.md` files (the root `README.md` and each `packages/*/README.md`) are updated to reflect any changes to packages, public APIs, CLI options, behavior, or examples.
 8. The documentation is rebuilt: `npm run docs:build` succeeds (every public export has a doc comment, and there are no dead links), and the guides in `docs/guide/` reflect any changes.
+9. A change that affects a published package (its API, behavior or generated output) has a changeset: run `npm run changeset` and commit the file it writes under `.changeset/`.

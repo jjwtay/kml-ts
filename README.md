@@ -81,7 +81,9 @@ npm run docs:build  # the documentation site, into docs/.vitepress/dist
 npm run check       # all of the above, as CI runs them
 ```
 
-The conventions are in [AGENTS.md](AGENTS.md).
+The conventions are in [AGENTS.md](AGENTS.md). Releases are versioned with
+[changesets](https://github.com/changesets/changesets); see
+[Contributing](docs/guide/contributing.md#releasing).
 
 ## License
 
