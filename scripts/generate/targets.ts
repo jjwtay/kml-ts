@@ -6,7 +6,7 @@ export interface GenerateTarget {
   readonly name: string;
   /** The npm name of the types package. */
   readonly packageName: string;
-  /** The URL of the schema to generate from; it and its imports are read from `schemas/`. */
+  /** The URL of the schema to generate from; it and its imports are read from `schemas/`, or downloaded. */
   readonly schema: string;
   /**
    * Prefixes for the kinds of elements, by namespace URI, for namespaces whose

@@ -10,7 +10,7 @@ with oxfmt.
 
 ```sh
 npm install
-npm run generate    # types from schemas/, then parsers from the types
+npm run generate    # types from the schemas, then parsers from the types
 npm test            # vitest: runtime and type-level tests
 npm run typecheck   # tsc --noEmit for every package and the scripts
 npm run lint        # oxlint, zero warnings
@@ -32,9 +32,16 @@ and run the script again. `npm run generate:check`, part of `npm run check`,
 fails when the committed modules are out of date.
 
 The schemas in `schemas/<host>/<path>` are unmodified copies of the published
-files, laid out by their URL, so generation never uses the network. To add a
-schema, save it at the path of its URL and add a target to
-`scripts/generate/targets.ts`.
+files, laid out by their URL. To add a schema, save it at the path of its URL
+and add a target to `scripts/generate/targets.ts`.
+
+Google's `gx` schema is marked "All rights reserved", so it is not in the
+repository. `npm run generate` and `npm run generate:check` download it from
+Google the first time and keep it in `node_modules/.cache/`, so they need the
+network once after each `npm ci`. Its SHA-256 is pinned in
+`scripts/generate/downloaded-schemas.ts`, and generation fails when Google's
+file is another one. To take a new version, review what it changes, update
+the hash and generate again.
 
 ## Test fixtures
 

@@ -1,12 +1,12 @@
 /**
- * The schemas are committed under `schemas/<host>/<path>`, unmodified, so that
- * generation never touches the network: every location a schema is loaded
- * from, including the ones it imports by URL, is read from that copy.
+ * The schemas are committed under `schemas/<host>/<path>`, unmodified: every
+ * location a schema is loaded from, including the ones it imports by URL, is
+ * read from that copy. The exceptions are in `downloaded-schemas.ts`.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-/** The file under `schemasDir` holding the copy of the schema at the URL `location`. */
+/** The file under `schemasDir`, laid out by URL, holding the copy of the schema at the URL `location`. */
 export function vendoredSchemaPath(location: string, schemasDir: string): string {
   if (!/^https?:\/\//.test(location)) {
     throw new Error(`Schema location "${location}" is not an http(s) URL`);

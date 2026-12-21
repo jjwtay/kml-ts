@@ -56,7 +56,8 @@ whole result is plain data that `JSON.stringify` keeps, for local storage.
 ## How it is put together
 
 - `schemas/` holds unmodified copies of the published XML Schemas, laid out
-  by their URL.
+  by their URL. Google's `gx` schema is not among them, since its terms do
+  not allow a copy: `npm run generate` downloads it.
 - `npm run generate` writes the types of each version from its schema with
   [`@xmlez/xsd-codegen`](https://github.com/jjwtay/xmlez), into
   `packages/<version>/src/generated/`, and the parser of each version from
@@ -70,7 +71,7 @@ whole result is plain data that `JSON.stringify` keeps, for local storage.
 
 ```sh
 npm install
-npm run generate    # types from schemas/, then parsers from the types
+npm run generate    # types from the schemas, then parsers from the types
 npm test            # vitest: runtime and type-level tests
 npm run typecheck   # tsc --noEmit for every package and the scripts
 npm run lint        # oxlint, zero warnings
@@ -87,8 +88,7 @@ The conventions are in [AGENTS.md](AGENTS.md).
 [MIT](LICENSE). It covers the code of this repository, and not the files that
 others wrote, which keep their own terms:
 
-- the XML Schemas in `schemas/`, of the Open Geospatial Consortium, Google and
-  OASIS;
+- the XML Schemas in `schemas/`, of the Open Geospatial Consortium and OASIS;
 - the KML and KMZ files of other projects that the tests read, in
   `packages/parser/tests/fixtures/third-party/` and
   `packages/zip-adapter-testing/fixtures/`.
