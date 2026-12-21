@@ -80,6 +80,9 @@ were. What may differ is how the XML is written:
 - A parsed KML 2.3 document has the namespace declarations of its elements in
   their `otherAttributes`; ignore them when comparing documents.
 
+After one round trip the result is stable: parsing and building again gives
+exactly the same document.
+
 Two things are not kept yet:
 
 - `gx:` elements in a document read as KML 2.3 (see above).
