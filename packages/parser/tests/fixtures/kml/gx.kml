@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+  <Document>
+    <name>Google extensions</name>
+    <Placemark id="trench">
+      <name>Sea floor</name>
+      <LookAt>
+        <gx:TimeSpan>
+          <begin>2000-07-08T17:52:02Z</begin>
+          <end>2018-07-09T02:01:57Z</end>
+        </gx:TimeSpan>
+        <longitude>146.806</longitude>
+        <latitude>12.219</latitude>
+        <heading>-60</heading>
+        <tilt>70</tilt>
+        <range>6300</range>
+        <gx:altitudeMode>relativeToSeaFloor</gx:altitudeMode>
+      </LookAt>
+      <gx:balloonVisibility>true</gx:balloonVisibility>
+      <LineString>
+        <extrude>true</extrude>
+        <gx:altitudeMode>clampToSeaFloor</gx:altitudeMode>
+        <coordinates>146.825,12.233,400 146.82,12.222,400 146.812,12.212,400</coordinates>
+      </LineString>
+    </Placemark>
+    <Placemark>
+      <name>An instant</name>
+      <Camera>
+        <gx:TimeStamp>
+          <when>1990-08-04</when>
+        </gx:TimeStamp>
+        <longitude>170.157</longitude>
+        <latitude>-43.671</latitude>
+        <altitude>9700</altitude>
+        <altitudeMode>absolute</altitudeMode>
+      </Camera>
+    </Placemark>
+    <Placemark>
+      <name>Track</name>
+      <gx:Track id="track-1">
+        <altitudeMode>absolute</altitudeMode>
+        <when>2010-02-07T19:57:44Z</when>
+        <when>2010-02-07T19:57:45Z</when>
+        <gx:coord>-122.250671 37.514194 14.08</gx:coord>
+        <gx:coord>-122.250671 37.514194 9.27</gx:coord>
+        <gx:angles>1 2 3</gx:angles>
+        <gx:angles>4 5 6</gx:angles>
+      </gx:Track>
+    </Placemark>
+    <Placemark>
+      <name>Several tracks</name>
+      <gx:MultiTrack>
+        <gx:interpolate>true</gx:interpolate>
+        <gx:Track>
+          <when>2010-02-07T19:57:44Z</when>
+          <gx:coord>-122.25 37.51 14</gx:coord>
+        </gx:Track>
+        <gx:Track>
+          <when>2010-02-07T20:10:00Z</when>
+          <gx:coord>-122.26 37.52 9</gx:coord>
+        </gx:Track>
+      </gx:MultiTrack>
+    </Placemark>
+    <GroundOverlay>
+      <name>Quad</name>
+      <Icon><href>http://example.com/sheet.png</href></Icon>
+      <gx:LatLonQuad>
+        <coordinates>81.6,44.1 83.5,43.6 83.6,44.9 81.5,44.3</coordinates>
+      </gx:LatLonQuad>
+    </GroundOverlay>
+    <gx:Tour id="tour">
+      <name>Tour</name>
+      <gx:Playlist>
+        <gx:FlyTo>
+          <gx:duration>4.1</gx:duration>
+          <gx:flyToMode>smooth</gx:flyToMode>
+          <Camera>
+            <longitude>170.157</longitude>
+            <latitude>-43.671</latitude>
+            <altitude>9700</altitude>
+            <heading>-6.333</heading>
+            <tilt>33.5</tilt>
+            <roll>0</roll>
+          </Camera>
+        </gx:FlyTo>
+        <gx:Wait>
+          <gx:duration>2</gx:duration>
+        </gx:Wait>
+        <gx:SoundCue>
+          <href>http://example.com/facts.mp3</href>
+        </gx:SoundCue>
+        <gx:TourControl>
+          <gx:playMode>pause</gx:playMode>
+        </gx:TourControl>
+        <gx:AnimatedUpdate>
+          <gx:duration>6.5</gx:duration>
+          <Update>
+            <targetHref>http://example.com/doc.kml</targetHref>
+            <Change>
+              <Placemark targetId="trench">
+                <name>Renamed</name>
+              </Placemark>
+            </Change>
+          </Update>
+        </gx:AnimatedUpdate>
+        <gx:FlyTo>
+          <gx:flyToMode>bounce</gx:flyToMode>
+          <LookAt>
+            <longitude>146.806</longitude>
+            <latitude>12.219</latitude>
+            <range>6300</range>
+          </LookAt>
+        </gx:FlyTo>
+      </gx:Playlist>
+    </gx:Tour>
+  </Document>
+</kml>

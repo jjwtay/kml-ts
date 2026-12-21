@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" version="2.3">
+  <Document>
+    <name>Added by KML 2.3</name>
+    <Placemark id="trench">
+      <name>Sea floor</name>
+      <balloonVisibility>true</balloonVisibility>
+      <LookAt>
+        <TimeSpan>
+          <begin>2000-07-08T17:52:02Z</begin>
+          <end>2018-07-09T02:01:57Z</end>
+        </TimeSpan>
+        <longitude>146.806</longitude>
+        <latitude>12.219</latitude>
+        <heading>-60</heading>
+        <tilt>70</tilt>
+        <range>6300</range>
+        <seaFloorAltitudeMode>relativeToSeaFloor</seaFloorAltitudeMode>
+        <horizFov>60</horizFov>
+      </LookAt>
+      <LineString>
+        <extrude>true</extrude>
+        <seaFloorAltitudeMode>clampToSeaFloor</seaFloorAltitudeMode>
+        <coordinates>146.825,12.233,400 146.82,12.222,400 146.812,12.212,400</coordinates>
+        <altitudeOffset>10</altitudeOffset>
+      </LineString>
+    </Placemark>
+    <Placemark>
+      <name>An instant</name>
+      <Camera>
+        <TimeStamp>
+          <when>1990-08-04</when>
+        </TimeStamp>
+        <longitude>170.157</longitude>
+        <latitude>-43.671</latitude>
+        <altitude>9700</altitude>
+        <altitudeMode>absolute</altitudeMode>
+      </Camera>
+    </Placemark>
+    <Placemark>
+      <name>Track</name>
+      <Track id="track-1">
+        <altitudeMode>absolute</altitudeMode>
+        <when>2010-02-07T19:57:44Z</when>
+        <when>2010-02-07T19:57:45Z</when>
+        <coord>-122.250671 37.514194 14.08</coord>
+        <coord>-122.250671 37.514194 9.27</coord>
+        <angles>1 2 3</angles>
+        <angles>4 5 6</angles>
+      </Track>
+    </Placemark>
+    <Placemark>
+      <name>Several tracks</name>
+      <MultiTrack>
+        <interpolate>true</interpolate>
+        <Track>
+          <when>2010-02-07T19:57:44Z</when>
+          <coord>-122.25 37.51 14</coord>
+        </Track>
+        <Track>
+          <when>2010-02-07T20:10:00Z</when>
+          <coord>-122.26 37.52 9</coord>
+        </Track>
+      </MultiTrack>
+    </Placemark>
+    <GroundOverlay>
+      <name>Quad</name>
+      <Icon><href>http://example.com/sheet.png</href></Icon>
+      <LatLonQuad>
+        <coordinates>81.6,44.1 83.5,43.6 83.6,44.9 81.5,44.3</coordinates>
+      </LatLonQuad>
+    </GroundOverlay>
+    <Tour id="tour">
+      <name>Tour</name>
+      <Playlist>
+        <FlyTo>
+          <duration>4.1</duration>
+          <flyToMode>smooth</flyToMode>
+          <Camera>
+            <longitude>170.157</longitude>
+            <latitude>-43.671</latitude>
+            <altitude>9700</altitude>
+            <heading>-6.333</heading>
+            <tilt>33.5</tilt>
+            <roll>0</roll>
+          </Camera>
+        </FlyTo>
+        <Wait>
+          <duration>2</duration>
+        </Wait>
+        <SoundCue>
+          <href>http://example.com/facts.mp3</href>
+          <delayedStart>1.5</delayedStart>
+        </SoundCue>
+        <TourControl>
+          <playMode>pause</playMode>
+        </TourControl>
+        <AnimatedUpdate>
+          <duration>6.5</duration>
+          <Update>
+            <targetHref>http://example.com/doc.kml</targetHref>
+            <Change>
+              <Placemark targetId="trench">
+                <name>Renamed</name>
+              </Placemark>
+            </Change>
+          </Update>
+          <delayedStart>0.5</delayedStart>
+        </AnimatedUpdate>
+        <FlyTo>
+          <flyToMode>bounce</flyToMode>
+          <LookAt>
+            <longitude>146.806</longitude>
+            <latitude>12.219</latitude>
+            <range>6300</range>
+          </LookAt>
+        </FlyTo>
+      </Playlist>
+    </Tour>
+  </Document>
+</kml>
