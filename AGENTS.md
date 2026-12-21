@@ -38,7 +38,7 @@ This repository houses the `@kml-ts` packages: TypeScript types generated from t
 │       ├── package.json
 │       └── tsconfig.json
 ├── .changeset/               # Pending release notes (changesets) and their configuration
-├── schemas/                  # Unmodified copies of the XML Schemas, as <host>/<path> of their URL (Google's gx schema is downloaded)
+├── schemas/                  # Unmodified copies of the XML Schemas, as <host>/<path> of their URL (those of Google and OASIS are downloaded)
 ├── scripts/                  # Repository tooling: `generate.ts` and its modules, with tests
 ├── docs/                     # Documentation site (VitePress), deployed to GitHub Pages
 ├── package.json              # Root workspace configuration & shared devDependencies
@@ -49,7 +49,7 @@ This repository houses the `@kml-ts` packages: TypeScript types generated from t
 - **All Packages in `packages/*`:** Every workspace package must reside inside `packages/*`. Do not place source packages at the repository root.
 - **Few, Cohesive Packages:** Keep cohesive modules together inside the package they belong to rather than fragmenting features across new packages unless explicitly requested.
 - **Small Files:** Each hand-written file holds a single idea or feature, or a small group of related ones. Split a file that grows beyond that.
-- **Generated Code:** Everything under `packages/*/src/generated/` is written by `npm run generate` from `schemas/` and committed. Google's `gx` schema is not in `schemas/`, because its terms do not allow a copy: it is downloaded, checked against a pinned hash and cached in `node_modules/.cache/`. Never edit generated code by hand; change `scripts/generate/` or the schemas and regenerate. `npm run generate:check` fails when it is out of date. Generated modules are exempt from `oxfmt`, `oxlint` and the doc-comment rule.
+- **Generated Code:** Everything under `packages/*/src/generated/` is written by `npm run generate` from `schemas/` and committed. Google's `gx` schema and OASIS's `xAL.xsd` are not in `schemas/`, because they reserve all rights: they are downloaded, checked against pinned hashes and cached in `node_modules/.cache/`. Never edit generated code by hand; change `scripts/generate/` or the schemas and regenerate. `npm run generate:check` fails when it is out of date. Generated modules are exempt from `oxfmt`, `oxlint` and the doc-comment rule.
 - **Public Entry Points:** Re-export all public APIs explicitly from each package's `src/index.ts` and avoid deep relative imports across package boundaries.
 - **No Circular Dependencies:** Prevent circular imports both within a package's `src/` and between packages in `packages/*`.
 

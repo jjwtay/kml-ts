@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import { globSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,5 +63,17 @@ describe("downloadedSchema", () => {
     await expect(downloadedSchema(LOCATION, sha256, cacheDir, offline)).rejects.toThrow(
       /Could not download https:\/\/example\.com\/kml\/a\.xsd: fetch failed/,
     );
+  });
+});
+
+describe("the committed schemas", () => {
+  it("do not include one that reserves all rights", () => {
+    const schemasDir = fileURLToPath(new URL("../../schemas/", import.meta.url));
+    const files = globSync("**/*.xsd", { cwd: schemasDir });
+    expect(files.length).toBeGreaterThan(0);
+    const reserved = files.filter((file) =>
+      /all rights reserved/i.test(readFileSync(path.join(schemasDir, file), "utf8")),
+    );
+    expect(reserved).toEqual([]);
   });
 });

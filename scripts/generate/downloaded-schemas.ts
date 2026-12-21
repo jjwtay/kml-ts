@@ -10,11 +10,14 @@ import path from "node:path";
 
 import { vendoredSchemaPath } from "./vendored-schemas.ts";
 
-/** The SHA-256 of each downloaded schema, by its URL. */
+/** The SHA-256 of each downloaded schema, by its URL as a target or an import spells it. */
 export const DOWNLOADED_SCHEMAS: Readonly<Record<string, string>> = {
   // "Copyright 2010. Google, Inc. All rights reserved."
   "https://developers.google.com/kml/schema/kml22gx.xsd":
     "d929409bfc6846c8430317c1c31435e65027882dd87610fc99489b71a1ac013e",
+  // "Copyright(c) 2000, OASIS. All Rights Reserved"
+  "http://docs.oasis-open.org/election/external/xAL.xsd":
+    "cc8353e803f2ccb594cea247b00935477d672f2c5b5affc95a04cb3721a50f0e",
 };
 
 const TIMEOUT_MS = 30_000;

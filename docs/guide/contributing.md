@@ -35,13 +35,13 @@ The schemas in `schemas/<host>/<path>` are unmodified copies of the published
 files, laid out by their URL. To add a schema, save it at the path of its URL
 and add a target to `scripts/generate/targets.ts`.
 
-Google's `gx` schema is marked "All rights reserved", so it is not in the
-repository. `npm run generate` and `npm run generate:check` download it from
-Google the first time and keep it in `node_modules/.cache/`, so they need the
-network once after each `npm ci`. Its SHA-256 is pinned in
-`scripts/generate/downloaded-schemas.ts`, and generation fails when Google's
-file is another one. To take a new version, review what it changes, update
-the hash and generate again.
+Google's `gx` schema and the xAL address schema of OASIS are marked "All
+rights reserved", so they are not in the repository. `npm run generate` and
+`npm run generate:check` download them the first time and keep them in
+`node_modules/.cache/`, so they need the network once after each `npm ci`.
+The SHA-256 of each is pinned in `scripts/generate/downloaded-schemas.ts`, and
+generation fails when the published file is another one. To take a new
+version, review what it changes, update the hash and generate again.
 
 ## Releasing
 

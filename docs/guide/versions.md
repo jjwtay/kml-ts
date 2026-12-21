@@ -45,8 +45,8 @@ what may be written differently, and the one case that is not kept yet.
 
 ## Where the types come from
 
-The schemas are committed under `schemas/`, as published, except Google's,
-which is downloaded when the types are generated:
+The schemas are committed under `schemas/`, as published, except those
+of Google and OASIS, which are downloaded when the types are generated:
 
 | Schema              | Source                                                  |
 | ------------------- | ------------------------------------------------------- |
