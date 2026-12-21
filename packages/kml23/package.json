@@ -38,6 +38,9 @@
     "prepack": "node ../../scripts/source-condition.ts strip",
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
+  "dependencies": {
+    "@xmlez/adapter": "^0.5.1"
+  },
   "engines": {
     "node": ">=20"
   }
