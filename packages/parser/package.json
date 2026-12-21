@@ -1,6 +1,6 @@
 {
   "name": "@kml-ts/parser",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Parse and build KML 2.2 (with the gx extension) and KML 2.3 documents as typed objects.",
   "keywords": [
     "builder",
@@ -9,7 +9,14 @@
     "typescript",
     "xml"
   ],
+  "homepage": "https://jjwtay.github.io/kml-ts/packages/parser",
+  "bugs": "https://github.com/jjwtay/kml-ts/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/kml-ts.git",
+    "directory": "packages/parser"
+  },
   "files": [
     "dist"
   ],
@@ -44,8 +51,8 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@kml-ts/kml22-gx": "0.0.0",
-    "@kml-ts/kml23": "0.0.0",
+    "@kml-ts/kml22-gx": "0.1.0",
+    "@kml-ts/kml23": "0.1.0",
     "@xmlez/adapter": "^0.5.1"
   },
   "engines": {

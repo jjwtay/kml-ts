@@ -1,13 +1,20 @@
 {
   "name": "@kml-ts/kml23",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "TypeScript types for OGC KML 2.3, generated from the schema.",
   "keywords": [
     "kml",
     "types",
     "typescript"
   ],
+  "homepage": "https://jjwtay.github.io/kml-ts/packages/kml23",
+  "bugs": "https://github.com/jjwtay/kml-ts/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjwtay/kml-ts.git",
+    "directory": "packages/kml23"
+  },
   "files": [
     "dist"
   ],
@@ -30,6 +37,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "prepack": "node ../../scripts/source-condition.ts strip",
     "postpack": "node ../../scripts/source-condition.ts restore"
+  },
+  "dependencies": {
+    "@xmlez/adapter": "^0.5.1"
   },
   "engines": {
     "node": ">=20"
