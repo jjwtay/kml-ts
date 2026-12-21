@@ -14,6 +14,7 @@ function customData(version: KmlVersion, onRoot: string, onExtendedData: string)
   return asVersion(xml, version);
 }
 
+const VERSIONS: readonly KmlVersion[] = ["2.2", "2.3"];
 const DECLARATION = 'xmlns:my="urn:example:my"';
 
 function expectSameKml(xml: string): void {
@@ -21,30 +22,20 @@ function expectSameKml(xml: string): void {
   expect(kmlTree(built, adapter)).toEqual(kmlTree(xml, adapter));
 }
 
-describe("a KML 2.3 round trip of elements of another namespace in ExtendedData", () => {
-  it("keeps them when the namespace is declared on <kml>", () => {
-    expectSameKml(customData("2.3", DECLARATION, ""));
-  });
+describe.each(VERSIONS)(
+  "a KML %s round trip of elements of another namespace in ExtendedData",
+  (version) => {
+    it("keeps them when the namespace is declared on <kml>", () => {
+      expectSameKml(customData(version, DECLARATION, ""));
+    });
 
-  it("keeps them when the namespace is declared on <ExtendedData>", () => {
-    expectSameKml(customData("2.3", "", DECLARATION));
-  });
-});
+    it("keeps them when the namespace is declared on <ExtendedData>", () => {
+      expectSameKml(customData(version, "", DECLARATION));
+    });
 
-// The 2.2 parser keeps the elements but not the declaration of their prefix, so
-// the built XML uses a prefix it does not declare. To be fixed in @xmlez/xml-docs
-// (https://github.com/jjwtay/xmlez/issues/3); these then pass, and `fails` goes.
-describe("a KML 2.2 round trip of elements of another namespace in ExtendedData", () => {
-  it.fails("keeps them when the namespace is declared on <kml>", () => {
-    expectSameKml(customData("2.2", DECLARATION, ""));
-  });
-
-  it.fails("keeps them when the namespace is declared on <ExtendedData>", () => {
-    expectSameKml(customData("2.2", "", DECLARATION));
-  });
-
-  it("keeps the elements themselves", () => {
-    const built = buildKml(parseKml(customData("2.2", DECLARATION, ""), adapter), adapter);
-    expect(built).toContain('<my:rooms>4</my:rooms><my:owner since="2019">A</my:owner>');
-  });
-});
+    it("declares the namespace in what it builds", () => {
+      const built = buildKml(parseKml(customData(version, DECLARATION, ""), adapter), adapter);
+      expect(built).toContain(DECLARATION);
+    });
+  },
+);

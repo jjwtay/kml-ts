@@ -37,7 +37,7 @@ The `gx` extension schema extends KML 2.2 only. A document that says
 Parsing a document and building it again gives equivalent KML: the same
 elements, attributes and values in the same structure, though not always the
 same text. The [`@kml-ts/parser`](/packages/parser#round-trips) page lists
-what may be written differently, and the two cases that are not kept yet.
+what may be written differently, and the one case that is not kept yet.
 
 ## Where the types come from
 
