@@ -3,6 +3,10 @@
 Typed KML for TypeScript: types generated from the KML schemas, and a parser
 and builder that reads each document as the version it is.
 
+**Documentation: [jjwtay.github.io/kml-ts](https://jjwtay.github.io/kml-ts/)**. Start with
+[Getting started](https://jjwtay.github.io/kml-ts/guide/getting-started), or look
+something up in the [API reference](https://jjwtay.github.io/kml-ts/api/).
+
 ## Packages
 
 | Package                                                       | What it is                                                |
