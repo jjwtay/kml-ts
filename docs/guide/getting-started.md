@@ -10,18 +10,37 @@ npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser
 
 ## Parse a document
 
+`parseKml` takes the KML as a string. In a browser the KML often arrives as a
+[`File`](https://developer.mozilla.org/docs/Web/API/File), for example from
+`<input type="file" accept=".kml">`; `file.text()` reads it as a string:
+
 ```ts
 import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
 import { parseKml } from "@kml-ts/parser";
 
-const document = parseKml(xml, fastXmlParserAdapter);
+async function readKml(file: File) {
+  const xml = await file.text();
+  const parsed = parseKml(xml, fastXmlParserAdapter);
 
-if (document.version === "2.3") {
-  document.kml; // Kml of @kml-ts/kml23
-} else {
-  document.kml; // Kml of @kml-ts/kml22-gx
+  if (parsed.version === "2.3") {
+    parsed.kml; // Kml of @kml-ts/kml23
+  } else {
+    parsed.kml; // Kml of @kml-ts/kml22-gx
+  }
 }
+
+const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+input?.addEventListener("change", () => {
+  const file = input.files?.[0];
+  if (file !== undefined) {
+    void readKml(file);
+  }
+});
 ```
+
+Any other source of a string works the same way: `await response.text()`
+after a `fetch`, or `await readFile(path, "utf8")` in Node.js. A `.kmz` file
+is a zip archive with the KML inside it, so it has to be unzipped first.
 
 `parseKml` returns the `<kml>` element together with the version it was read
 as. Comparing `version` narrows `kml` to the types of that version.
