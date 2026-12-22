@@ -17,7 +17,7 @@ export interface ResolvedStyle<Style> {
   readonly style: Style;
   /**
    * Every `styleUrl` that led to no style: the document has no
-   * shared style with that id, or the style is in another file. Files are not
+   * style with that id, or the style is in another file. Files are not
    * fetched.
    */
   readonly missing: readonly string[];
@@ -65,24 +65,27 @@ export interface AnyFeatureTree<S> extends AnyFeature<S> {
   readonly AbstractFeatureGroup?: readonly AnyFeatureTree<S>[];
 }
 
+/** The styles of a document that have an id. */
+interface StylesById<S> {
+  /** Those that are children of a `<Document>`, which is where shared styles belong. */
+  readonly shared: Map<string, S | AnyStyleMap<S>>;
+  /** Those of other features. Real files link to such styles too. */
+  readonly others: Map<string, S | AnyStyleMap<S>>;
+}
+
 /**
- * Adds the shared styles in `feature` to `styles`, by id: those that are
- * children of a `<Document>`. Of two with one id the last is kept, as Google
- * Earth does.
+ * Adds the styles in `feature` to `styles`. Of two with one id in the same
+ * place the last is kept, as Google Earth does.
  */
-function addSharedStyles<S extends AnyStyle>(
-  feature: AnyFeatureTree<S>,
-  styles: Map<string, S | AnyStyleMap<S>>,
-): void {
-  if (feature.kind === "Document") {
-    for (const selector of feature.AbstractStyleSelectorGroup ?? []) {
-      if (selector.id !== undefined) {
-        styles.set(selector.id, selector);
-      }
+function addStyles<S extends AnyStyle>(feature: AnyFeatureTree<S>, styles: StylesById<S>): void {
+  const byId = feature.kind === "Document" ? styles.shared : styles.others;
+  for (const selector of feature.AbstractStyleSelectorGroup ?? []) {
+    if (selector.id !== undefined) {
+      byId.set(selector.id, selector);
     }
   }
   for (const child of feature.AbstractFeatureGroup ?? []) {
-    addSharedStyles(child, styles);
+    addStyles(child, styles);
   }
 }
 
@@ -92,22 +95,21 @@ export function resolverOf<S extends AnyStyle>(
   empty: S,
 ): StyleResolver<AnyFeature<S>, S> {
   const nothing: ResolvedStyle<S> = { style: empty, missing: [] };
-  let shared: ReadonlyMap<string, S | AnyStyleMap<S>> | undefined;
+  let styles: StylesById<S> | undefined;
   /** What each shared style resolves to, so that each is resolved once. */
   const resolved = {
     normal: new Map<string, ResolvedStyle<S>>(),
     highlight: new Map<string, ResolvedStyle<S>>(),
   };
 
-  function sharedStyles(): ReadonlyMap<string, S | AnyStyleMap<S>> {
-    if (shared === undefined) {
-      const styles = new Map<string, S | AnyStyleMap<S>>();
+  function styleWithId(id: string): S | AnyStyleMap<S> | undefined {
+    if (styles === undefined) {
+      styles = { shared: new Map(), others: new Map() };
       if (root !== undefined) {
-        addSharedStyles(root, styles);
+        addStyles(root, styles);
       }
-      shared = styles;
     }
-    return shared;
+    return styles.shared.get(id) ?? styles.others.get(id);
   }
 
   /** The results `parts` merged, each over the ones before it. */
@@ -136,7 +138,7 @@ export function resolverOf<S extends AnyStyle>(
       return nothing;
     }
     const id = url.slice(1);
-    const selector = url.startsWith("#") ? sharedStyles().get(id) : undefined;
+    const selector = url.startsWith("#") ? styleWithId(id) : undefined;
     if (selector === undefined) {
       return { style: empty, missing: [url] };
     }

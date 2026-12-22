@@ -118,6 +118,10 @@ function withoutIds(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value, (key, child) => (key === "id" ? undefined : child)));
 }
 
+/** A style with the id `s` and a line of this width. */
+const lineWidth = (value: number): string =>
+  `<Style id="s"><LineStyle><width>${value}</width></LineStyle></Style>`;
+
 describe("styleResolver, merging", () => {
   const merging = document22(thirdPartyFile("giscore/style-merging.kml"));
   const byName = (name: string) => {
@@ -169,6 +173,23 @@ describe("styleResolver, merging", () => {
     expect(style.PolyStyle).toEqual({ fill: false });
   });
 
+  it("finds a shared style in a folder, as Google's seven wonders have it", () => {
+    const document = document22(thirdPartyFile("giscore/sevenWonders-atom-link.kml"));
+    const placemarks = featuresOf(document).filter(({ kind }) => kind === "Placemark");
+    const resolved = placemarks.map((placemark) => styleResolver(document)(placemark));
+    expect(resolved).toHaveLength(7);
+    for (const { style, missing } of resolved) {
+      expect(missing).toEqual([]);
+      expect(style.IconStyle?.Icon?.href).toMatch(/blu-circle\.png$/);
+    }
+  });
+
+  it("takes the style of a document before one with the same id elsewhere", () => {
+    const { style } = resolve(`<Document>${lineWidth(1)}<Folder>${lineWidth(2)}</Folder>
+      <Placemark id="p"><styleUrl>#s</styleUrl></Placemark></Document>`);
+    expect(style.LineStyle?.width).toBe(1);
+  });
+
   it("is fast for style maps that each link to the next one twice", () => {
     const maps = Array.from({ length: 60 }, (_, index) => {
       const pair = `<Pair><key>normal</key><styleUrl>#m${index + 1}</styleUrl></Pair>`;
@@ -201,12 +222,6 @@ describe("styleResolver, links it does not follow", () => {
       <Placemark id="p"><styleUrl>#m</styleUrl></Placemark></Document>`;
     expect(resolve(xml).missing).toEqual([]);
     expect(resolve(xml, "highlight").missing).toEqual(["#gone"]);
-  });
-
-  it("does not take the inline style of another feature for a shared one", () => {
-    const { missing } = resolve(`<Document>
-      <Folder><Style id="s"/></Folder><Placemark id="p"><styleUrl>#s</styleUrl></Placemark></Document>`);
-    expect(missing).toEqual(["#s"]);
   });
 
   it("gives an empty style for a feature without one, and for an empty link", () => {
