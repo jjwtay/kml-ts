@@ -80,6 +80,17 @@ style maps, and merges the feature's own style over it. `parseColor` reads the
 order alpha, blue, green, red that KML has. The
 [parser's page](/packages/parser#the-style-of-a-feature) has the details.
 
+## Convert to GeoJSON
+
+```ts
+import { toGeoJson } from "@kml-ts/geojson";
+
+const geojson = toGeoJson(document);
+```
+
+[`@kml-ts/geojson`](/packages/geojson) is a package of its own. It writes the
+styles into the properties of the features.
+
 ## Build a document
 
 ```ts

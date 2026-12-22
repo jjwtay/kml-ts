@@ -75,10 +75,12 @@ styleOf(placemark, "highlight"); // the style when it is pointed at
 - `style` has only the values that are in the document. For the others use the
   defaults of KML, such as white for a color.
 - `missing` lists each `styleUrl` that led to no style, because there is no
-  shared style with that id or because it is in another file. Nothing is
+  style with that id or because it is in another file. Nothing is
   fetched.
-- Shared styles are those in a `<Document>`. Of two with one id the last is
-  used, as Google Earth does.
+- Shared styles belong in a `<Document>`, and are looked for there first. Real
+  files also have them in a `<Folder>`, so after that any style with the id is
+  used. Of two with one id in the same place the last is used, as Google Earth
+  does.
 - `colorMode` is left for you to apply: with `random` the color is picked by
   the program that draws it.
 

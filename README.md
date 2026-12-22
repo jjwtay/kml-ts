@@ -12,6 +12,7 @@ something up in the [API reference](https://jjwtay.github.io/kml-ts/api/).
 | Package                                                       | What it is                                                |
 | ------------------------------------------------------------- | --------------------------------------------------------- |
 | [`@kml-ts/parser`](packages/parser)                           | Parses KML and KMZ into typed objects, and builds both.   |
+| [`@kml-ts/geojson`](packages/geojson)                         | Converts parsed KML to GeoJSON, with its styles.          |
 | [`@kml-ts/kml23`](packages/kml23)                             | Types for OGC KML 2.3.                                    |
 | [`@kml-ts/kml22-gx`](packages/kml22-gx)                       | Types for OGC KML 2.2 with the Google `gx` extension.     |
 | [`@kml-ts/zip-adapter-fflate`](packages/zip-adapter-fflate)   | Reads and writes KMZ archives for the parser with fflate. |
@@ -53,6 +54,14 @@ const again = await buildKmz(kmz, fastXmlParserAdapter, { zip: fflateAdapter });
 
 With the option `dataUrls: true` the files come as `data:` URLs, and the
 whole result is plain data that `JSON.stringify` keeps, for local storage.
+
+`@kml-ts/geojson` converts what was parsed to GeoJSON, for web maps:
+
+```ts
+import { toGeoJson } from "@kml-ts/geojson";
+
+const geojson = toGeoJson(kmz.document); // stroke, fill, icon and so on are properties
+```
 
 ## How it is put together
 

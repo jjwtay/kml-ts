@@ -34,7 +34,7 @@ function importedPackages(dir: string): string[] {
 
 describe("the published packages", () => {
   it("are found, with their imports", () => {
-    expect(published).toHaveLength(7);
+    expect(published).toHaveLength(8);
     const parser = published.find(({ manifest }) => manifest.name === "@kml-ts/parser");
     expect(importedPackages(parser?.dir ?? "")).toEqual([
       "@kml-ts/kml22-gx",
@@ -48,7 +48,9 @@ describe("the published packages", () => {
     "%s declares every package it imports",
     (_, dir, manifest) => {
       const declared = { ...manifest.dependencies, ...manifest.peerDependencies };
-      expect(importedPackages(dir).filter((name) => !(name in declared))).toEqual([]);
+      // The types of a package can be a package of their own, such as `@types/geojson`.
+      const isDeclared = (name: string) => name in declared || `@types/${name}` in declared;
+      expect(importedPackages(dir).filter((name) => !isDeclared(name))).toEqual([]);
     },
   );
 });
