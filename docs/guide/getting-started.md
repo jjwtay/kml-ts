@@ -97,7 +97,8 @@ const back = fromGeoJson(geojson); // a document for buildKml
 ```
 
 [`@kml-ts/geojson`](/packages/geojson) is a package of its own. It writes the
-styles into the properties of the features, and reads them from there.
+styles and the names of folders into the properties of the features, and reads
+them from there.
 
 ## Build a document
 

@@ -13,6 +13,8 @@ export {
 } from "./internal/coordinates.js";
 export type { Position } from "./internal/coordinates.js";
 export { detectKmlVersion } from "./internal/detect.js";
+export { featuresOf } from "./internal/features/features-of.js";
+export type { VisitedFeature } from "./internal/features/visit.js";
 export { KmzError } from "./internal/kmz/error.js";
 export { filesFromDataUrls, filesToDataUrls } from "./internal/kmz/files-data-urls.js";
 export { readKmz } from "./internal/kmz/read.js";

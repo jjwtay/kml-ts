@@ -28,6 +28,14 @@ export function timesOf(parts: readonly Part[]): object {
   return { coordinateProperties: { times: times.length === 1 ? times[0] : times } };
 }
 
+/** The link of a `<NetworkLink>` of either version. */
+function linkOf(link: Extract<KmlFeature, { readonly kind: "NetworkLink" }>): string | undefined {
+  if ("AbstractLinkGroup" in link) {
+    return link.AbstractLinkGroup?.href;
+  }
+  return "Link" in link || "Url" in link ? (link.Link ?? link.Url)?.href : undefined;
+}
+
 /** What `feature` itself says of it. */
 export function ownProperties(feature: KmlFeature): object {
   const { name, description, address, phoneNumber, visibility, open } = feature;
@@ -41,6 +49,9 @@ export function ownProperties(feature: KmlFeature): object {
     ...timeOf(feature),
     ...(feature.kind === "GroundOverlay"
       ? { "@geometry-type": "groundoverlay", href: feature.Icon?.href }
+      : {}),
+    ...(feature.kind === "NetworkLink"
+      ? { "@geometry-type": "networklink", href: linkOf(feature) }
       : {}),
   });
 }

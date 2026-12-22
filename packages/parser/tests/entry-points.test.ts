@@ -14,6 +14,7 @@ const EXPORTS = [
   "CoordinatesError",
   "buildKml",
   "defaultReadOptions",
+  "featuresOf",
   "formatColor",
   "formatCoord",
   "formatCoordinates",

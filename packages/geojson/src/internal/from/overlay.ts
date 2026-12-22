@@ -1,4 +1,7 @@
-/** Ground overlays, which GeoJSON has as the polygon around their image. */
+/**
+ * Ground overlays, which GeoJSON has as the polygon around their image, and
+ * network links, which have no geometry.
+ */
 import type { Geometry, Position } from "geojson";
 
 import { counterclockwise } from "../ring.js";
@@ -15,6 +18,10 @@ export type Extent =
       readonly west: number;
     }
   | { readonly kind: "LatLonQuad"; readonly coordinates: readonly string[] };
+
+export interface NetworkLink {
+  readonly href: string | undefined;
+}
 
 export interface Overlay {
   readonly extent: Extent;
@@ -49,6 +56,17 @@ function extentOf(ring: readonly Position[]): Extent | undefined {
         kind: "LatLonQuad",
         coordinates: kmlCoordinates(corners),
       };
+}
+
+/** Uses the properties of a network link when `properties` and `geometry` are one. */
+export function takeNetworkLink(
+  properties: Properties,
+  geometry: Geometry | null,
+): NetworkLink | undefined {
+  const isLink = properties.take("@geometry-type", (value) =>
+    value === "networklink" && geometry === null ? true : undefined,
+  );
+  return isLink === true ? { href: properties.take("href", text) } : undefined;
 }
 
 /** Uses the properties of an overlay when `properties` and `geometry` are one. */

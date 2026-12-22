@@ -79,6 +79,35 @@ toGeoJson(document, {
 });
 ```
 
+### Folders
+
+A feature in a `<Folder>` has the names of its folders in the property
+`folders`, from the outermost:
+
+```ts
+toGeoJson(document).features[0].properties; // { name: "Hotel", folders: ["Trip", "Day 1"] }
+```
+
+- A feature in no folder does not have the property. A folder without a name is
+  `""`. The name of a `<Document>` is not in the list.
+- With `{ folders: false }` it is left out, and with `{ folders: "path" }` it
+  has the name `path`, for data that has a `folders` of its own.
+- For more than the names, such as the description of a folder, go through the
+  document with
+  [`featuresOf`](../parser#every-feature-of-a-document) of `@kml-ts/parser`.
+
+### Network links
+
+A `<NetworkLink>` stands for another file. With `{ networkLinks: true }` each is
+a feature with the geometry `null` and the link in `href`. By default they are
+left out, since not every program takes a feature without a geometry. The file
+is not fetched.
+
+```ts
+toGeoJson(document, { networkLinks: true }).features[0].properties;
+// { name: "Traffic", "@geometry-type": "networklink", href: "https://example.com/live.kml" }
+```
+
 ### What becomes what
 
 | KML                                | GeoJSON                                                                                                    |
@@ -89,6 +118,8 @@ toGeoJson(document, {
 | `Model`                            | `Point`, at its location                                                                                   |
 | `MultiGeometry`, `MultiTrack`      | `MultiPoint`, `MultiLineString` or `MultiPolygon`; a flat `GeometryCollection` when the kinds are mixed    |
 | `GroundOverlay`                    | A `Polygon` around the image, with `"@geometry-type": "groundoverlay"` and the link to the image in `href` |
+| `NetworkLink`, with the option     | A feature with the geometry `null`, `"@geometry-type": "networklink"` and the link in `href`               |
+| `Folder`                           | Its name in the `folders` of the features in it                                                            |
 | `Placemark` with nothing to draw   | A feature with the geometry `null`                                                                         |
 | `id`                               | `id` of the feature                                                                                        |
 | `name`, `description`, `address` … | Properties with the same names                                                                             |
@@ -102,14 +133,14 @@ toGeoJson(document, {
 - Coordinates that are not numbers throw the `CoordinatesError` of
   `@kml-ts/parser`. A color that is not one is left out.
 
-GeoJSON has less than KML. Folders, views, screen and photo overlays, network
-links, tours, the highlighted style, altitude modes, and data in a track are
+GeoJSON has less than KML. Views, screen and photo overlays, tours, the highlighted style, altitude modes, and data in a track are
 left out.
 
 ## GeoJSON to KML
 
 `fromGeoJson` takes a `FeatureCollection`, a `Feature` or a geometry, and gives
-one `<Document>` with a `<Placemark>` for each feature.
+one `<Document>` with a `<Placemark>` for each feature, in the folders that its
+property `folders` names.
 
 ### Reading styles
 
@@ -157,7 +188,12 @@ fromGeoJson(geojson, {
 - `name` (or `title`), `description`, `address`, `phoneNumber`, `visibility`,
   `open`, `timestamp` and `timespan` become what they are in KML.
 - `coordinateProperties.times` with a time for each position makes a track.
-- `"@geometry-type": "groundoverlay"` makes a `GroundOverlay` again.
+- `"@geometry-type": "groundoverlay"` makes a `GroundOverlay` again, and
+  `"networklink"` on a feature without a geometry a `NetworkLink`.
+- `folders`, a list of names, puts the feature in folders. Features with the same
+  names are in one folder, where the first of them is. Only the names of folders
+  are kept, and empty folders are not. As in `toGeoJson`, the option `folders`
+  gives another name for the property, or `false` to keep it as data.
 - All other properties go into `ExtendedData`. Numbers and booleans have a
   `Schema`, so `toGeoJson` gives them back as such. A name with values of
   several types is text, lists and objects are JSON text, and `null` is left out.
