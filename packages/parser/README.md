@@ -56,7 +56,7 @@ const document = parseKml(xml, domParserAdapter);
 ```
 
 - **`fastXmlParserAdapter` can fail to load in a browser,** with
-  `Buffer is not defined`. As of version 0.11.0 one of its dependencies needs the
+  `Buffer is not defined`. As of version 0.12.0 one of its dependencies needs the
   `Buffer` of Node.js. Production builds of Vite 8 and webpack 5 leave that part
   out and work; bundles of esbuild and Rollup do not. If yours fails and you
   cannot use `domParserAdapter`, as in a web worker, have your application
@@ -505,7 +505,9 @@ were. What may differ is how the XML is written:
   [ask for one](#prefixes), and the namespaces are declared on `<kml>`.
   Declarations the document does not need can be added or repeated.
 - Booleans given as `1` and `0` are written as `true` and `false`.
-- Numbers are written in their shortest form: `1.50` as `1.5`.
+- Numbers are written in their shortest form without an exponent: `1.50` as `1.5`,
+  and `1e-7` as `0.0000001`. `INF`, `-INF` and `NaN`, which XML Schema allows, are
+  the numbers `Infinity`, `-Infinity` and `NaN`.
 - Coordinates keep each tuple as written, with one space between tuples.
 - Child elements are written in the order of the KML schema.
 - A parsed KML 2.3 document has the namespace declarations of its elements in

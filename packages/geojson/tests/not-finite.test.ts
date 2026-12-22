@@ -48,6 +48,11 @@ describe.each(VERSIONS)("a place in KML %s with a number that is not finite", (v
     expect(() => toGeoJson(model({ [part]: "-1e400" }, version))).toThrow(CoordinatesError);
   });
 
+  it.each(["INF", "-INF", "NaN"])("throws for %s", (text) => {
+    expect(() => toGeoJson(overlay({ north: text }, version))).toThrow(CoordinatesError);
+    expect(() => toGeoJson(model({ altitude: text }, version))).toThrow(CoordinatesError);
+  });
+
   it('is reported with errors: "report", and the feature stays', () => {
     const box = reporting(overlay({ north: "1e400" }, version));
     expect(box.features[0]).toMatchObject({ geometry: null, properties: { name: "o" } });
