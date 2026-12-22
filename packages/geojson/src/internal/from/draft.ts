@@ -2,9 +2,11 @@
 import type { Feature, Geometry } from "geojson";
 
 import type { FromGeoJsonOptions, GeoJsonInput } from "../../types.js";
+import { folderProperty } from "../folders.js";
 import { extendedDataOf, schemaFor, type ExtendedData, type Schema } from "./extended-data.js";
 import { shapeOf, type Shape, type TrackMaker } from "./geometry.js";
-import { takeOverlay, type Overlay } from "./overlay.js";
+import { folderNames } from "./folders.js";
+import { takeNetworkLink, takeOverlay, type NetworkLink, type Overlay } from "./overlay.js";
 import { takeOwnProperties, type OwnProperties } from "./own-properties.js";
 import { takeStyle, type FoundStyle } from "./style.js";
 import { Properties } from "./taker.js";
@@ -21,6 +23,9 @@ export interface Draft<Style, Track> {
   readonly common: Common<Style>;
   readonly shape: Shape<Track> | undefined;
   readonly overlay: Overlay | undefined;
+  readonly link: NetworkLink | undefined;
+  /** The names of the folders it is in, from the outermost. */
+  readonly folders: readonly string[];
   readonly data: ExtendedData | undefined;
 }
 
@@ -41,6 +46,7 @@ type StyleOption<Style> =
 interface DraftOptions<Style> {
   readonly style?: StyleOption<Style>;
   readonly markerIcon?: string;
+  readonly folders?: boolean | string;
 }
 
 function featuresOf(geojson: GeoJsonInput): readonly Feature<Geometry | null>[] {
@@ -79,10 +85,13 @@ export function draftsOf<Style, Track>(
   options: DraftOptions<Style>,
   maker: TrackMaker<Track>,
 ): Drafts<Style, Track> {
+  const folderKey = folderProperty(options.folders);
   const read = featuresOf(geojson).map((feature) => {
     const properties = new Properties(feature.properties);
+    const folders = folderKey === undefined ? undefined : properties.take(folderKey, folderNames);
     const { style, styleUrl } = styleOf(properties, feature, options);
     const overlay = takeOverlay(properties, feature.geometry);
+    const link = takeNetworkLink(properties, feature.geometry);
     const common: Common<Style> = {
       ...(feature.id === undefined ? {} : { id: String(feature.id) }),
       ...takeOwnProperties(properties),
@@ -93,7 +102,7 @@ export function draftsOf<Style, Track>(
       overlay === undefined
         ? (takeTrack(properties, feature.geometry, maker) ?? shapeOf(feature.geometry))
         : undefined;
-    return { common, overlay, shape, left: properties.left() };
+    return { common, overlay, link, folders: folders ?? [], shape, left: properties.left() };
   });
   const schema = schemaFor(
     read.map(({ left }) => left),

@@ -40,10 +40,18 @@ export interface KmlProperties {
   readonly coordinateProperties?: {
     readonly times: readonly string[] | readonly (readonly string[])[];
   };
-  /** `"groundoverlay"` for a `<GroundOverlay>`, whose geometry is the area of its image. */
-  readonly "@geometry-type"?: "groundoverlay";
-  /** The link to the image of a `<GroundOverlay>`. */
+  /**
+   * `"groundoverlay"` for a `<GroundOverlay>`, whose geometry is the area of
+   * its image, and `"networklink"` for a `<NetworkLink>`, which has none.
+   */
+  readonly "@geometry-type"?: "groundoverlay" | "networklink";
+  /** The link to the image of a `<GroundOverlay>`, or to the file of a `<NetworkLink>`. */
   readonly href?: string;
+  /**
+   * The names of the folders the feature is in, from the outermost. One
+   * without a name is `""`. Not there for a feature in no folder.
+   */
+  readonly folders?: readonly string[];
   readonly [data: string]: unknown;
 }
 
@@ -118,6 +126,22 @@ export interface ToGeoJsonOptions {
    * @defaultValue `"togeojson"`
    */
   readonly style?: StyleName | StyleFunction | false;
+  /**
+   * Whether a feature in a `<Folder>` has the names of its folders in the
+   * property `folders`, such as `["Trip", "Day 1"]`. A text is another name
+   * for that property. It wins over data with the same name.
+   *
+   * @defaultValue `true`
+   */
+  readonly folders?: boolean | string;
+  /**
+   * Whether there is a feature for each `<NetworkLink>`: one with the geometry
+   * `null`, `"@geometry-type": "networklink"` and the link in `href`. The file
+   * it links to is not fetched.
+   *
+   * @defaultValue `false`
+   */
+  readonly networkLinks?: boolean;
 }
 
 /** The GeoJSON that {@link fromGeoJson} takes. */
@@ -166,4 +190,12 @@ export interface FromGeoJsonOptions<Version extends KmlVersion = "2.2"> {
    * @defaultValue `"https://maps.google.com/mapfiles/kml/paddle/wht-blank.png"`
    */
   readonly markerIcon?: string;
+  /**
+   * Whether features are put in folders, by the names in their property
+   * `folders`, as {@link toGeoJson} gives them. A text is another name for
+   * that property. With `false` it is kept as data.
+   *
+   * @defaultValue `true`
+   */
+  readonly folders?: boolean | string;
 }

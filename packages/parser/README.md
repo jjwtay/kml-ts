@@ -144,6 +144,27 @@ gives `red`, `green` and `blue` from 0 to 255 and `alpha` from 0 to 1, and
 throws a `ColorError` for text that is not a color. `formatColor` is the
 reverse.
 
+## Every feature of a document
+
+Features can be in folders and documents, at any depth. `featuresOf` visits them
+all, in document order, and says which documents and folders each is in:
+
+```ts
+import { featuresOf } from "@kml-ts/parser";
+
+for (const { feature, parents } of featuresOf(document)) {
+  if (feature.kind === "Placemark") {
+    console.log([...parents, feature].map(({ name }) => name).join(" / "));
+  }
+}
+// "My map / Trip / Day 1 / Hotel"
+```
+
+It visits the documents and folders themselves too, and overlays, network links
+and tours: `feature.kind` tells them apart. `feature` and `parents` are the
+objects of the document, so all that they have is there. The file of a
+`<NetworkLink>` is not fetched.
+
 ## Parsing a KMZ
 
 A `.kmz` file is a zip archive: a main KML file, usually `doc.kml`, and the
@@ -479,4 +500,4 @@ Both read with the same [read options](#files-that-are-not-valid-kml) and take
 [Prefixes](#prefixes). Each also exports `defaultReadOptions`,
 `strictReadOptions`, `parseCoordinates`, `parseCoord`, `parseColor`, their reverses
 `formatCoordinates`, `formatCoord` and `formatColor`, and a
-`styleResolver` that takes the `Kml` of that version.
+`styleResolver` and a `featuresOf` that take the `Kml` of that version.

@@ -3,6 +3,7 @@ import type { Kml22GxDocument } from "@kml-ts/parser";
 
 import type { FeatureOf, KmlStyle } from "../../types.js";
 import type { Draft, Drafts } from "./draft.js";
+import { inFolders } from "./folders.js";
 import type { Samples, TrackMaker } from "./geometry.js";
 import type { Extent } from "./overlay.js";
 
@@ -27,9 +28,18 @@ function featureOf({
   common,
   shape,
   overlay,
+  link,
   data,
 }: Draft<KmlStyle<"2.2">, Track>): FeatureOf<"2.2"> {
   const feature = { ...common, ...(data === undefined ? {} : { ExtendedData: data }) };
+  if (link !== undefined) {
+    const { href } = link;
+    return {
+      kind: "NetworkLink",
+      ...feature,
+      ...(href === undefined ? {} : { Link: { href } }),
+    };
+  }
   if (overlay === undefined) {
     return {
       kind: "Placemark",
@@ -46,6 +56,13 @@ function featureOf({
   };
 }
 
+function folderOf(
+  name: { readonly name?: string },
+  features: readonly FeatureOf<"2.2">[],
+): FeatureOf<"2.2"> {
+  return { kind: "Folder", ...name, AbstractFeatureGroup: features };
+}
+
 export function document22({ schema, drafts }: Drafts<KmlStyle<"2.2">, Track>): Kml22GxDocument {
   return {
     version: "2.2",
@@ -54,7 +71,10 @@ export function document22({ schema, drafts }: Drafts<KmlStyle<"2.2">, Track>): 
       AbstractFeatureGroup: {
         kind: "Document",
         ...(schema === undefined ? {} : { Schema: [schema] }),
-        AbstractFeatureGroup: drafts.map(featureOf),
+        AbstractFeatureGroup: inFolders(
+          drafts.map((draft) => ({ folders: draft.folders, feature: featureOf(draft) })),
+          folderOf,
+        ),
       },
     },
   };
