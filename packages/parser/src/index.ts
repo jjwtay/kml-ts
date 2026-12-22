@@ -38,6 +38,7 @@ export type {
   ZipFile,
 } from "./kmz-types.js";
 export type {
+  BuildKmlOptions,
   Kml22GxDocument,
   Kml23Document,
   KmlDocument,

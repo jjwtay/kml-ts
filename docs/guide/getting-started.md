@@ -113,6 +113,11 @@ const xml = buildKml(
 );
 ```
 
+The KML elements are written without a prefix, as `<Placemark>`. With
+`{ prefix: "kml" }` as the third argument they are written as
+`<kml:Placemark>`, which is the same KML. Some programs, such as
+`@tmcw/togeojson`, only read it without prefixes.
+
 ## When you know the version
 
 `@kml-ts/parser/kml23` and `@kml-ts/parser/kml22-gx` each export `parseKml`

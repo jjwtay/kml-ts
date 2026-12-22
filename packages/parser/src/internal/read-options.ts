@@ -1,7 +1,5 @@
 import type { KmlReadOptions } from "../types.js";
-
-/** The namespace of KML 2.2 and 2.3. */
-const KML_NAMESPACE = "http://www.opengis.net/kml/2.2";
+import { KML_NAMESPACE } from "./namespace.js";
 
 /**
  * How {@link parseKml} reads a document unless told otherwise: as programs
