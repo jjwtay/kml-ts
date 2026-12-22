@@ -37,6 +37,12 @@ type StyleOption<Style> =
       feature: Feature<Geometry | null>,
     ) => { readonly style?: Style | undefined; readonly used?: readonly string[] } | undefined);
 
+/** The options that both versions have. */
+interface DraftOptions<Style> {
+  readonly style?: StyleOption<Style>;
+  readonly markerIcon?: string;
+}
+
 function featuresOf(geojson: GeoJsonInput): readonly Feature<Geometry | null>[] {
   switch (geojson.type) {
     case "FeatureCollection":
@@ -51,17 +57,17 @@ function featuresOf(geojson: GeoJsonInput): readonly Feature<Geometry | null>[] 
 function styleOf<Style>(
   properties: Properties,
   feature: Feature<Geometry | null>,
-  option: StyleOption<Style>,
+  { style: option, markerIcon }: DraftOptions<Style>,
 ): { readonly style?: Style | FoundStyle | undefined; readonly styleUrl?: string | undefined } {
   if (option === false) {
     return {};
   }
   if (typeof option !== "function") {
-    return takeStyle(properties, feature, option ?? "detect");
+    return takeStyle(properties, feature, option ?? "detect", markerIcon);
   }
   const own = option(feature.properties ?? {}, feature);
   if (own === undefined) {
-    return takeStyle(properties, feature, "detect");
+    return takeStyle(properties, feature, "detect", markerIcon);
   }
   properties.drop(own.used ?? []);
   return { style: own.style };
@@ -70,12 +76,12 @@ function styleOf<Style>(
 /** The features of `geojson`, with the tracks of a version. */
 export function draftsOf<Style, Track>(
   geojson: GeoJsonInput,
-  option: StyleOption<Style>,
+  options: DraftOptions<Style>,
   maker: TrackMaker<Track>,
 ): Drafts<Style, Track> {
   const read = featuresOf(geojson).map((feature) => {
     const properties = new Properties(feature.properties);
-    const { style, styleUrl } = styleOf(properties, feature, option);
+    const { style, styleUrl } = styleOf(properties, feature, options);
     const overlay = takeOverlay(properties, feature.geometry);
     const common: Common<Style> = {
       ...(feature.id === undefined ? {} : { id: String(feature.id) }),

@@ -48,6 +48,6 @@ export function fromGeoJson(
   options: Options22 | Options23 = {},
 ): KmlDocument {
   return options.version === "2.3"
-    ? document23(draftsOf(geojson, options.style, tracks23))
-    : document22(draftsOf(geojson, options.style, tracks22));
+    ? document23(draftsOf(geojson, options, tracks23))
+    : document22(draftsOf(geojson, options, tracks22));
 }

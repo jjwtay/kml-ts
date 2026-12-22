@@ -157,4 +157,13 @@ export interface FromGeoJsonOptions<Version extends KmlVersion = "2.2"> {
    * @defaultValue `"detect"`
    */
   readonly style?: StyleName | "detect" | StyleReader<Version> | false;
+  /**
+   * The link to the image for a `marker-color` of simplestyle on a feature
+   * without an `icon`. KML multiplies the color with the image, so a white one
+   * shows it as it is. The middle of its lower edge is put at the position. In
+   * a KMZ it can be a file of the archive, such as `"files/pin.png"`.
+   *
+   * @defaultValue `"https://maps.google.com/mapfiles/kml/paddle/wht-blank.png"`
+   */
+  readonly markerIcon?: string;
 }

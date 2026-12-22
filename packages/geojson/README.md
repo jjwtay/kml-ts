@@ -128,9 +128,13 @@ can mix the two. The option `style` changes this:
   `marker-color`, that of togeojson is used and the other is kept as data.
 - A value that is not a style, such as `"fill": "yes"`, is kept as data.
 - A `fill` without `fill-opacity` has the 0.6 of simplestyle.
-- A `marker-color` without an `icon` gets a white icon from Google's servers,
-  `https://maps.google.com/mapfiles/kml/paddle/wht-blank.png`. KML multiplies
-  the color with the icon, and the usual one is yellow, which makes blue black.
+- A `marker-color` without an `icon` gets a white icon, because KML multiplies
+  the color with the icon and the usual one is yellow, which makes blue black.
+  By default it is one on Google's servers,
+  `https://maps.google.com/mapfiles/kml/paddle/wht-blank.png`. Give another with
+  the option `markerIcon`, such as `fromGeoJson(geojson, { markerIcon: "files/pin.png" })`
+  for an image in a KMZ. It should be white, and points with the middle of its
+  lower edge.
 - `marker-symbol` has no equivalent, and is kept as data.
 
 ### Styles of your own

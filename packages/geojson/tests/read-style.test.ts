@@ -25,6 +25,10 @@ function read(properties: GeoJsonProperties, options?: FromGeoJsonOptions<"2.2">
 
 const linkOf = (styleUrl: string) => placemarkOf(fromGeoJson(feature({ styleUrl })))?.styleUrl;
 
+/** The style that a feature gets with an image for its marker. */
+const iconOf = (properties: GeoJsonProperties, options?: FromGeoJsonOptions<"2.2">) =>
+  read(properties, { ...options, markerIcon: "files/pin.png" }).style;
+
 describe("detecting styles", () => {
   it("reads the names that both formats have", () => {
     expect(
@@ -86,6 +90,36 @@ describe("detecting styles", () => {
       },
     });
     expect(data).toEqual({});
+  });
+
+  it("can have another image for the marker, such as one in a KMZ", () => {
+    const marker = { "marker-color": "#0000ff" };
+    const expected = {
+      kind: "Style",
+      IconStyle: {
+        color: "ffff0000",
+        Icon: { href: "files/pin.png" },
+        hotSpot: { x: 0.5, y: 0, xunits: "fraction", yunits: "fraction" },
+      },
+    };
+    expect(iconOf(marker)).toEqual(expected);
+    expect(iconOf(marker, { style: "simplestyle" })).toEqual(expected);
+    expect(iconOf(marker, { style: () => undefined })).toEqual(expected);
+    // Only for a marker that has no icon of its own.
+    expect(iconOf({ ...marker, icon: "a.png" })).toMatchObject({
+      IconStyle: { Icon: { href: "a.png" } },
+    });
+    expect(iconOf({ stroke: "#fff" })).not.toHaveProperty("IconStyle");
+  });
+
+  it("has the image of the marker in KML 2.3 too", () => {
+    const document = fromGeoJson(feature({ "marker-color": "#0000ff" }), {
+      version: "2.3",
+      markerIcon: "files/pin.png",
+    });
+    expect(placemarkOf(document)?.AbstractStyleSelectorGroup?.[0]).toMatchObject({
+      IconStyle: { Icon: { href: "files/pin.png" } },
+    });
   });
 
   it("has the opacity of simplestyle for a color without one", () => {

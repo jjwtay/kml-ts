@@ -51,10 +51,10 @@ const FILL_OPACITY = 0.6;
  * placemark without an icon is yellow, which turns blue to black. A color for
  * a marker needs a white one.
  */
-const WHITE_MARKER = {
-  Icon: { href: "https://maps.google.com/mapfiles/kml/paddle/wht-blank.png" },
-  hotSpot: { x: 0.5, y: 0, xunits: "fraction", yunits: "fraction" },
-} as const;
+const WHITE_MARKER = "https://maps.google.com/mapfiles/kml/paddle/wht-blank.png";
+
+/** The middle of the lower edge, where a marker points. */
+const MARKER_TIP = { x: 0.5, y: 0, xunits: "fraction", yunits: "fraction" } as const;
 
 const SIZES: ReadonlyMap<unknown, number> = new Map([
   ["small", 0.5],
@@ -187,12 +187,15 @@ function iconAndLabel(properties: Properties): Pick<FoundStyle, "IconStyle" | "L
 /** `icon` with what the marker of simplestyle says and it does not. */
 function withMarker(
   properties: Properties,
+  markerIcon: string,
   icon: FoundStyle["IconStyle"] = {},
 ): FoundStyle["IconStyle"] {
   const color = icon.color === undefined ? properties.take("marker-color", rgb) : undefined;
   const scale = icon.scale ?? properties.take("marker-size", markerSize);
   return some({
-    ...(color !== undefined && icon.Icon === undefined ? WHITE_MARKER : {}),
+    ...(color !== undefined && icon.Icon === undefined
+      ? { Icon: { href: markerIcon }, hotSpot: MARKER_TIP }
+      : {}),
     ...icon,
     color: color === undefined ? icon.color : formatColor({ ...color, alpha: 1 }),
     scale,
@@ -207,10 +210,11 @@ export function takeStyle(
   properties: Properties,
   { geometry }: Feature<Geometry | null>,
   format: StyleName | "detect",
+  markerIcon = WHITE_MARKER,
 ): { readonly style: FoundStyle | undefined; readonly styleUrl: string | undefined } {
   const lines = lineAndPolygon(properties, geometry, format === "togeojson" ? 1 : FILL_OPACITY);
   const { IconStyle: icon, LabelStyle } = format === "simplestyle" ? {} : iconAndLabel(properties);
-  const IconStyle = format === "togeojson" ? icon : withMarker(properties, icon);
+  const IconStyle = format === "togeojson" ? icon : withMarker(properties, markerIcon, icon);
   const found = some({ IconStyle, LabelStyle, ...lines });
   const styleUrl = format === "simplestyle" ? undefined : properties.take("styleUrl", link);
   return {
