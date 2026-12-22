@@ -32,7 +32,7 @@ function isCorners(extent: Box | readonly string[]): extent is readonly string[]
   return Array.isArray(extent);
 }
 
-/** The corners of `box`, from the north west one counterclockwise. */
+/** The corners of `box`, from the south west one counterclockwise, as a quad has them. */
 function cornersOf({ north, south, east, west, rotation = 0 }: Box): Position[] {
   if (north === undefined || south === undefined || east === undefined || west === undefined) {
     return [];
@@ -40,10 +40,10 @@ function cornersOf({ north, south, east, west, rotation = 0 }: Box): Position[] 
   // A box over the antimeridian has its east west of its west.
   const right = east < west ? east + 360 : east;
   const corners: [number, number][] = [
-    [west, north],
     [west, south],
     [right, south],
     [right, north],
+    [west, north],
   ];
   if (rotation === 0) {
     return corners;

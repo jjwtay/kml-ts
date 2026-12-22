@@ -3,6 +3,8 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   CoordinatesError,
+  formatCoord,
+  formatCoordinates,
   parseCoord,
   parseCoordinates,
   parseKml,
@@ -148,4 +150,28 @@ it("reads the coordinates of all-balloons.kml, which have a space after the comm
   expect(found.flatMap((coordinates) => parseCoordinates(coordinates))).toContainEqual([
     -123.115786, 49.283323,
   ]);
+});
+
+describe("formatCoordinates and formatCoord", () => {
+  const positions: Position[] = [
+    [-122.08, 37.42, 10.5],
+    [1, 2],
+  ];
+
+  it("write what parseCoordinates and parseCoord read", () => {
+    expect(formatCoordinates(positions)).toEqual(["-122.08,37.42,10.5", "1,2"]);
+    expect(positions.map(formatCoord)).toEqual(["-122.08 37.42 10.5", "1 2"]);
+    expect(formatCoordinates([])).toEqual([]);
+    expect(formatCoord(undefined)).toBe("");
+  });
+
+  it("keep numbers of any size exactly", () => {
+    const extremes: Position[] = [[0.1 + 0.2, 1e-7, 1e21]];
+    expect(parseCoordinates(formatCoordinates(extremes))).toEqual(extremes);
+  });
+
+  it("throw for a number that KML cannot have", () => {
+    expect(() => formatCoordinates([[1, Number.NaN]])).toThrow(CoordinatesError);
+    expect(() => formatCoord([Number.POSITIVE_INFINITY, 1])).toThrow(CoordinatesError);
+  });
 });

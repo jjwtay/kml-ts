@@ -25,8 +25,8 @@ features:
     details: Give parseKml the bytes of a .kmz file and a zip adapter for fflate, JSZip, unzipit or zip.js, and get the parsed KML with the files beside it. buildKmz writes one.
     link: /guide/kmz
     linkText: KMZ archives
-  - title: To GeoJSON
-    details: toGeoJson converts a parsed document to GeoJSON for web maps, with its styles as togeojson or simplestyle properties, or your own.
+  - title: GeoJSON, both ways
+    details: toGeoJson converts a parsed document to GeoJSON for web maps, with its styles as togeojson or simplestyle properties, or your own. fromGeoJson goes the other way.
     link: /packages/geojson
     linkText: "@kml-ts/geojson"
   - title: KML 2.3

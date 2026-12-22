@@ -3,11 +3,17 @@
  * by `@kml-ts/kml23`. Re-exports only.
  */
 export { buildKml } from "./generated/kml23.xml.js";
-export { CoordinatesError, parseCoord, parseCoordinates } from "./internal/coordinates.js";
+export {
+  CoordinatesError,
+  formatCoord,
+  formatCoordinates,
+  parseCoord,
+  parseCoordinates,
+} from "./internal/coordinates.js";
 export type { Position } from "./internal/coordinates.js";
 export { parseKml } from "./internal/parse-kml23.js";
 export { defaultReadOptions, strictReadOptions } from "./internal/read-options.js";
-export { ColorError, parseColor } from "./internal/style/color.js";
+export { ColorError, formatColor, parseColor } from "./internal/style/color.js";
 export type { RgbaColor } from "./internal/style/color.js";
 export type { ResolvedStyle, StyleResolver, StyleState } from "./internal/style/resolve.js";
 export { styleResolver } from "./internal/style/kml23.js";

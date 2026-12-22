@@ -4,7 +4,13 @@
 export { buildKml } from "./internal/build.js";
 export { buildKmz } from "./internal/kmz/build.js";
 export { writeKmz } from "./internal/kmz/write.js";
-export { CoordinatesError, parseCoord, parseCoordinates } from "./internal/coordinates.js";
+export {
+  CoordinatesError,
+  formatCoord,
+  formatCoordinates,
+  parseCoord,
+  parseCoordinates,
+} from "./internal/coordinates.js";
 export type { Position } from "./internal/coordinates.js";
 export { detectKmlVersion } from "./internal/detect.js";
 export { KmzError } from "./internal/kmz/error.js";
@@ -13,7 +19,7 @@ export { readKmz } from "./internal/kmz/read.js";
 export { fromStoredKmz, toStoredKmz } from "./internal/kmz/stored.js";
 export { parseKml } from "./internal/parse.js";
 export { defaultReadOptions, strictReadOptions } from "./internal/read-options.js";
-export { ColorError, parseColor } from "./internal/style/color.js";
+export { ColorError, formatColor, parseColor } from "./internal/style/color.js";
 export type { RgbaColor } from "./internal/style/color.js";
 export type { ResolvedStyle, StyleResolver, StyleState } from "./internal/style/resolve.js";
 export { styleResolver } from "./internal/style/resolver.js";

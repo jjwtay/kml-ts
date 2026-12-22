@@ -1,7 +1,7 @@
 # @kml-ts/geojson
 
-Converts KML to GeoJSON: KML 2.2 with the Google `gx` extension and KML 2.3,
-from KML or KMZ files, with their styles.
+Converts KML to GeoJSON and GeoJSON to KML, with styles: KML 2.2 with the
+Google `gx` extension and KML 2.3, from KML or KMZ files.
 
 ```sh
 npm install @kml-ts/geojson @kml-ts/parser @xmlez/adapter-fast-xml-parser
@@ -22,9 +22,19 @@ const geojson = toGeoJson(document); // a FeatureCollection
 For a KMZ, convert the `document` of what `parseKml` returns. Links to images
 stay as they are in the KML, so `kmz.file(properties.icon)` finds the file.
 
-Converting GeoJSON to KML is not in this package yet.
+The other way, `fromGeoJson` gives a document that `buildKml` writes:
 
-## Styles
+```ts
+import { fromGeoJson } from "@kml-ts/geojson";
+import { buildKml } from "@kml-ts/parser";
+
+const xml = buildKml(fromGeoJson(geojson), fastXmlParserAdapter); // KML 2.2
+fromGeoJson(geojson, { version: "2.3" });
+```
+
+## KML to GeoJSON
+
+### Styles
 
 GeoJSON has no styles, but there are names for style properties that many
 programs know. The option `style` says which to write:
@@ -40,7 +50,7 @@ The style of a feature is the shared style it links to with its own merged over
 it, in the normal state. Only values that are in the KML are written. The
 TypeScript type of the properties follows the option.
 
-### A style of your own
+#### A style of your own
 
 The function gets the style and the KML feature, and returns the properties to
 add:
@@ -69,7 +79,7 @@ toGeoJson(document, {
 });
 ```
 
-## What becomes what
+### What becomes what
 
 | KML                                | GeoJSON                                                                                                    |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -95,3 +105,67 @@ toGeoJson(document, {
 GeoJSON has less than KML. Folders, views, screen and photo overlays, network
 links, tours, the highlighted style, altitude modes, and data in a track are
 left out.
+
+## GeoJSON to KML
+
+`fromGeoJson` takes a `FeatureCollection`, a `Feature` or a geometry, and gives
+one `<Document>` with a `<Placemark>` for each feature.
+
+### Reading styles
+
+By default each property is looked at by itself, and those with a name and a
+value of togeojson or of simplestyle become the style of the feature. A feature
+can mix the two. The option `style` changes this:
+
+| `style`                         | Which properties are styles                       |
+| ------------------------------- | ------------------------------------------------- |
+| `"detect"` (the default)        | Those of togeojson and of simplestyle             |
+| `"togeojson"` / `"simplestyle"` | Those of that format. The others are kept as data |
+| a function                      | Those that your function says                     |
+| `false`                         | None. All are kept as data                        |
+
+- Where a feature has both names for one thing, such as `icon-color` and
+  `marker-color`, that of togeojson is used and the other is kept as data.
+- A value that is not a style, such as `"fill": "yes"`, is kept as data.
+- A `fill` without `fill-opacity` has the 0.6 of simplestyle.
+- A `marker-color` without an `icon` gets a white icon, because KML multiplies
+  the color with the icon and the usual one is yellow, which makes blue black.
+  By default it is one on Google's servers,
+  `https://maps.google.com/mapfiles/kml/paddle/wht-blank.png`. Give another with
+  the option `markerIcon`, such as `fromGeoJson(geojson, { markerIcon: "files/pin.png" })`
+  for an image in a KMZ. It should be white, and points with the middle of its
+  lower edge.
+- `marker-symbol` has no equivalent, and is kept as data.
+
+### Styles of your own
+
+A function gets the properties and the feature. It returns the KML style, and
+in `used` the properties that were only for the style, which are then not kept
+as data. When it returns `undefined`, the style is detected as above.
+
+```ts
+fromGeoJson(geojson, {
+  style: ({ weight }) =>
+    typeof weight === "number"
+      ? { style: { kind: "Style", LineStyle: { width: weight } }, used: ["weight"] }
+      : undefined,
+});
+```
+
+### What is kept
+
+- `name` (or `title`), `description`, `address`, `phoneNumber`, `visibility`,
+  `open`, `timestamp` and `timespan` become what they are in KML.
+- `coordinateProperties.times` with a time for each position makes a track.
+- `"@geometry-type": "groundoverlay"` makes a `GroundOverlay` again.
+- All other properties go into `ExtendedData`. Numbers and booleans have a
+  `Schema`, so `toGeoJson` gives them back as such. A name with values of
+  several types is text, lists and objects are JSON text, and `null` is left out.
+- A position without two finite numbers throws the `CoordinatesError` of
+  `@kml-ts/parser`.
+- No altitude mode is set, so KML programs put features on the ground.
+- An `id` is written as it is. KML asks for one that does not begin with a
+  digit, though programs read those too.
+
+Going from KML to GeoJSON and back keeps the features, but not what GeoJSON has
+no place for, and each feature has its style itself instead of a shared one.

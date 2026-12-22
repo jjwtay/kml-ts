@@ -233,11 +233,11 @@ describe("a GroundOverlay", () => {
       type: "Polygon",
       coordinates: [
         [
-          [0, 2],
           [0, 0],
           [4, 0],
           [4, 2],
           [0, 2],
+          [0, 0],
         ],
       ],
     });
@@ -251,9 +251,9 @@ describe("a GroundOverlay", () => {
   it("is turned counterclockwise around its middle", () => {
     const geometry = overlay(box("<rotation>90</rotation>"))?.geometry;
     const corner = geometry?.type === "Polygon" ? geometry.coordinates[0]?.[0] : undefined;
-    // The north west corner goes to the south west. Near the equator a degree
+    // The south west corner goes to the south east. Near the equator a degree
     // of longitude is about as long as one of latitude.
-    expect(corner?.[0]).toBeCloseTo(1, 2);
+    expect(corner?.[0]).toBeCloseTo(3, 2);
     expect(corner?.[1]).toBeCloseTo(-1, 2);
   });
 
@@ -262,11 +262,11 @@ describe("a GroundOverlay", () => {
     expect(overlay(across)?.geometry).toMatchObject({
       coordinates: [
         [
-          [179, 1],
           [179, 0],
           [181, 0],
           [181, 1],
           [179, 1],
+          [179, 0],
         ],
       ],
     });
