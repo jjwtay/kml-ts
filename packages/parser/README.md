@@ -56,7 +56,7 @@ const document = parseKml(xml, domParserAdapter);
 ```
 
 - **`fastXmlParserAdapter` needs the `Buffer` of Node.js.** As of version
-  0.8.0 it does not load where there is none, and fails with
+  0.9.0 it does not load where there is none, and fails with
   `Buffer is not defined`. Most bundlers do not add one by themselves.
 - **`domParserAdapter` makes a much smaller bundle**, because the browser brings
   the XML parser. Minified and compressed with gzip, about:
