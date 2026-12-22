@@ -120,7 +120,7 @@ export type StyleFunction<Properties extends object = object> = (
 export interface ToGeoJsonReport {
   /** The KML feature with the geometry that was left out. */
   readonly feature: KmlFeature;
-  /** Why it was. Its message has the text that is not a position. */
+  /** Why it was. Its message has what is not a position. */
   readonly error: CoordinatesError;
 }
 
@@ -151,7 +151,7 @@ export interface ToGeoJsonOptions {
    */
   readonly networkLinks?: boolean;
   /**
-   * What happens with a geometry whose coordinates are not numbers. `"throw"`
+   * What happens with a geometry whose coordinates are not finite numbers. `"throw"`
    * throws the `CoordinatesError` of `@kml-ts/parser`. `"report"` leaves out
    * that geometry, calls `onReport` and goes on: the feature stays, with the
    * geometry `null` or the other parts of its `<MultiGeometry>`.

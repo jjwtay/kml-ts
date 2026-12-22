@@ -38,7 +38,7 @@ async function withLinkedFiles(
  * with coordinates that are not numbers.
  * @returns The features, or with a `fetcher` a promise of them. One without a
  * place has the geometry `null`.
- * @throws `CoordinatesError` of `@kml-ts/parser` when coordinates are not numbers,
+ * @throws `CoordinatesError` of `@kml-ts/parser` when coordinates are not finite numbers,
  * unless `errors` is `"report"`, and a `TypeError` for `"report"` without
  * `onReport`. With a `fetcher` these reject the promise, as do an error of the
  * fetcher, and a `TypeError` when `baseUrl` is not an address.

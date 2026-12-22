@@ -1,4 +1,5 @@
 import type { KmlFeature, KmlStyle, TogeojsonStyleProperties } from "../../types.js";
+import { finite } from "../finite.js";
 import { defined } from "../properties.js";
 import { cssColor } from "./color.js";
 import { paintOf } from "./paint.js";
@@ -25,7 +26,9 @@ export function togeojsonStyle(style: KmlStyle, feature: KmlFeature): TogeojsonS
   const { IconStyle, LabelStyle } = style;
   const icon = cssColor(IconStyle?.color);
   const label = cssColor(LabelStyle?.color);
-  const { x, y, xunits = "fraction", yunits = "fraction" } = IconStyle?.hotSpot ?? {};
+  const { xunits = "fraction", yunits = "fraction" } = IconStyle?.hotSpot ?? {};
+  const x = finite(IconStyle?.hotSpot?.x);
+  const y = finite(IconStyle?.hotSpot?.y);
   const hasOffset = x !== undefined && y !== undefined;
   return defined({
     styleUrl: feature.styleUrl,
@@ -33,12 +36,12 @@ export function togeojsonStyle(style: KmlStyle, feature: KmlFeature): TogeojsonS
     icon: IconStyle?.Icon?.href,
     "icon-color": icon.color,
     "icon-opacity": icon.opacity,
-    "icon-scale": IconStyle?.scale,
-    "icon-heading": IconStyle?.heading,
+    "icon-scale": finite(IconStyle?.scale),
+    "icon-heading": finite(IconStyle?.heading),
     "icon-offset": hasOffset ? ([x, y] as const) : undefined,
     "icon-offset-units": hasOffset ? ([xunits, yunits] as const) : undefined,
     "label-color": label.color,
     "label-opacity": label.opacity,
-    "label-scale": LabelStyle?.scale,
+    "label-scale": finite(LabelStyle?.scale),
   });
 }

@@ -175,6 +175,8 @@ const geojson = toGeoJson(document, {
 ```
 
 - The feature stays, with its properties and the geometry `null`.
+- A box of a `GroundOverlay` or a location of a `Model` with a number that is not
+  finite, such as `1e400`, is handled in the same way. JSON does not have such numbers.
 - A line, polygon or track with one bad position is left out as a whole, since
   without it the shape would be wrong. The same goes for a polygon with a bad hole.
 - In a `MultiGeometry` or `MultiTrack` only the bad parts are left out, with a
@@ -207,7 +209,7 @@ const geojson = toGeoJson(document, {
   [RFC 7946](https://www.rfc-editor.org/rfc/rfc7946) asks for.
 - When data in `ExtendedData` has the name of another property, such as `name`
   or `stroke`, the other property is kept and the data is not.
-- A color that is not one is left out.
+- A color that is not one is left out, and so is a number of a style that is not finite.
 
 GeoJSON has less than KML. Views, screen and photo overlays, tours, the highlighted style, altitude modes, and data in a track are
 left out.
