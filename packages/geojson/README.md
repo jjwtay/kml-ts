@@ -100,13 +100,66 @@ toGeoJson(document).features[0].properties; // { name: "Hotel", folders: ["Trip"
 
 A `<NetworkLink>` stands for another file. With `{ networkLinks: true }` each is
 a feature with the geometry `null` and the link in `href`. By default they are
-left out, since not every program takes a feature without a geometry. The file
-is not fetched.
+left out, since not every program takes a feature without a geometry.
 
 ```ts
 toGeoJson(document, { networkLinks: true }).features[0].properties;
 // { name: "Traffic", "@geometry-type": "networklink", href: "https://example.com/live.kml" }
 ```
+
+#### Loading the linked files
+
+With a `fetcher` the features of the linked files are in the result too. It gets
+the address of a file and returns what `parseKml` gives. In a browser that is
+`fetch` and one line more:
+
+```ts
+import { toGeoJson } from "@kml-ts/geojson";
+import { parseKml } from "@kml-ts/parser";
+import { domParserAdapter } from "@xmlez/adapter-domparser";
+
+const url = "https://example.com/maps/main.kml";
+
+async function fetchKml(address: string) {
+  const response = await fetch(address);
+  if (!response.ok) {
+    return undefined; // skips this link
+  }
+  return parseKml(await response.text(), domParserAdapter);
+}
+
+const document = await fetchKml(url);
+if (document !== undefined) {
+  const geojson = await toGeoJson(document, {
+    networkLinks: true,
+    fetcher: fetchKml,
+    baseUrl: url, // to find links such as "day2.kml"
+  });
+}
+```
+
+With a fetcher `toGeoJson` returns a promise. Without one it fetches nothing.
+
+- The features of a file come after the feature of its link, and have the name
+  of the link in their `folders`: `["Trip", "Traffic"]`. Each file has its own
+  shared styles.
+- When the fetcher returns `undefined`, the link is skipped. When it throws, as
+  `fetch` does without a connection, `toGeoJson` is rejected with that error.
+  Catch it in the fetcher to go on without the file.
+- Links in linked files are followed too, to a depth of 3. Give another with
+  `maxLinkDepth`. Each file is loaded once, and one that links back to itself is
+  not loaded again there. All links of a file are loaded at the same time.
+- For a KMZ, return the `document` of what `parseKml` gives:
+  `(await parseKml(await response.arrayBuffer(), adapter, { zip })).document`.
+  Links to other files in the archive are resolved like any other, from the
+  address of the archive, so they are not found by themselves.
+- A link is loaded once. Refreshing it, as `refreshMode` says, is left to you.
+- Two files can have features with the same `id`.
+
+A browser blocks files of another site that does not allow it
+([CORS](https://developer.mozilla.org/docs/Web/HTTP/Guides/CORS)). **On a server,
+check the address before you fetch it:** a document can link to any address,
+also to one in your own network.
 
 ### What becomes what
 

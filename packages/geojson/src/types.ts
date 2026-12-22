@@ -137,11 +137,50 @@ export interface ToGeoJsonOptions {
   /**
    * Whether there is a feature for each `<NetworkLink>`: one with the geometry
    * `null`, `"@geometry-type": "networklink"` and the link in `href`. The file
-   * it links to is not fetched.
+   * it links to is loaded only with a `fetcher`; see {@link FetchingToGeoJsonOptions}.
    *
    * @defaultValue `false`
    */
   readonly networkLinks?: boolean;
+}
+
+/**
+ * Loads the file that a `<NetworkLink>` links to.
+ *
+ * It decides how, and what is allowed: a document can link to any address, so
+ * a program on a server should check it first.
+ *
+ * @param url - The address, resolved from the file that the link is in.
+ * @returns The document, as `parseKml` of `@kml-ts/parser` gives it, or
+ * `undefined` to skip the link.
+ */
+export type NetworkLinkFetcher = (url: string) => Promise<KmlDocument | undefined>;
+
+/**
+ * Options of {@link toGeoJson} to have the features of linked files too. They
+ * come after the feature of their link, in a folder with its name.
+ */
+export interface FetchingToGeoJsonOptions extends ToGeoJsonOptions {
+  readonly networkLinks: true;
+  /**
+   * Loads a linked file. It is called once for each address, and at the same
+   * time for all links of a file. A file that links back to itself, also by
+   * way of others, is not loaded again there.
+   */
+  readonly fetcher: NetworkLinkFetcher;
+  /**
+   * The address that the document came from, such as
+   * `"https://example.com/maps/main.kml"`, to resolve relative links. Without
+   * it the fetcher gets a relative link of the document as it is.
+   */
+  readonly baseUrl?: string;
+  /**
+   * How far links in linked files are followed. With `1` only the links of the
+   * document itself are.
+   *
+   * @defaultValue `3`
+   */
+  readonly maxLinkDepth?: number;
 }
 
 /** The GeoJSON that {@link fromGeoJson} takes. */
