@@ -76,6 +76,13 @@ The parser's KML fixtures are in `packages/parser/tests/fixtures/`:
   `packages/zip-adapter-testing/fixtures/`, with the suite every adapter
   passes, `describeZipAdapter`, and `describeZipWriter` for one that writes. A new
   adapter package calls them from its tests.
+- `describeRealKmzFiles`, called by the fflate adapter's tests only, reads real
+  KMZ files: every link has to find its asset, and the KML has to survive two
+  round trips. They are listed in
+  `packages/zip-adapter-testing/src/internal/real-files.ts`. Those whose
+  licence allows a copy are in `fixtures/`. Three of Google's do not have such
+  terms, so the first `npm test` downloads them (about 10 MB) and keeps them in
+  `node_modules/.cache/kml-ts-fixtures/`; that run needs a network connection.
 - `third-party/` holds unmodified files written by others, with a README and
   the licence of each source. They are compared by what they contain: every
   element, attribute and value. Add a file there only when its licence allows

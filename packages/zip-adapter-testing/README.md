@@ -22,3 +22,15 @@ describeZipAdapter("myZipAdapter", myZipAdapter);
   KMZ goes through `parseKml`, `buildKmz` and `parseKml` again unchanged;
 - KMZ files of libkml in [`fixtures/libkml`](fixtures/libkml), made by other
   zip tools, read on their own and through `parseKml` of `@kml-ts/parser`.
+
+`describeRealKmzFiles("myZipAdapter", myZipAdapter)` reads nine KMZ files made by
+others, such as Google's Jimmy Buffett tour and its KML samples. It checks that
+every file is unzipped exactly, that each link in the KML finds its asset, that
+the assets map to data URLs and back, and that the KML and the whole KMZ survive
+round trips. It tests the parser more than the adapter, so only
+`@kml-ts/zip-adapter-fflate` calls it.
+
+Three of the files are Google's, without terms that allow a copy here. They are
+downloaded by the first run, checked against a pinned SHA-256 and kept in
+`node_modules/.cache/kml-ts-fixtures/`. The others are in [`fixtures/`](fixtures),
+each with the licence of its source.
