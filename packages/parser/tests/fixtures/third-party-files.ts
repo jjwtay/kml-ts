@@ -13,6 +13,8 @@ export const THIRD_PARTY_FILES: readonly string[] = [
   "libkml/style/allstyles.kml",
   "libkml/links/alllinks.kml",
   "libkml/xal/gaddr.kml",
+  "fastkml/kml22_coverage.kml",
+  "ion-ux/rsn_cable_layouts_v1.5.3.kml",
 ];
 
 /**
@@ -23,6 +25,21 @@ export const SLOPPY_THIRD_PARTY_FILES: readonly (readonly [string, RegExp])[] = 
   ["libkml/kml/outline_space.kml", /expected root/],
   ["libkml/kml/all-arrays.kml", /maxSnippetLines: expected a number, got ""/],
   ["libkml/kmz/outside.kml", /expected root/],
+];
+
+/**
+ * Files whose `<gx:altitudeMode>` has a value of `<altitudeMode>`, with that
+ * value and the elements in the file that KML does not have in that place.
+ * Google's documentation allows the value, but its schema does not, so the
+ * parser rejects them.
+ */
+export const GX_ALTITUDE_MODE_FILES: readonly (readonly [string, string, readonly string[]])[] = [
+  ["horus/FOV-WIDE.kml", "absolute", ["roll"]],
+  ["horus/FOV-NARROW.kml", "absolute", ["roll"]],
+  ["horus/FOV-MEDIUM.kml", "absolute", ["roll"]],
+  ["bimcraft/osp-zone51n.kml", "clampToGround", []],
+  ["android-maps-utils/amu_poly_style_boolean_alpha.kml", "clampToGround", []],
+  ["tinygs/Enxaneta.kml", "relativeToGround", ["fovy"]],
 ];
 
 /** The text of a third-party file. */

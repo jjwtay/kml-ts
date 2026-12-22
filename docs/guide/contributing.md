@@ -77,4 +77,5 @@ The parser's KML fixtures are in `packages/parser/tests/fixtures/`:
   element, attribute and value. Add a file there only when its licence allows
   redistribution, and list it in `third-party-files.ts`: in
   `THIRD_PARTY_FILES` when it is valid KML, and in `SLOPPY_THIRD_PARTY_FILES`
-  when only the default read options read it.
+  when only the default read options read it. `GX_ALTITUDE_MODE_FILES` has
+  real files that the parser does not read yet, with tests that say why.
