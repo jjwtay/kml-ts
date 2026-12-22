@@ -19,4 +19,9 @@ export { ColorError, formatColor, parseColor } from "./internal/style/color.js";
 export type { RgbaColor } from "./internal/style/color.js";
 export type { ResolvedStyle, StyleResolver, StyleState } from "./internal/style/resolve.js";
 export { styleResolver } from "./internal/style/kml22-gx.js";
-export type { BuildKmlOptions, KmlReadOptions, ParseKmlTextOptions } from "./types.js";
+export type {
+  BuildKmlOptions,
+  KmlReadOptions,
+  KmlReadReport,
+  ParseKmlTextOptions,
+} from "./types.js";

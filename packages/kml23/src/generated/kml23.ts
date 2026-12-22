@@ -262,6 +262,7 @@ export interface SnippetElement extends SnippetType {
 export interface SnippetType {
   /**
    * @xmlAttribute
+   * @xmlInteger
    * @asType integer
    * @minimum -2147483648
    * @maximum 2147483647
@@ -459,6 +460,7 @@ export interface AbstractOverlayType extends AbstractFeatureType {
   /** @default "ffffffff" */
   readonly color?: ColorType;
   /**
+   * @xmlInteger
    * @asType integer
    * @minimum -2147483648
    * @maximum 2147483647
@@ -1205,6 +1207,7 @@ export interface ImagePyramid extends ImagePyramidType {
 /** @xmlNamespace http://www.opengis.net/kml/2.2 kml */
 export interface ImagePyramidType extends AbstractObjectType {
   /**
+   * @xmlInteger
    * @asType integer
    * @minimum -2147483648
    * @maximum 2147483647
@@ -1212,6 +1215,7 @@ export interface ImagePyramidType extends AbstractObjectType {
    */
   readonly tileSize?: number;
   /**
+   * @xmlInteger
    * @asType integer
    * @minimum -2147483648
    * @maximum 2147483647
@@ -1219,6 +1223,7 @@ export interface ImagePyramidType extends AbstractObjectType {
    */
   readonly maxWidth?: number;
   /**
+   * @xmlInteger
    * @asType integer
    * @minimum -2147483648
    * @maximum 2147483647
@@ -1406,6 +1411,7 @@ export interface ListStyleType extends AbstractSubStyleType {
   readonly bgColor?: ColorType;
   readonly ItemIcon?: readonly ItemIconType[];
   /**
+   * @xmlInteger
    * @asType integer
    * @minimum -2147483648
    * @maximum 2147483647

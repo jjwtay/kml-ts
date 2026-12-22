@@ -319,6 +319,7 @@ describe("the read options", () => {
       },
       booleans: "ignoreCase",
       emptyScalars: "absent",
+      inexactIntegers: "round",
       preferElements: [`{${KML_NAMESPACE}}altitudeMode`],
     });
   });
@@ -328,6 +329,7 @@ describe("the read options", () => {
       namespaceAliases: {},
       booleans: "exact",
       emptyScalars: "error",
+      inexactIntegers: "error",
       preferElements: [],
     });
   });
@@ -341,7 +343,7 @@ describe("the read options", () => {
   });
 
   it("are the read options of the generated parsers", () => {
-    expectTypeOf<KmlReadOptions>().toEqualTypeOf<XmlReadOptions>();
+    expectTypeOf<KmlReadOptions>().toEqualTypeOf<Omit<XmlReadOptions, "errors" | "onReport">>();
     expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();
     expectTypeOf(strictReadOptions).toExtend<KmlReadOptions>();
     expectTypeOf<ParseKmlOptions["read"]>().toEqualTypeOf<KmlReadOptions | undefined>();

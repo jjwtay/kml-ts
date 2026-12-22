@@ -45,6 +45,7 @@ export type {
   Kml23Document,
   KmlDocument,
   KmlReadOptions,
+  KmlReadReport,
   KmlVersion,
   ParseKmlTextOptions,
 } from "./types.js";

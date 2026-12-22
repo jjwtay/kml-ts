@@ -16,6 +16,10 @@ import { parseKmlText } from "./parse-text.js";
  * {@link KmlReadOptions} as `read` in `options`, such as
  * {@link strictReadOptions} to read valid KML only.
  *
+ * Anything else that KML does not allow throws, and one bad value then loses
+ * the whole document. With `errors: "report"` it is left out and reported to
+ * `onReport` instead.
+ *
  * When the version is known beforehand, `parseKml` of `@kml-ts/parser/kml22-gx`
  * or `@kml-ts/parser/kml23` reads that version only, without the code for
  * the other one.
@@ -40,7 +44,8 @@ import { parseKmlText } from "./parse-text.js";
  * {@link StoredKmz} with `dataUrls: true`.
  * @throws `XmlDataError` from `@xmlez/adapter` when the root element is not
  * `<kml>` or the content does not fit the types, in a way the read options
- * do not forgive; a `TypeError` when the read options make no sense; and
+ * do not forgive and `errors: "report"` cannot leave out; a `TypeError` when
+ * the options make no sense, such as `errors: "report"` without `onReport`; and
  * what the adapter throws when `xml` is not well-formed. For a KMZ archive
  * these reject the promise, as do a {@link KmzError} when there is no zip
  * adapter or no `.kml` file in the archive, and what the zip adapter throws
@@ -65,6 +70,15 @@ import { parseKmlText } from "./parse-text.js";
  * import { parseKml, strictReadOptions } from "@kml-ts/parser";
  *
  * const document = parseKml(xml, fastXmlParserAdapter, { read: strictReadOptions });
+ * ```
+ *
+ * @example
+ * All that can be read of a document with errors:
+ * ```ts
+ * const document = parseKml(xml, fastXmlParserAdapter, {
+ *   errors: "report",
+ *   onReport: ({ path, message }) => console.warn(`${path}: ${message}`),
+ * });
  * ```
  *
  * @example
@@ -150,6 +164,6 @@ export function parseKml(
   options?: ParseKmlOptions,
 ): KmlDocument | Promise<ParsedKmz | StoredKmz> {
   return typeof input === "string"
-    ? parseKmlText(input, adapter, options?.read)
+    ? parseKmlText(input, adapter, options)
     : parseKmz(input, adapter, options);
 }

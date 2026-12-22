@@ -25,7 +25,7 @@ export async function parseKmz(
   }
   const { path, xml, files, file } = await readKmz(kmz, zip);
   const parsed: ParsedKmz = {
-    document: parseKmlText(xml, adapter, options?.read),
+    document: parseKmlText(xml, adapter, options),
     path,
     files,
     file,

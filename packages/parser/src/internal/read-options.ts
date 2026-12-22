@@ -1,4 +1,6 @@
-import type { KmlReadOptions } from "../types.js";
+import type { XmlReadOptions } from "@xmlez/adapter";
+
+import type { KmlReadOptions, ParseKmlTextOptions } from "../types.js";
 import { KML_NAMESPACE } from "./namespace.js";
 
 /**
@@ -14,9 +16,12 @@ import { KML_NAMESPACE } from "./namespace.js";
  * - **Two altitude modes.** Of an `<altitudeMode>` and a `<gx:altitudeMode>`
  *   in the same place, where KML allows one, the `<altitudeMode>` is read and
  *   the other is left out.
+ * - **Very large whole numbers.** One that a `number` cannot hold, such as
+ *   `9007199254740993`, is read as the nearest one that it can.
  *
  * Elements and values that KML 2.2 does not have are not read: an element is
- * left out, and a value such as `<visibility>yes</visibility>` throws.
+ * left out, and a value such as `<visibility>yes</visibility>` throws, unless
+ * {@link ParseKmlTextOptions.errors} is `"report"`.
  *
  * The object is frozen. Spread it to read with one of the options changed.
  *
@@ -37,6 +42,7 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
   }),
   booleans: "ignoreCase",
   emptyScalars: "absent",
+  inexactIntegers: "round",
   preferElements: Object.freeze([`{${KML_NAMESPACE}}altitudeMode`]),
 });
 
@@ -47,7 +53,8 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
  * one element may be there where KML allows one of several. Anything else
  * throws an `XmlDataError` that says where in the document it is.
  *
- * Elements that KML does not have are still left out without an error.
+ * Elements that KML does not have are still left out without an error;
+ * {@link ParseKmlTextOptions.onReport} tells which.
  *
  * The object is frozen.
  *
@@ -62,5 +69,19 @@ export const strictReadOptions: Readonly<Required<KmlReadOptions>> = Object.free
   namespaceAliases: Object.freeze({}),
   booleans: "exact",
   emptyScalars: "error",
+  inexactIntegers: "error",
   preferElements: Object.freeze([]),
 });
+
+/** The options for a generated parser, from those of `parseKml`. */
+export function xmlReadOptions({
+  read = defaultReadOptions,
+  errors,
+  onReport,
+}: ParseKmlTextOptions = {}): XmlReadOptions {
+  return {
+    ...read,
+    ...(errors === undefined ? {} : { errors }),
+    ...(onReport === undefined ? {} : { onReport }),
+  };
+}
