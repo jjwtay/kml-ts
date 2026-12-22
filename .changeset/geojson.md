@@ -1,5 +1,0 @@
----
-"@kml-ts/geojson": minor
----
-
-A new package that converts KML to GeoJSON and back. `toGeoJson` takes a document of `@kml-ts/parser`, KML 2.2 with `gx` or KML 2.3, and gives a `FeatureCollection`. Styles go into the properties with the names of `@tmcw/togeojson` or of simplestyle, or as a function of your own gives them. `fromGeoJson` gives a KML 2.2 or 2.3 document for `buildKml`: it detects the style properties of both formats, or has a function of your own read them, and keeps all other properties as data.
