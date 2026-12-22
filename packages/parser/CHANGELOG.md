@@ -1,5 +1,19 @@
 # @kml-ts/parser
 
+## 0.4.0
+
+### Minor Changes
+
+- 41d6b2e: `parseCoordinates` gives the `coordinates` of a point, line or ring as numbers, and `parseCoord` a `coord` of a track. `parseCoordinates` also reads positions with spaces beside their commas, such as `1, 2`, which `parseKml` splits into two strings. Both throw a `CoordinatesError` for text that is not a position. All of them, and the type `Position`, are also in `@kml-ts/parser/kml22-gx` and `@kml-ts/parser/kml23`.
+- 2163a43: `styleResolver` gives the style a feature is drawn with: the shared style its `styleUrl` links to, through a `<StyleMap>` for the normal or the highlighted state, with its own style merged over it. Links to a style that is not in the document are listed, not fetched. `parseColor` gives a KML color as red, green, blue and alpha, and throws a `ColorError` for text that is not one.
+
+  All of them, and the types `ResolvedStyle`, `StyleResolver`, `StyleState` and `RgbaColor`, are also in `@kml-ts/parser/kml22-gx` and `@kml-ts/parser/kml23`, where `styleResolver` takes the `<kml>` element.
+
+### Patch Changes
+
+- @kml-ts/kml22-gx@0.4.0
+  - @kml-ts/kml23@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
