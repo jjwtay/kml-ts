@@ -161,6 +161,28 @@ A browser blocks files of another site that does not allow it
 check the address before you fetch it:** a document can link to any address,
 also to one in your own network.
 
+### Coordinates that cannot be read
+
+By default `toGeoJson` throws the `CoordinatesError` of `@kml-ts/parser` when
+coordinates are not numbers, such as `x,y`. With `errors: "report"` it leaves out
+that geometry, tells you, and goes on:
+
+```ts
+const geojson = toGeoJson(document, {
+  errors: "report",
+  onReport: ({ feature, error }) => console.warn(feature.name, error.message),
+});
+```
+
+- The feature stays, with its properties and the geometry `null`.
+- A line, polygon or track with one bad position is left out as a whole, since
+  without it the shape would be wrong. The same goes for a polygon with a bad hole.
+- In a `MultiGeometry` or `MultiTrack` only the bad parts are left out, with a
+  report for each.
+- `errors: "report"` without `onReport` is a `TypeError`, so that nothing is lost
+  unnoticed. To ignore the reports, give an empty function.
+- With a `fetcher` it is the same for the features of the linked files.
+
 ### What becomes what
 
 | KML                                | GeoJSON                                                                                                    |
@@ -183,8 +205,7 @@ also to one in your own network.
   [RFC 7946](https://www.rfc-editor.org/rfc/rfc7946) asks for.
 - When data in `ExtendedData` has the name of another property, such as `name`
   or `stroke`, the other property is kept and the data is not.
-- Coordinates that are not numbers throw the `CoordinatesError` of
-  `@kml-ts/parser`. A color that is not one is left out.
+- A color that is not one is left out.
 
 GeoJSON has less than KML. Views, screen and photo overlays, tours, the highlighted style, altitude modes, and data in a track are
 left out.

@@ -100,6 +100,16 @@ const back = fromGeoJson(geojson); // a document for buildKml
 styles and the names of folders into the properties of the features, and reads
 them from there.
 
+Coordinates that are not numbers throw an error. To go on without them, and be
+told which feature they are in:
+
+```ts
+toGeoJson(document, {
+  errors: "report",
+  onReport: ({ feature, error }) => console.warn(feature.name, error.message),
+});
+```
+
 ## Build a document
 
 ```ts

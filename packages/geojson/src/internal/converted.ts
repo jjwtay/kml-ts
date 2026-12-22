@@ -3,6 +3,7 @@ import { featuresOf, styleResolver, type KmlDocument } from "@kml-ts/parser";
 import type { Feature, Geometry } from "geojson";
 
 import type { KmlFeature, KmlProperties, StyleFunction, ToGeoJsonOptions } from "../types.js";
+import { errorHandler, unlessBad } from "./errors.js";
 import { dataEntries, schemasOf } from "./extended-data.js";
 import { folderProperty } from "./folders.js";
 import { geometryOf, partsOf } from "./geometry.js";
@@ -55,13 +56,16 @@ export function convertedFeatures(
   options: ToGeoJsonOptions,
   outside: readonly string[] = [],
 ): Converted[] {
+  const onErrorOf = errorHandler(options);
   const styleOf = styleResolver(document);
   const styleProperties = styleFunction(options.style);
   const schemas = schemasOf(document);
   const folderKey = folderProperty(options.folders);
 
   const converted = (feature: ConvertedFeature, folders: readonly string[]): Converted => {
-    const parts = feature.kind === "Placemark" ? partsOf(feature.AbstractGeometryGroup) : [];
+    const onError = onErrorOf(feature);
+    const parts =
+      feature.kind === "Placemark" ? partsOf(feature.AbstractGeometryGroup, onError) : [];
     // What KML and the style say wins over data that has the same name.
     const properties: KmlProperties = Object.fromEntries([
       ...dataEntries(feature, schemas),
@@ -74,7 +78,10 @@ export function convertedFeatures(
       feature: {
         type: "Feature",
         ...(feature.id === undefined ? {} : { id: feature.id }),
-        geometry: feature.kind === "GroundOverlay" ? areaOf(feature) : geometryOf(parts),
+        geometry:
+          feature.kind === "GroundOverlay"
+            ? unlessBad(() => areaOf(feature), null, onError)
+            : geometryOf(parts),
         properties,
       },
       link:

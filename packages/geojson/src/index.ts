@@ -19,4 +19,5 @@ export type {
   StyleReader,
   TogeojsonStyleProperties,
   ToGeoJsonOptions,
+  ToGeoJsonReport,
 } from "./types.js";
