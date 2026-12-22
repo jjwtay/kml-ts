@@ -5,8 +5,14 @@ the XML itself; any adapter of [xmlez](https://jjwtay.github.io/xmlez/guide/adap
 works.
 
 ```sh
-npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser
+npm install @kml-ts/parser @xmlez/adapter-domparser       # for a web page
+npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser # for Node.js
 ```
+
+They give the same documents. The one for web pages uses the XML parser of the
+browser, which makes the bundle much smaller, and the other does not load in a
+browser without a `Buffer`. See
+[Choosing an XML adapter](/packages/parser#choosing-an-xml-adapter).
 
 ## Parse a document
 
@@ -15,12 +21,12 @@ npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser
 `<input type="file" accept=".kml">`; `file.text()` reads it as a string:
 
 ```ts
-import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
 import { parseKml } from "@kml-ts/parser";
+import { domParserAdapter } from "@xmlez/adapter-domparser";
 
 async function readKml(file: File) {
   const xml = await file.text();
-  const parsed = parseKml(xml, fastXmlParserAdapter);
+  const parsed = parseKml(xml, domParserAdapter);
 
   if (parsed.version === "2.3") {
     parsed.kml; // Kml of @kml-ts/kml23
@@ -39,7 +45,8 @@ input?.addEventListener("change", () => {
 ```
 
 Any other source of a string works the same way: `await response.text()`
-after a `fetch`, or `await readFile(path, "utf8")` in Node.js. A `.kmz` file
+after a `fetch`, or `await readFile(path, "utf8")` in Node.js, with
+`fastXmlParserAdapter` as the adapter. The examples below use that one. A `.kmz` file
 is a zip archive with the KML inside it: `parseKml` reads it too, from its
 bytes and with a zip adapter. See [KMZ archives](/guide/kmz).
 

@@ -32,6 +32,10 @@ if (document.version === "2.3") {
 }
 ```
 
+In a web page use `domParserAdapter` of `@xmlez/adapter-domparser`: it uses the
+XML parser of the browser, and the bundle is much smaller. See
+[Choosing an XML adapter](packages/parser#choosing-an-xml-adapter).
+
 Files that are not quite valid KML are read too: an old
 `http://earth.google.com/kml/2.x` namespace, `TRUE` for a boolean, an element
 with no value, an `<altitudeMode>` beside a `<gx:altitudeMode>`. Pass
