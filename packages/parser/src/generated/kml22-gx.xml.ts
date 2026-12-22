@@ -35,31 +35,62 @@ function required<T>(value: T | undefined, path: string): T {
 
 const scalarString: Scalar<string> = (text) => text;
 
-const scalarNumber: Scalar<number> = (text, path) => {
-  const value = Number(text);
-  return text.trim() === "" || Number.isNaN(value)
-    ? fail(path, 'expected a number, got "' + text + '"')
-    : value;
+function numberOf(text: string): number | undefined {
+  const trimmed = text.trim();
+  if (/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(trimmed)) {
+    return Number(trimmed);
+  }
+  if (trimmed === "NaN") {
+    return NaN;
+  }
+  return /^[+-]?INF$/.test(trimmed) ? (trimmed.startsWith("-") ? -Infinity : Infinity) : undefined;
+}
+
+const scalarNumber: Scalar<number> = (text, path) =>
+  numberOf(text) ?? fail(path, 'expected a number, got "' + text + '"');
+
+const numberText = (value: number | string): string => {
+  const text = String(value);
+  if (typeof value === "string" || Number.isNaN(value)) {
+    return text;
+  }
+  if (!Number.isFinite(value)) {
+    return value < 0 ? "-INF" : "INF";
+  }
+  const [, sign = "", first = "", rest = "", exponent] =
+    /^(-?)([0-9])(?:\.([0-9]+))?e([+-][0-9]+)$/.exec(text) ?? [];
+  if (exponent === undefined) {
+    return text;
+  }
+  const point = Number(exponent) + 1;
+  const digits = first + rest;
+  return point > 0
+    ? sign + digits.padEnd(point, "0")
+    : sign + "0." + "0".repeat(-point) + digits;
 };
 
 function exactly<T>(read: Scalar<T>): Scalar<T> {
   return (text, path, options) => {
     const value = read(text, path, options);
-    if (
-      typeof value === "number" &&
-      !Number.isSafeInteger(value) &&
-      /^[+-]?[0-9]+$/.test(text.trim()) &&
-      (!Number.isFinite(value) ||
-        (options.inexactIntegers !== "round" && BigInt(text) !== BigInt(value)))
-    ) {
-      return fail(path, text.trim() + " cannot be read exactly as a number");
+    if (typeof value !== "number" || Number.isSafeInteger(value)) {
+      return value;
     }
-    return value;
+    if (!Number.isFinite(value) && !/[0-9]/.test(text)) {
+      return fail(path, 'expected a finite number, got "' + text + '"');
+    }
+    return !Number.isFinite(value) ||
+      (options.inexactIntegers !== "round" &&
+        /^[+-]?[0-9]+$/.test(text.trim()) &&
+        BigInt(text) !== BigInt(value))
+      ? fail(path, text.trim() + " cannot be read exactly as a number")
+      : value;
   };
 }
 
 const integerText = (value: number | string): string =>
-  typeof value === "number" && Number.isInteger(value) ? BigInt(value).toString() : String(value);
+  typeof value === "number" && Number.isInteger(value)
+    ? BigInt(value).toString()
+    : numberText(value);
 
 const scalarBoolean: Scalar<boolean> = (text, path, options) => {
   const trimmed = text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
@@ -2435,7 +2466,7 @@ function readAltitudeOffset(
 function writeAltitudeOffset(value: $kml22_gx.AltitudeOffset, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
-  children.push(...textNodes(String(value.value)));
+  children.push(...textNodes(numberText(value.value)));
   return createElement(name, attributes, children);
 }
 
@@ -2473,13 +2504,13 @@ function writeAnimatedUpdate(value: $kml22_gx.AnimatedUpdate, name: string): Xml
     attributes["targetId"] = String(value.targetId);
   }
   if (value.duration !== undefined) {
-    children.push(createElement("gx:duration", {}, textNodes(String(value.duration))));
+    children.push(createElement("gx:duration", {}, textNodes(numberText(value.duration))));
   }
   if (value.Update !== undefined) {
     children.push(writeUpdateType(value.Update, "kml:Update"));
   }
   if (value.delayedStart !== undefined) {
-    children.push(createElement("gx:delayedStart", {}, textNodes(String(value.delayedStart))));
+    children.push(createElement("gx:delayedStart", {}, textNodes(numberText(value.delayedStart))));
   }
   return createElement(name, attributes, children);
 }
@@ -2863,7 +2894,7 @@ function writeCamera(value: $kml22_gx.Camera, name: string): XmlElement {
   }
   if (value.horizFov !== undefined) {
     for (const item of value.horizFov) {
-      children.push(createElement("gx:horizFov", {}, textNodes(String(item))));
+      children.push(createElement("gx:horizFov", {}, textNodes(numberText(item))));
     }
   }
   if (value.AbstractViewObjectExtensionGroup !== undefined) {
@@ -2882,22 +2913,22 @@ function writeCamera(value: $kml22_gx.Camera, name: string): XmlElement {
     }
   }
   if (value.longitude !== undefined) {
-    children.push(createElement("kml:longitude", {}, textNodes(String(value.longitude))));
+    children.push(createElement("kml:longitude", {}, textNodes(numberText(value.longitude))));
   }
   if (value.latitude !== undefined) {
-    children.push(createElement("kml:latitude", {}, textNodes(String(value.latitude))));
+    children.push(createElement("kml:latitude", {}, textNodes(numberText(value.latitude))));
   }
   if (value.altitude !== undefined) {
-    children.push(createElement("kml:altitude", {}, textNodes(String(value.altitude))));
+    children.push(createElement("kml:altitude", {}, textNodes(numberText(value.altitude))));
   }
   if (value.heading !== undefined) {
-    children.push(createElement("kml:heading", {}, textNodes(String(value.heading))));
+    children.push(createElement("kml:heading", {}, textNodes(numberText(value.heading))));
   }
   if (value.tilt !== undefined) {
-    children.push(createElement("kml:tilt", {}, textNodes(String(value.tilt))));
+    children.push(createElement("kml:tilt", {}, textNodes(numberText(value.tilt))));
   }
   if (value.roll !== undefined) {
-    children.push(createElement("kml:roll", {}, textNodes(String(value.roll))));
+    children.push(createElement("kml:roll", {}, textNodes(numberText(value.roll))));
   }
   if (value.altitudeModeGroup !== undefined) {
     {
@@ -4072,7 +4103,7 @@ function writeFlyTo(value: $kml22_gx.FlyTo, name: string): XmlElement {
     attributes["targetId"] = String(value.targetId);
   }
   if (value.duration !== undefined) {
-    children.push(createElement("gx:duration", {}, textNodes(String(value.duration))));
+    children.push(createElement("gx:duration", {}, textNodes(numberText(value.duration))));
   }
   if (value.flyToMode !== undefined) {
     children.push(createElement("gx:flyToMode", {}, textNodes(String(value.flyToMode))));
@@ -4472,7 +4503,7 @@ function writeGroundOverlay(value: $kml22_gx.GroundOverlay, name: string): XmlEl
     children.push(writeLinkType(value.Icon, "kml:Icon"));
   }
   if (value.altitude !== undefined) {
-    children.push(createElement("kml:altitude", {}, textNodes(String(value.altitude))));
+    children.push(createElement("kml:altitude", {}, textNodes(numberText(value.altitude))));
   }
   if (value.altitudeModeGroup !== undefined) {
     {
@@ -4547,10 +4578,10 @@ function writeHotSpot(value: $kml22_gx.HotSpot, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.x !== undefined) {
-    attributes["x"] = String(value.x);
+    attributes["x"] = numberText(value.x);
   }
   if (value.y !== undefined) {
-    attributes["y"] = String(value.y);
+    attributes["y"] = numberText(value.y);
   }
   if (value.xunits !== undefined) {
     attributes["xunits"] = String(value.xunits);
@@ -4631,16 +4662,16 @@ function writeIcon(value: $kml22_gx.Icon, name: string): XmlElement {
     children.push(createElement("kml:refreshMode", {}, textNodes(String(value.refreshMode))));
   }
   if (value.refreshInterval !== undefined) {
-    children.push(createElement("kml:refreshInterval", {}, textNodes(String(value.refreshInterval))));
+    children.push(createElement("kml:refreshInterval", {}, textNodes(numberText(value.refreshInterval))));
   }
   if (value.viewRefreshMode !== undefined) {
     children.push(createElement("kml:viewRefreshMode", {}, textNodes(String(value.viewRefreshMode))));
   }
   if (value.viewRefreshTime !== undefined) {
-    children.push(createElement("kml:viewRefreshTime", {}, textNodes(String(value.viewRefreshTime))));
+    children.push(createElement("kml:viewRefreshTime", {}, textNodes(numberText(value.viewRefreshTime))));
   }
   if (value.viewBoundScale !== undefined) {
-    children.push(createElement("kml:viewBoundScale", {}, textNodes(String(value.viewBoundScale))));
+    children.push(createElement("kml:viewBoundScale", {}, textNodes(numberText(value.viewBoundScale))));
   }
   if (value.viewFormat !== undefined) {
     children.push(createElement("kml:viewFormat", {}, textNodes(String(value.viewFormat))));
@@ -4704,10 +4735,10 @@ function writeIconStyle(value: $kml22_gx.IconStyle, name: string): XmlElement {
     }
   }
   if (value.scale !== undefined) {
-    children.push(createElement("kml:scale", {}, textNodes(String(value.scale))));
+    children.push(createElement("kml:scale", {}, textNodes(numberText(value.scale))));
   }
   if (value.heading !== undefined) {
-    children.push(createElement("kml:heading", {}, textNodes(String(value.heading))));
+    children.push(createElement("kml:heading", {}, textNodes(numberText(value.heading))));
   }
   if (value.Icon !== undefined) {
     {
@@ -4781,10 +4812,10 @@ function writeIconStyleType(value: $kml22_gx.IconStyleType, name: string): XmlEl
     }
   }
   if (value.scale !== undefined) {
-    children.push(createElement("kml:scale", {}, textNodes(String(value.scale))));
+    children.push(createElement("kml:scale", {}, textNodes(numberText(value.scale))));
   }
   if (value.heading !== undefined) {
-    children.push(createElement("kml:heading", {}, textNodes(String(value.heading))));
+    children.push(createElement("kml:heading", {}, textNodes(numberText(value.heading))));
   }
   if (value.Icon !== undefined) {
     {
@@ -5119,7 +5150,7 @@ function writeLabelStyle(value: $kml22_gx.LabelStyle, name: string): XmlElement 
     }
   }
   if (value.scale !== undefined) {
-    children.push(createElement("kml:scale", {}, textNodes(String(value.scale))));
+    children.push(createElement("kml:scale", {}, textNodes(numberText(value.scale))));
   }
   return createElement(name, attributes, children);
 }
@@ -5170,7 +5201,7 @@ function writeLabelStyleType(value: $kml22_gx.LabelStyleType, name: string): Xml
     }
   }
   if (value.scale !== undefined) {
-    children.push(createElement("kml:scale", {}, textNodes(String(value.scale))));
+    children.push(createElement("kml:scale", {}, textNodes(numberText(value.scale))));
   }
   return createElement(name, attributes, children);
 }
@@ -5381,22 +5412,22 @@ function writeLatLonAltBox(value: $kml22_gx.LatLonAltBox, name: string): XmlElem
     attributes["targetId"] = String(value.targetId);
   }
   if (value.north !== undefined) {
-    children.push(createElement("kml:north", {}, textNodes(String(value.north))));
+    children.push(createElement("kml:north", {}, textNodes(numberText(value.north))));
   }
   if (value.south !== undefined) {
-    children.push(createElement("kml:south", {}, textNodes(String(value.south))));
+    children.push(createElement("kml:south", {}, textNodes(numberText(value.south))));
   }
   if (value.east !== undefined) {
-    children.push(createElement("kml:east", {}, textNodes(String(value.east))));
+    children.push(createElement("kml:east", {}, textNodes(numberText(value.east))));
   }
   if (value.west !== undefined) {
-    children.push(createElement("kml:west", {}, textNodes(String(value.west))));
+    children.push(createElement("kml:west", {}, textNodes(numberText(value.west))));
   }
   if (value.minAltitude !== undefined) {
-    children.push(createElement("kml:minAltitude", {}, textNodes(String(value.minAltitude))));
+    children.push(createElement("kml:minAltitude", {}, textNodes(numberText(value.minAltitude))));
   }
   if (value.maxAltitude !== undefined) {
-    children.push(createElement("kml:maxAltitude", {}, textNodes(String(value.maxAltitude))));
+    children.push(createElement("kml:maxAltitude", {}, textNodes(numberText(value.maxAltitude))));
   }
   if (value.altitudeModeGroup !== undefined) {
     {
@@ -5455,22 +5486,22 @@ function writeLatLonAltBoxType(value: $kml22_gx.LatLonAltBoxType, name: string):
     attributes["targetId"] = String(value.targetId);
   }
   if (value.north !== undefined) {
-    children.push(createElement("kml:north", {}, textNodes(String(value.north))));
+    children.push(createElement("kml:north", {}, textNodes(numberText(value.north))));
   }
   if (value.south !== undefined) {
-    children.push(createElement("kml:south", {}, textNodes(String(value.south))));
+    children.push(createElement("kml:south", {}, textNodes(numberText(value.south))));
   }
   if (value.east !== undefined) {
-    children.push(createElement("kml:east", {}, textNodes(String(value.east))));
+    children.push(createElement("kml:east", {}, textNodes(numberText(value.east))));
   }
   if (value.west !== undefined) {
-    children.push(createElement("kml:west", {}, textNodes(String(value.west))));
+    children.push(createElement("kml:west", {}, textNodes(numberText(value.west))));
   }
   if (value.minAltitude !== undefined) {
-    children.push(createElement("kml:minAltitude", {}, textNodes(String(value.minAltitude))));
+    children.push(createElement("kml:minAltitude", {}, textNodes(numberText(value.minAltitude))));
   }
   if (value.maxAltitude !== undefined) {
-    children.push(createElement("kml:maxAltitude", {}, textNodes(String(value.maxAltitude))));
+    children.push(createElement("kml:maxAltitude", {}, textNodes(numberText(value.maxAltitude))));
   }
   if (value.altitudeModeGroup !== undefined) {
     {
@@ -5526,19 +5557,19 @@ function writeLatLonBox(value: $kml22_gx.LatLonBox, name: string): XmlElement {
     attributes["targetId"] = String(value.targetId);
   }
   if (value.north !== undefined) {
-    children.push(createElement("kml:north", {}, textNodes(String(value.north))));
+    children.push(createElement("kml:north", {}, textNodes(numberText(value.north))));
   }
   if (value.south !== undefined) {
-    children.push(createElement("kml:south", {}, textNodes(String(value.south))));
+    children.push(createElement("kml:south", {}, textNodes(numberText(value.south))));
   }
   if (value.east !== undefined) {
-    children.push(createElement("kml:east", {}, textNodes(String(value.east))));
+    children.push(createElement("kml:east", {}, textNodes(numberText(value.east))));
   }
   if (value.west !== undefined) {
-    children.push(createElement("kml:west", {}, textNodes(String(value.west))));
+    children.push(createElement("kml:west", {}, textNodes(numberText(value.west))));
   }
   if (value.rotation !== undefined) {
-    children.push(createElement("kml:rotation", {}, textNodes(String(value.rotation))));
+    children.push(createElement("kml:rotation", {}, textNodes(numberText(value.rotation))));
   }
   return createElement(name, attributes, children);
 }
@@ -5580,19 +5611,19 @@ function writeLatLonBoxType(value: $kml22_gx.LatLonBoxType, name: string): XmlEl
     attributes["targetId"] = String(value.targetId);
   }
   if (value.north !== undefined) {
-    children.push(createElement("kml:north", {}, textNodes(String(value.north))));
+    children.push(createElement("kml:north", {}, textNodes(numberText(value.north))));
   }
   if (value.south !== undefined) {
-    children.push(createElement("kml:south", {}, textNodes(String(value.south))));
+    children.push(createElement("kml:south", {}, textNodes(numberText(value.south))));
   }
   if (value.east !== undefined) {
-    children.push(createElement("kml:east", {}, textNodes(String(value.east))));
+    children.push(createElement("kml:east", {}, textNodes(numberText(value.east))));
   }
   if (value.west !== undefined) {
-    children.push(createElement("kml:west", {}, textNodes(String(value.west))));
+    children.push(createElement("kml:west", {}, textNodes(numberText(value.west))));
   }
   if (value.rotation !== undefined) {
-    children.push(createElement("kml:rotation", {}, textNodes(String(value.rotation))));
+    children.push(createElement("kml:rotation", {}, textNodes(numberText(value.rotation))));
   }
   return createElement(name, attributes, children);
 }
@@ -5936,7 +5967,7 @@ function writeLineStyle(value: $kml22_gx.LineStyle, name: string): XmlElement {
     }
   }
   if (value.width !== undefined) {
-    children.push(createElement("kml:width", {}, textNodes(String(value.width))));
+    children.push(createElement("kml:width", {}, textNodes(numberText(value.width))));
   }
   if (value.LineStyleSimpleExtensionGroup !== undefined) {
     for (const item of value.LineStyleSimpleExtensionGroup) {
@@ -6004,7 +6035,7 @@ function writeLineStyleType(value: $kml22_gx.LineStyleType, name: string): XmlEl
     }
   }
   if (value.width !== undefined) {
-    children.push(createElement("kml:width", {}, textNodes(String(value.width))));
+    children.push(createElement("kml:width", {}, textNodes(numberText(value.width))));
   }
   if (value.LineStyleSimpleExtensionGroup !== undefined) {
     for (const item of value.LineStyleSimpleExtensionGroup) {
@@ -6142,16 +6173,16 @@ function writeLinkElement(value: $kml22_gx.LinkElement, name: string): XmlElemen
     children.push(createElement("kml:refreshMode", {}, textNodes(String(value.refreshMode))));
   }
   if (value.refreshInterval !== undefined) {
-    children.push(createElement("kml:refreshInterval", {}, textNodes(String(value.refreshInterval))));
+    children.push(createElement("kml:refreshInterval", {}, textNodes(numberText(value.refreshInterval))));
   }
   if (value.viewRefreshMode !== undefined) {
     children.push(createElement("kml:viewRefreshMode", {}, textNodes(String(value.viewRefreshMode))));
   }
   if (value.viewRefreshTime !== undefined) {
-    children.push(createElement("kml:viewRefreshTime", {}, textNodes(String(value.viewRefreshTime))));
+    children.push(createElement("kml:viewRefreshTime", {}, textNodes(numberText(value.viewRefreshTime))));
   }
   if (value.viewBoundScale !== undefined) {
-    children.push(createElement("kml:viewBoundScale", {}, textNodes(String(value.viewBoundScale))));
+    children.push(createElement("kml:viewBoundScale", {}, textNodes(numberText(value.viewBoundScale))));
   }
   if (value.viewFormat !== undefined) {
     children.push(createElement("kml:viewFormat", {}, textNodes(String(value.viewFormat))));
@@ -6259,16 +6290,16 @@ function writeLinkType(value: $kml22_gx.LinkType, name: string): XmlElement {
     children.push(createElement("kml:refreshMode", {}, textNodes(String(value.refreshMode))));
   }
   if (value.refreshInterval !== undefined) {
-    children.push(createElement("kml:refreshInterval", {}, textNodes(String(value.refreshInterval))));
+    children.push(createElement("kml:refreshInterval", {}, textNodes(numberText(value.refreshInterval))));
   }
   if (value.viewRefreshMode !== undefined) {
     children.push(createElement("kml:viewRefreshMode", {}, textNodes(String(value.viewRefreshMode))));
   }
   if (value.viewRefreshTime !== undefined) {
-    children.push(createElement("kml:viewRefreshTime", {}, textNodes(String(value.viewRefreshTime))));
+    children.push(createElement("kml:viewRefreshTime", {}, textNodes(numberText(value.viewRefreshTime))));
   }
   if (value.viewBoundScale !== undefined) {
-    children.push(createElement("kml:viewBoundScale", {}, textNodes(String(value.viewBoundScale))));
+    children.push(createElement("kml:viewBoundScale", {}, textNodes(numberText(value.viewBoundScale))));
   }
   if (value.viewFormat !== undefined) {
     children.push(createElement("kml:viewFormat", {}, textNodes(String(value.viewFormat))));
@@ -6349,16 +6380,16 @@ function writeLinkTypeTyped(value: $kml22_gx.LinkTypeTyped, name: string): XmlEl
     children.push(createElement("kml:refreshMode", {}, textNodes(String(value.refreshMode))));
   }
   if (value.refreshInterval !== undefined) {
-    children.push(createElement("kml:refreshInterval", {}, textNodes(String(value.refreshInterval))));
+    children.push(createElement("kml:refreshInterval", {}, textNodes(numberText(value.refreshInterval))));
   }
   if (value.viewRefreshMode !== undefined) {
     children.push(createElement("kml:viewRefreshMode", {}, textNodes(String(value.viewRefreshMode))));
   }
   if (value.viewRefreshTime !== undefined) {
-    children.push(createElement("kml:viewRefreshTime", {}, textNodes(String(value.viewRefreshTime))));
+    children.push(createElement("kml:viewRefreshTime", {}, textNodes(numberText(value.viewRefreshTime))));
   }
   if (value.viewBoundScale !== undefined) {
-    children.push(createElement("kml:viewBoundScale", {}, textNodes(String(value.viewBoundScale))));
+    children.push(createElement("kml:viewBoundScale", {}, textNodes(numberText(value.viewBoundScale))));
   }
   if (value.viewFormat !== undefined) {
     children.push(createElement("kml:viewFormat", {}, textNodes(String(value.viewFormat))));
@@ -6646,13 +6677,13 @@ function writeLocation(value: $kml22_gx.Location, name: string): XmlElement {
     attributes["targetId"] = String(value.targetId);
   }
   if (value.longitude !== undefined) {
-    children.push(createElement("kml:longitude", {}, textNodes(String(value.longitude))));
+    children.push(createElement("kml:longitude", {}, textNodes(numberText(value.longitude))));
   }
   if (value.latitude !== undefined) {
-    children.push(createElement("kml:latitude", {}, textNodes(String(value.latitude))));
+    children.push(createElement("kml:latitude", {}, textNodes(numberText(value.latitude))));
   }
   if (value.altitude !== undefined) {
-    children.push(createElement("kml:altitude", {}, textNodes(String(value.altitude))));
+    children.push(createElement("kml:altitude", {}, textNodes(numberText(value.altitude))));
   }
   return createElement(name, attributes, children);
 }
@@ -6690,13 +6721,13 @@ function writeLocationType(value: $kml22_gx.LocationType, name: string): XmlElem
     attributes["targetId"] = String(value.targetId);
   }
   if (value.longitude !== undefined) {
-    children.push(createElement("kml:longitude", {}, textNodes(String(value.longitude))));
+    children.push(createElement("kml:longitude", {}, textNodes(numberText(value.longitude))));
   }
   if (value.latitude !== undefined) {
-    children.push(createElement("kml:latitude", {}, textNodes(String(value.latitude))));
+    children.push(createElement("kml:latitude", {}, textNodes(numberText(value.latitude))));
   }
   if (value.altitude !== undefined) {
-    children.push(createElement("kml:altitude", {}, textNodes(String(value.altitude))));
+    children.push(createElement("kml:altitude", {}, textNodes(numberText(value.altitude))));
   }
   return createElement(name, attributes, children);
 }
@@ -6737,16 +6768,16 @@ function writeLod(value: $kml22_gx.Lod, name: string): XmlElement {
     attributes["targetId"] = String(value.targetId);
   }
   if (value.minLodPixels !== undefined) {
-    children.push(createElement("kml:minLodPixels", {}, textNodes(String(value.minLodPixels))));
+    children.push(createElement("kml:minLodPixels", {}, textNodes(numberText(value.minLodPixels))));
   }
   if (value.maxLodPixels !== undefined) {
-    children.push(createElement("kml:maxLodPixels", {}, textNodes(String(value.maxLodPixels))));
+    children.push(createElement("kml:maxLodPixels", {}, textNodes(numberText(value.maxLodPixels))));
   }
   if (value.minFadeExtent !== undefined) {
-    children.push(createElement("kml:minFadeExtent", {}, textNodes(String(value.minFadeExtent))));
+    children.push(createElement("kml:minFadeExtent", {}, textNodes(numberText(value.minFadeExtent))));
   }
   if (value.maxFadeExtent !== undefined) {
-    children.push(createElement("kml:maxFadeExtent", {}, textNodes(String(value.maxFadeExtent))));
+    children.push(createElement("kml:maxFadeExtent", {}, textNodes(numberText(value.maxFadeExtent))));
   }
   return createElement(name, attributes, children);
 }
@@ -6786,16 +6817,16 @@ function writeLodType(value: $kml22_gx.LodType, name: string): XmlElement {
     attributes["targetId"] = String(value.targetId);
   }
   if (value.minLodPixels !== undefined) {
-    children.push(createElement("kml:minLodPixels", {}, textNodes(String(value.minLodPixels))));
+    children.push(createElement("kml:minLodPixels", {}, textNodes(numberText(value.minLodPixels))));
   }
   if (value.maxLodPixels !== undefined) {
-    children.push(createElement("kml:maxLodPixels", {}, textNodes(String(value.maxLodPixels))));
+    children.push(createElement("kml:maxLodPixels", {}, textNodes(numberText(value.maxLodPixels))));
   }
   if (value.minFadeExtent !== undefined) {
-    children.push(createElement("kml:minFadeExtent", {}, textNodes(String(value.minFadeExtent))));
+    children.push(createElement("kml:minFadeExtent", {}, textNodes(numberText(value.minFadeExtent))));
   }
   if (value.maxFadeExtent !== undefined) {
-    children.push(createElement("kml:maxFadeExtent", {}, textNodes(String(value.maxFadeExtent))));
+    children.push(createElement("kml:maxFadeExtent", {}, textNodes(numberText(value.maxFadeExtent))));
   }
   return createElement(name, attributes, children);
 }
@@ -6847,7 +6878,7 @@ function writeLookAt(value: $kml22_gx.LookAt, name: string): XmlElement {
   }
   if (value.horizFov !== undefined) {
     for (const item of value.horizFov) {
-      children.push(createElement("gx:horizFov", {}, textNodes(String(item))));
+      children.push(createElement("gx:horizFov", {}, textNodes(numberText(item))));
     }
   }
   if (value.AbstractViewObjectExtensionGroup !== undefined) {
@@ -6866,22 +6897,22 @@ function writeLookAt(value: $kml22_gx.LookAt, name: string): XmlElement {
     }
   }
   if (value.longitude !== undefined) {
-    children.push(createElement("kml:longitude", {}, textNodes(String(value.longitude))));
+    children.push(createElement("kml:longitude", {}, textNodes(numberText(value.longitude))));
   }
   if (value.latitude !== undefined) {
-    children.push(createElement("kml:latitude", {}, textNodes(String(value.latitude))));
+    children.push(createElement("kml:latitude", {}, textNodes(numberText(value.latitude))));
   }
   if (value.altitude !== undefined) {
-    children.push(createElement("kml:altitude", {}, textNodes(String(value.altitude))));
+    children.push(createElement("kml:altitude", {}, textNodes(numberText(value.altitude))));
   }
   if (value.heading !== undefined) {
-    children.push(createElement("kml:heading", {}, textNodes(String(value.heading))));
+    children.push(createElement("kml:heading", {}, textNodes(numberText(value.heading))));
   }
   if (value.tilt !== undefined) {
-    children.push(createElement("kml:tilt", {}, textNodes(String(value.tilt))));
+    children.push(createElement("kml:tilt", {}, textNodes(numberText(value.tilt))));
   }
   if (value.range !== undefined) {
-    children.push(createElement("kml:range", {}, textNodes(String(value.range))));
+    children.push(createElement("kml:range", {}, textNodes(numberText(value.range))));
   }
   if (value.altitudeModeGroup !== undefined) {
     {
@@ -7636,10 +7667,10 @@ function writeNetworkLinkControl(value: $kml22_gx.NetworkLinkControl, name: stri
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.minRefreshPeriod !== undefined) {
-    children.push(createElement("kml:minRefreshPeriod", {}, textNodes(String(value.minRefreshPeriod))));
+    children.push(createElement("kml:minRefreshPeriod", {}, textNodes(numberText(value.minRefreshPeriod))));
   }
   if (value.maxSessionLength !== undefined) {
-    children.push(createElement("kml:maxSessionLength", {}, textNodes(String(value.maxSessionLength))));
+    children.push(createElement("kml:maxSessionLength", {}, textNodes(numberText(value.maxSessionLength))));
   }
   if (value.cookie !== undefined) {
     children.push(createElement("kml:cookie", {}, textNodes(String(value.cookie))));
@@ -7715,10 +7746,10 @@ function writeNetworkLinkControlType(value: $kml22_gx.NetworkLinkControlType, na
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.minRefreshPeriod !== undefined) {
-    children.push(createElement("kml:minRefreshPeriod", {}, textNodes(String(value.minRefreshPeriod))));
+    children.push(createElement("kml:minRefreshPeriod", {}, textNodes(numberText(value.minRefreshPeriod))));
   }
   if (value.maxSessionLength !== undefined) {
-    children.push(createElement("kml:maxSessionLength", {}, textNodes(String(value.maxSessionLength))));
+    children.push(createElement("kml:maxSessionLength", {}, textNodes(numberText(value.maxSessionLength))));
   }
   if (value.cookie !== undefined) {
     children.push(createElement("kml:cookie", {}, textNodes(String(value.cookie))));
@@ -7850,13 +7881,13 @@ function writeOrientation(value: $kml22_gx.Orientation, name: string): XmlElemen
     attributes["targetId"] = String(value.targetId);
   }
   if (value.heading !== undefined) {
-    children.push(createElement("kml:heading", {}, textNodes(String(value.heading))));
+    children.push(createElement("kml:heading", {}, textNodes(numberText(value.heading))));
   }
   if (value.tilt !== undefined) {
-    children.push(createElement("kml:tilt", {}, textNodes(String(value.tilt))));
+    children.push(createElement("kml:tilt", {}, textNodes(numberText(value.tilt))));
   }
   if (value.roll !== undefined) {
-    children.push(createElement("kml:roll", {}, textNodes(String(value.roll))));
+    children.push(createElement("kml:roll", {}, textNodes(numberText(value.roll))));
   }
   return createElement(name, attributes, children);
 }
@@ -7894,13 +7925,13 @@ function writeOrientationType(value: $kml22_gx.OrientationType, name: string): X
     attributes["targetId"] = String(value.targetId);
   }
   if (value.heading !== undefined) {
-    children.push(createElement("kml:heading", {}, textNodes(String(value.heading))));
+    children.push(createElement("kml:heading", {}, textNodes(numberText(value.heading))));
   }
   if (value.tilt !== undefined) {
-    children.push(createElement("kml:tilt", {}, textNodes(String(value.tilt))));
+    children.push(createElement("kml:tilt", {}, textNodes(numberText(value.tilt))));
   }
   if (value.roll !== undefined) {
-    children.push(createElement("kml:roll", {}, textNodes(String(value.roll))));
+    children.push(createElement("kml:roll", {}, textNodes(numberText(value.roll))));
   }
   return createElement(name, attributes, children);
 }
@@ -7972,7 +8003,7 @@ function readOuterWidth(
 function writeOuterWidth(value: $kml22_gx.OuterWidth, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
-  children.push(...textNodes(String(value.value)));
+  children.push(...textNodes(numberText(value.value)));
   return createElement(name, attributes, children);
 }
 
@@ -8002,10 +8033,10 @@ function writeOverlayXY(value: $kml22_gx.OverlayXY, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.x !== undefined) {
-    attributes["x"] = String(value.x);
+    attributes["x"] = numberText(value.x);
   }
   if (value.y !== undefined) {
-    attributes["y"] = String(value.y);
+    attributes["y"] = numberText(value.y);
   }
   if (value.xunits !== undefined) {
     attributes["xunits"] = String(value.xunits);
@@ -8311,7 +8342,7 @@ function writePhotoOverlay(value: $kml22_gx.PhotoOverlay, name: string): XmlElem
     children.push(writeLinkType(value.Icon, "kml:Icon"));
   }
   if (value.rotation !== undefined) {
-    children.push(createElement("kml:rotation", {}, textNodes(String(value.rotation))));
+    children.push(createElement("kml:rotation", {}, textNodes(numberText(value.rotation))));
   }
   if (value.ViewVolume !== undefined) {
     children.push(writeViewVolumeType(value.ViewVolume, "kml:ViewVolume"));
@@ -8347,7 +8378,7 @@ function readPhysicalWidth(
 function writePhysicalWidth(value: $kml22_gx.PhysicalWidth, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
-  children.push(...textNodes(String(value.value)));
+  children.push(...textNodes(numberText(value.value)));
   return createElement(name, attributes, children);
 }
 
@@ -10282,7 +10313,7 @@ function readRank(
 function writeRank(value: $kml22_gx.Rank, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
-  children.push(...textNodes(String(value.value)));
+  children.push(...textNodes(numberText(value.value)));
   return createElement(name, attributes, children);
 }
 
@@ -10464,10 +10495,10 @@ function writeRotationXY(value: $kml22_gx.RotationXY, name: string): XmlElement 
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.x !== undefined) {
-    attributes["x"] = String(value.x);
+    attributes["x"] = numberText(value.x);
   }
   if (value.y !== undefined) {
-    attributes["y"] = String(value.y);
+    attributes["y"] = numberText(value.y);
   }
   if (value.xunits !== undefined) {
     attributes["xunits"] = String(value.xunits);
@@ -10512,13 +10543,13 @@ function writeScaleElement(value: $kml22_gx.ScaleElement, name: string): XmlElem
     attributes["targetId"] = String(value.targetId);
   }
   if (value.x !== undefined) {
-    children.push(createElement("kml:x", {}, textNodes(String(value.x))));
+    children.push(createElement("kml:x", {}, textNodes(numberText(value.x))));
   }
   if (value.y !== undefined) {
-    children.push(createElement("kml:y", {}, textNodes(String(value.y))));
+    children.push(createElement("kml:y", {}, textNodes(numberText(value.y))));
   }
   if (value.z !== undefined) {
-    children.push(createElement("kml:z", {}, textNodes(String(value.z))));
+    children.push(createElement("kml:z", {}, textNodes(numberText(value.z))));
   }
   return createElement(name, attributes, children);
 }
@@ -10556,13 +10587,13 @@ function writeScaleType(value: $kml22_gx.ScaleType, name: string): XmlElement {
     attributes["targetId"] = String(value.targetId);
   }
   if (value.x !== undefined) {
-    children.push(createElement("kml:x", {}, textNodes(String(value.x))));
+    children.push(createElement("kml:x", {}, textNodes(numberText(value.x))));
   }
   if (value.y !== undefined) {
-    children.push(createElement("kml:y", {}, textNodes(String(value.y))));
+    children.push(createElement("kml:y", {}, textNodes(numberText(value.y))));
   }
   if (value.z !== undefined) {
-    children.push(createElement("kml:z", {}, textNodes(String(value.z))));
+    children.push(createElement("kml:z", {}, textNodes(numberText(value.z))));
   }
   return createElement(name, attributes, children);
 }
@@ -10949,7 +10980,7 @@ function writeScreenOverlay(value: $kml22_gx.ScreenOverlay, name: string): XmlEl
     children.push(writeVec2Type(value.size, "kml:size"));
   }
   if (value.rotation !== undefined) {
-    children.push(createElement("kml:rotation", {}, textNodes(String(value.rotation))));
+    children.push(createElement("kml:rotation", {}, textNodes(numberText(value.rotation))));
   }
   return createElement(name, attributes, children);
 }
@@ -10980,10 +11011,10 @@ function writeScreenXY(value: $kml22_gx.ScreenXY, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.x !== undefined) {
-    attributes["x"] = String(value.x);
+    attributes["x"] = numberText(value.x);
   }
   if (value.y !== undefined) {
-    attributes["y"] = String(value.y);
+    attributes["y"] = numberText(value.y);
   }
   if (value.xunits !== undefined) {
     attributes["xunits"] = String(value.xunits);
@@ -11292,10 +11323,10 @@ function writeSize(value: $kml22_gx.Size, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.x !== undefined) {
-    attributes["x"] = String(value.x);
+    attributes["x"] = numberText(value.x);
   }
   if (value.y !== undefined) {
-    attributes["y"] = String(value.y);
+    attributes["y"] = numberText(value.y);
   }
   if (value.xunits !== undefined) {
     attributes["xunits"] = String(value.xunits);
@@ -11396,7 +11427,7 @@ function writeSoundCue(value: $kml22_gx.SoundCue, name: string): XmlElement {
     children.push(createElement("kml:href", {}, textNodes(String(value.href))));
   }
   if (value.delayedStart !== undefined) {
-    children.push(createElement("gx:delayedStart", {}, textNodes(String(value.delayedStart))));
+    children.push(createElement("gx:delayedStart", {}, textNodes(numberText(value.delayedStart))));
   }
   return createElement(name, attributes, children);
 }
@@ -13279,16 +13310,16 @@ function writeUrl(value: $kml22_gx.Url, name: string): XmlElement {
     children.push(createElement("kml:refreshMode", {}, textNodes(String(value.refreshMode))));
   }
   if (value.refreshInterval !== undefined) {
-    children.push(createElement("kml:refreshInterval", {}, textNodes(String(value.refreshInterval))));
+    children.push(createElement("kml:refreshInterval", {}, textNodes(numberText(value.refreshInterval))));
   }
   if (value.viewRefreshMode !== undefined) {
     children.push(createElement("kml:viewRefreshMode", {}, textNodes(String(value.viewRefreshMode))));
   }
   if (value.viewRefreshTime !== undefined) {
-    children.push(createElement("kml:viewRefreshTime", {}, textNodes(String(value.viewRefreshTime))));
+    children.push(createElement("kml:viewRefreshTime", {}, textNodes(numberText(value.viewRefreshTime))));
   }
   if (value.viewBoundScale !== undefined) {
-    children.push(createElement("kml:viewBoundScale", {}, textNodes(String(value.viewBoundScale))));
+    children.push(createElement("kml:viewBoundScale", {}, textNodes(numberText(value.viewBoundScale))));
   }
   if (value.viewFormat !== undefined) {
     children.push(createElement("kml:viewFormat", {}, textNodes(String(value.viewFormat))));
@@ -13324,10 +13355,10 @@ function writeVec2Type(value: $kml22_gx.Vec2Type, name: string): XmlElement {
   const attributes: Record<string, string> = {};
   const children: XmlNode[] = [];
   if (value.x !== undefined) {
-    attributes["x"] = String(value.x);
+    attributes["x"] = numberText(value.x);
   }
   if (value.y !== undefined) {
-    attributes["y"] = String(value.y);
+    attributes["y"] = numberText(value.y);
   }
   if (value.xunits !== undefined) {
     attributes["xunits"] = String(value.xunits);
@@ -13411,19 +13442,19 @@ function writeViewVolume(value: $kml22_gx.ViewVolume, name: string): XmlElement 
     attributes["targetId"] = String(value.targetId);
   }
   if (value.leftFov !== undefined) {
-    children.push(createElement("kml:leftFov", {}, textNodes(String(value.leftFov))));
+    children.push(createElement("kml:leftFov", {}, textNodes(numberText(value.leftFov))));
   }
   if (value.rightFov !== undefined) {
-    children.push(createElement("kml:rightFov", {}, textNodes(String(value.rightFov))));
+    children.push(createElement("kml:rightFov", {}, textNodes(numberText(value.rightFov))));
   }
   if (value.bottomFov !== undefined) {
-    children.push(createElement("kml:bottomFov", {}, textNodes(String(value.bottomFov))));
+    children.push(createElement("kml:bottomFov", {}, textNodes(numberText(value.bottomFov))));
   }
   if (value.topFov !== undefined) {
-    children.push(createElement("kml:topFov", {}, textNodes(String(value.topFov))));
+    children.push(createElement("kml:topFov", {}, textNodes(numberText(value.topFov))));
   }
   if (value.near !== undefined) {
-    children.push(createElement("kml:near", {}, textNodes(String(value.near))));
+    children.push(createElement("kml:near", {}, textNodes(numberText(value.near))));
   }
   return createElement(name, attributes, children);
 }
@@ -13465,19 +13496,19 @@ function writeViewVolumeType(value: $kml22_gx.ViewVolumeType, name: string): Xml
     attributes["targetId"] = String(value.targetId);
   }
   if (value.leftFov !== undefined) {
-    children.push(createElement("kml:leftFov", {}, textNodes(String(value.leftFov))));
+    children.push(createElement("kml:leftFov", {}, textNodes(numberText(value.leftFov))));
   }
   if (value.rightFov !== undefined) {
-    children.push(createElement("kml:rightFov", {}, textNodes(String(value.rightFov))));
+    children.push(createElement("kml:rightFov", {}, textNodes(numberText(value.rightFov))));
   }
   if (value.bottomFov !== undefined) {
-    children.push(createElement("kml:bottomFov", {}, textNodes(String(value.bottomFov))));
+    children.push(createElement("kml:bottomFov", {}, textNodes(numberText(value.bottomFov))));
   }
   if (value.topFov !== undefined) {
-    children.push(createElement("kml:topFov", {}, textNodes(String(value.topFov))));
+    children.push(createElement("kml:topFov", {}, textNodes(numberText(value.topFov))));
   }
   if (value.near !== undefined) {
-    children.push(createElement("kml:near", {}, textNodes(String(value.near))));
+    children.push(createElement("kml:near", {}, textNodes(numberText(value.near))));
   }
   return createElement(name, attributes, children);
 }
@@ -13535,7 +13566,7 @@ function writeWait(value: $kml22_gx.Wait, name: string): XmlElement {
     attributes["targetId"] = String(value.targetId);
   }
   if (value.duration !== undefined) {
-    children.push(createElement("gx:duration", {}, textNodes(String(value.duration))));
+    children.push(createElement("gx:duration", {}, textNodes(numberText(value.duration))));
   }
   return createElement(name, attributes, children);
 }

@@ -176,7 +176,7 @@ const geojson = toGeoJson(document, {
 
 - The feature stays, with its properties and the geometry `null`.
 - A box of a `GroundOverlay` or a location of a `Model` with a number that is not
-  finite, such as `1e400`, is handled in the same way. JSON does not have such numbers.
+  finite, such as `INF` or `NaN`, is handled in the same way. JSON does not have such numbers.
 - A line, polygon or track with one bad position is left out as a whole, since
   without it the shape would be wrong. The same goes for a polygon with a bad hole.
 - In a `MultiGeometry` or `MultiTrack` only the bad parts are left out, with a
