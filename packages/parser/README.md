@@ -40,7 +40,7 @@ the same documents:
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
 | A web page          | `domParserAdapter` of `@xmlez/adapter-domparser`, which uses the [`DOMParser`][domparser] of the browser |
 | Node.js             | `fastXmlParserAdapter` of `@xmlez/adapter-fast-xml-parser`                                               |
-| A web worker        | `fastXmlParserAdapter`, with a setting (see below): workers have no `DOMParser`                          |
+| A web worker        | `fastXmlParserAdapter`, if needed with a setting (see below): workers have no `DOMParser`                |
 
 [domparser]: https://developer.mozilla.org/docs/Web/API/DOMParser
 
@@ -55,11 +55,13 @@ import { domParserAdapter } from "@xmlez/adapter-domparser";
 const document = parseKml(xml, domParserAdapter);
 ```
 
-- **`fastXmlParserAdapter` does not load in a browser by itself.** As of version
-  0.9.0 it fails with `Buffer is not defined`, because one of its dependencies
-  needs the `Buffer` of Node.js. If you cannot use `domParserAdapter`, as in a
-  web worker, have your application install an older version of that dependency,
-  which does not. Add this to its `package.json` and install again:
+- **`fastXmlParserAdapter` can fail to load in a browser,** with
+  `Buffer is not defined`. As of version 0.9.0 one of its dependencies needs the
+  `Buffer` of Node.js. Production builds of Vite 8 and webpack 5 leave that part
+  out and work; bundles of esbuild and Rollup do not. If yours fails and you
+  cannot use `domParserAdapter`, as in a web worker, have your application
+  install an older version of that dependency, which does not need it. Add this
+  to its `package.json` and install again:
 
   | Package manager | Setting                                                          |
   | --------------- | ---------------------------------------------------------------- |
