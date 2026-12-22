@@ -1,5 +1,5 @@
 /** Public types of @kml-ts/parser for KMZ archives and the zip adapters that open them. */
-import type { KmlDocument, ParseKmlTextOptions } from "./types.js";
+import type { BuildKmlOptions, KmlDocument, ParseKmlTextOptions } from "./types.js";
 
 /** A file in a zip archive. */
 export interface ZipEntry {
@@ -254,8 +254,8 @@ export interface KmzToBuild {
   readonly files?: readonly ZipEntry[];
 }
 
-/** Options of {@link buildKmz}. */
-export interface BuildKmzOptions {
+/** Options of {@link buildKmz}: those of {@link buildKml}, and the zip adapter. */
+export interface BuildKmzOptions extends BuildKmlOptions {
   /** Makes the archive, such as `fflateAdapter` from `@kml-ts/zip-adapter-fflate`. */
   readonly zip: WritableZipAdapter;
 }

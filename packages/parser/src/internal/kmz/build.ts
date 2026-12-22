@@ -20,8 +20,9 @@ const DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n';
  * @param kmz - The document, and optionally its path and the other files;
  * see {@link KmzToBuild}.
  * @param adapter - Serializes the XML, such as `fastXmlParserAdapter` from `@xmlez/adapter-fast-xml-parser`.
- * @param options - Has the zip adapter that makes the archive. It has to be
- * one that can write; see {@link WritableZipAdapter}.
+ * @param options - Has the zip adapter that makes the archive, which has to
+ * be one that can write (see {@link WritableZipAdapter}), and the options of
+ * {@link buildKml}.
  * @returns The bytes of the archive.
  * @throws {@link KmzError} when the adapter cannot write archives, the path
  * of the KML does not end in `.kml`, or two files have one path. It rejects
@@ -53,7 +54,7 @@ export async function buildKmz(
   adapter: XmlAdapter,
   options: BuildKmzOptions,
 ): Promise<Uint8Array> {
-  const xml = DECLARATION + buildKml(kmz.document, adapter);
+  const xml = DECLARATION + buildKml(kmz.document, adapter, options);
   return writeKmz(
     kmz.path === undefined
       ? { xml, files: kmz.files ?? [] }

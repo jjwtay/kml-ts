@@ -235,6 +235,8 @@ const bytes = await buildKmz(
 - Each of `files` has the `path` it gets in the archive and a `bytes()` that
   gives its content. Nothing in the document is changed: a link in it has to
   be that path, as in `<href>files/icon.png</href>`.
+- KML elements have no prefix unless you ask for one with
+  [`{ prefix }`](#prefixes).
 - What `parseKml` gave for a KMZ can be passed as it is, so a KMZ can be
   read, changed and written again with all its files:
 
@@ -358,6 +360,24 @@ const xml = buildKml(
 A 2.3 document whose `kml` has no `version` is written with `version="2.3"`,
 so that it is read as 2.3 again.
 
+### Prefixes
+
+KML elements are written without a prefix, as most programs write them:
+`<Placemark>`. Elements of the other namespaces keep theirs, such as
+`<gx:Track>`. To give the KML elements a prefix, pass one:
+
+```ts
+buildKml(document, fastXmlParserAdapter); // <Placemark>
+buildKml(document, fastXmlParserAdapter, { prefix: "kml" }); // <kml:Placemark>
+```
+
+Both are the same KML to a program that knows XML namespaces. Some do not:
+[`@tmcw/togeojson`](https://github.com/placemark/togeojson) finds nothing in a
+document with prefixes. `buildKmz` has the same option.
+
+A prefix that another namespace has, such as `gx`, or that is not a valid
+name throws a `TypeError`.
+
 ## Round trips
 
 Parsing a document and building it again gives equivalent KML: every
@@ -365,9 +385,9 @@ element, attribute and value is kept, in the same structure. Documents,
 folders, placemarks, geometries, styles and the rest come back exactly as they
 were. What may differ is how the XML is written:
 
-- Elements are written with the `kml:` prefix, and the namespaces are
-  declared on `<kml>`. Declarations the document does not need can be added
-  or repeated.
+- KML elements are written without a prefix unless you
+  [ask for one](#prefixes), and the namespaces are declared on `<kml>`.
+  Declarations the document does not need can be added or repeated.
 - Booleans given as `1` and `0` are written as `true` and `false`.
 - Numbers are written in their shortest form: `1.50` as `1.5`.
 - Coordinates keep each tuple as written, with one space between tuples.
@@ -402,7 +422,8 @@ const kml = parseKml(xml, fastXmlParserAdapter); // Kml of @kml-ts/kml23
 ```
 
 Both read with the same [read options](#files-that-are-not-valid-kml) and take
-`{ read }` as their third argument. Each also exports `defaultReadOptions`,
+`{ read }` as their third argument. `buildKml` takes `{ prefix }` there, as in
+[Prefixes](#prefixes). Each also exports `defaultReadOptions`,
 `strictReadOptions`, `parseCoordinates`, `parseCoord`, `parseColor`, their reverses
 `formatCoordinates`, `formatCoord` and `formatColor`, and a
 `styleResolver` that takes the `Kml` of that version.

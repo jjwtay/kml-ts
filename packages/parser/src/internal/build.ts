@@ -1,8 +1,8 @@
 import type { XmlAdapter } from "@xmlez/adapter";
 
-import { buildKml as buildKml22Gx } from "../generated/kml22-gx.xml.js";
-import { buildKml as buildKml23 } from "../generated/kml23.xml.js";
-import type { KmlDocument } from "../types.js";
+import type { BuildKmlOptions, KmlDocument } from "../types.js";
+import { buildKml as buildKml22Gx } from "./build-kml22-gx.js";
+import { buildKml as buildKml23 } from "./build-kml23.js";
 
 /**
  * Writes a KML document as XML, as the version it says it is.
@@ -12,7 +12,9 @@ import type { KmlDocument } from "../types.js";
  *
  * @param document - The document and its version, as {@link parseKml} returns it.
  * @param adapter - Serializes the XML, such as `fastXmlParserAdapter` from `@xmlez/adapter-fast-xml-parser`.
+ * @param options - How the XML is written; see {@link BuildKmlOptions}.
  * @returns The XML, without an XML declaration.
+ * @throws `TypeError` when the `prefix` cannot be used; see {@link BuildKmlOptions.prefix}.
  *
  * @example
  * ```ts
@@ -22,8 +24,12 @@ import type { KmlDocument } from "../types.js";
  * );
  * ```
  */
-export function buildKml(document: KmlDocument, adapter: XmlAdapter): string {
+export function buildKml(
+  document: KmlDocument,
+  adapter: XmlAdapter,
+  options?: BuildKmlOptions,
+): string {
   return document.version === "2.3"
-    ? buildKml23({ version: "2.3", ...document.kml }, adapter)
-    : buildKml22Gx(document.kml, adapter);
+    ? buildKml23({ version: "2.3", ...document.kml }, adapter, options)
+    : buildKml22Gx(document.kml, adapter, options);
 }

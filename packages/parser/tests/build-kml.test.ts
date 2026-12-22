@@ -25,9 +25,9 @@ describe("buildKml", () => {
     });
     const xml = buildKml(document, adapter);
     expect(xml).toContain("<gx:altitudeMode>clampToSeaFloor</gx:altitudeMode>");
-    expect(xml).toContain("<kml:altitudeMode>absolute</kml:altitudeMode>");
+    expect(xml).toContain("<altitudeMode>absolute</altitudeMode>");
     expect(xml).toContain("<gx:TimeSpan>");
-    expect(xml).toContain("<kml:TimeStamp>");
+    expect(xml).toContain("<TimeStamp>");
     expect(parseKml(xml, adapter)).toEqual(document);
   });
 

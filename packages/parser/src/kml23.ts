@@ -2,7 +2,7 @@
  * Entry point `@kml-ts/parser/kml23`: parses and builds KML 2.3 only, typed
  * by `@kml-ts/kml23`. Re-exports only.
  */
-export { buildKml } from "./generated/kml23.xml.js";
+export { buildKml } from "./internal/build-kml23.js";
 export {
   CoordinatesError,
   formatCoord,
@@ -17,4 +17,4 @@ export { ColorError, formatColor, parseColor } from "./internal/style/color.js";
 export type { RgbaColor } from "./internal/style/color.js";
 export type { ResolvedStyle, StyleResolver, StyleState } from "./internal/style/resolve.js";
 export { styleResolver } from "./internal/style/kml23.js";
-export type { KmlReadOptions, ParseKmlTextOptions } from "./types.js";
+export type { BuildKmlOptions, KmlReadOptions, ParseKmlTextOptions } from "./types.js";

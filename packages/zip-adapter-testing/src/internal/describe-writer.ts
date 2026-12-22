@@ -126,7 +126,7 @@ export function describeZipWriter(name: string, adapter: WritableZipAdapter): vo
       expect(read.map(([path]) => path)).toEqual(["doc.kml", "files/pin.png"]);
       expect(read[1]?.[1]).toEqual([1, 2]);
       expect(new TextDecoder().decode(new Uint8Array(read[0]?.[1] ?? []))).toMatch(
-        /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<kml:kml /,
+        /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<kml /,
       );
     });
   });

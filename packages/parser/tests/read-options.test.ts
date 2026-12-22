@@ -165,10 +165,10 @@ describe("reading with the default options", () => {
   it("builds the KML namespace and canonical values from what it read", () => {
     const xml = placemark("<visibility>TRUE</visibility><open/>", `xmlns="${OLD_NAMESPACES[1]}"`);
     const built = buildKml(parseKml(xml, adapter), adapter);
-    expect(built).toContain(`xmlns:kml="${KML_NAMESPACE}"`);
-    expect(built).toContain("<kml:visibility>true</kml:visibility>");
+    expect(built).toContain(`xmlns="${KML_NAMESPACE}"`);
+    expect(built).toContain("<visibility>true</visibility>");
     expect(built).not.toContain("earth.google.com");
-    expect(built).not.toContain("<kml:open");
+    expect(built).not.toContain("<open");
     expect(parseKml(built, adapter, { read: strictReadOptions })).toEqual(parseKml(xml, adapter));
   });
 

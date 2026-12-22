@@ -125,3 +125,20 @@ export interface ParseKmlTextOptions {
    */
   readonly read?: KmlReadOptions;
 }
+
+/** Options of {@link buildKml}: how the XML is written. The KML it contains is the same with each. */
+export interface BuildKmlOptions {
+  /**
+   * The prefix of the KML elements. With `""` they have none, as in
+   * `<Placemark>`; with `"kml"` they are written as `<kml:Placemark>`. Both
+   * are the same KML, but some programs that read KML, such as
+   * `@tmcw/togeojson`, only find elements without a prefix.
+   *
+   * Elements of other namespaces keep their own prefix, such as
+   * `<gx:Track>`. Building throws a `TypeError` when the prefix is that of
+   * another namespace, such as `"gx"`, or is not a valid name.
+   *
+   * @defaultValue `""`
+   */
+  readonly prefix?: string;
+}
