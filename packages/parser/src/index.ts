@@ -4,6 +4,8 @@
 export { buildKml } from "./internal/build.js";
 export { buildKmz } from "./internal/kmz/build.js";
 export { writeKmz } from "./internal/kmz/write.js";
+export { CoordinatesError, parseCoord, parseCoordinates } from "./internal/coordinates.js";
+export type { Position } from "./internal/coordinates.js";
 export { detectKmlVersion } from "./internal/detect.js";
 export { KmzError } from "./internal/kmz/error.js";
 export { filesFromDataUrls, filesToDataUrls } from "./internal/kmz/files-data-urls.js";

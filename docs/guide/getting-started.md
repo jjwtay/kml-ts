@@ -51,6 +51,19 @@ an old namespace, `TRUE` for a boolean, an element with no value. `parseKml`
 reads these by default, and can be told to read valid KML only. See
 [Files that are not valid KML](/guide/read-options).
 
+## Read coordinates as numbers
+
+```ts
+import { parseCoordinates } from "@kml-ts/parser";
+
+parseCoordinates(["-122.08,37.42,0"]); // [[-122.08, 37.42, 0]]
+```
+
+The `coordinates` of a parsed point, line or ring are text, as the file has
+them. `parseCoordinates` gives each position as `[longitude, latitude, altitude]`,
+without the altitude where there is none, and reads the misplaced
+spaces that real files have. `parseCoord` does the same for a `coord` of a track.
+
 ## Build a document
 
 ```ts
