@@ -11,7 +11,7 @@ npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser # for Node.js
 
 They give the same documents. The one for web pages uses the XML parser of the
 browser, which makes the bundle much smaller, and the other does not load in a
-browser without a `Buffer`. See
+browser by itself. See
 [Choosing an XML adapter](/packages/parser#choosing-an-xml-adapter).
 
 ## Parse a document
