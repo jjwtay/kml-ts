@@ -9,7 +9,15 @@ import { defaultReadOptions, strictReadOptions } from "../src/index.js";
 import { KML_22_GX, KML_23 } from "./fixtures/documents.js";
 import { withoutNamespaceDeclarations } from "./helpers/declarations.js";
 
-const EXPORTS = ["buildKml", "defaultReadOptions", "parseKml", "strictReadOptions"];
+const EXPORTS = [
+  "CoordinatesError",
+  "buildKml",
+  "defaultReadOptions",
+  "parseCoord",
+  "parseCoordinates",
+  "parseKml",
+  "strictReadOptions",
+];
 
 /** A placemark that is not valid KML: an old namespace and a boolean in capitals. */
 function sloppy(attributes = ""): string {

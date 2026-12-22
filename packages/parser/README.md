@@ -29,6 +29,29 @@ if (document.version === "2.3") {
 the types of [`@kml-ts/kml23`](../kml23) or [`@kml-ts/kml22-gx`](../kml22-gx).
 The XML is parsed once.
 
+## Coordinates as numbers
+
+`parseKml` keeps `coordinates` as text, one string for each position, so that
+they are written back as they were. `parseCoordinates` gives the numbers:
+
+```ts
+import { parseCoord, parseCoordinates } from "@kml-ts/parser";
+
+parseCoordinates(["-122.08,37.42,0", "-122.09,37.43"]);
+// [[-122.08, 37.42, 0], [-122.09, 37.43]]
+```
+
+A position is longitude, latitude and, where the file has it, altitude: the
+order of GeoJSON.
+
+- Real files have spaces after the commas, as in `1, 2`, though KML does not
+  allow them. `parseKml` gives such a position as two strings, `"1,"` and
+  `"2"`. `parseCoordinates` joins them, so prefer it to splitting the strings.
+- The `coord` of a track has spaces between its numbers. Read each one with
+  `parseCoord`, which gives `undefined` for an empty one: the position at that
+  time is not known.
+- Both throw a `CoordinatesError` for anything else, naming the position.
+
 ## Parsing a KMZ
 
 A `.kmz` file is a zip archive: a main KML file, usually `doc.kml`, and the
@@ -340,5 +363,5 @@ const kml = parseKml(xml, fastXmlParserAdapter); // Kml of @kml-ts/kml23
 ```
 
 Both read with the same [read options](#files-that-are-not-valid-kml) and take
-`{ read }` as their third argument. Each also exports `defaultReadOptions` and
-`strictReadOptions`.
+`{ read }` as their third argument. Each also exports `defaultReadOptions`,
+`strictReadOptions`, `parseCoordinates` and `parseCoord`.
