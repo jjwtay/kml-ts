@@ -1,51 +1,26 @@
-import { featuresOf, styleResolver, type KmlDocument } from "@kml-ts/parser";
-import type { Feature, FeatureCollection, Geometry } from "geojson";
+import type { KmlDocument } from "@kml-ts/parser";
+import type { FeatureCollection, Geometry } from "geojson";
 
 import type {
-  KmlFeature,
+  FetchingToGeoJsonOptions,
   KmlProperties,
   SimplestyleProperties,
   StyleFunction,
   TogeojsonStyleProperties,
   ToGeoJsonOptions,
 } from "../types.js";
-import { dataEntries, schemasOf } from "./extended-data.js";
-import { folderProperty } from "./folders.js";
-import { geometryOf, partsOf } from "./geometry.js";
-import { areaOf } from "./ground-overlay.js";
-import { ownProperties, timesOf } from "./properties.js";
-import { simplestyle } from "./style/simplestyle.js";
-import { togeojsonStyle } from "./style/togeojson.js";
-
-type ConvertedFeature = Extract<
-  KmlFeature,
-  { readonly kind: "Placemark" | "GroundOverlay" | "NetworkLink" }
->;
+import { convertedFeatures } from "./converted.js";
+import { linkedFeatures } from "./linked.js";
 
 /** The options that do not change the type of the properties. */
 type OtherOptions = Omit<ToGeoJsonOptions, "style">;
+type FetchingOptions = Omit<FetchingToGeoJsonOptions, "style">;
 
-function isConverted(feature: KmlFeature, networkLinks: boolean): feature is ConvertedFeature {
-  return (
-    feature.kind === "Placemark" ||
-    feature.kind === "GroundOverlay" ||
-    (networkLinks && feature.kind === "NetworkLink")
-  );
-}
-
-/** The names of the folders in `parents`. */
-function folderNames(parents: readonly KmlFeature[]): string[] {
-  return parents.filter(({ kind }) => kind === "Folder").map(({ name }) => name ?? "");
-}
-
-function styleFunction(style: ToGeoJsonOptions["style"]): StyleFunction {
-  if (typeof style === "function") {
-    return style;
-  }
-  if (style === false) {
-    return () => undefined;
-  }
-  return style === "simplestyle" ? simplestyle : togeojsonStyle;
+async function withLinkedFiles(
+  document: KmlDocument,
+  options: FetchingToGeoJsonOptions,
+): Promise<FeatureCollection<Geometry | null, KmlProperties>> {
+  return { type: "FeatureCollection", features: await linkedFeatures(document, options) };
 }
 
 /**
@@ -58,9 +33,13 @@ function styleFunction(style: ToGeoJsonOptions["style"]): StyleFunction {
  * in. GeoJSON has less than KML: views, other overlays and tours are left out.
  *
  * @param document - The document, as `parseKml` gives it. For a KMZ it is the `document` of the result.
- * @param options - How styles and folders are written, and whether network links are.
- * @returns The features. One without a place has the geometry `null`.
+ * @param options - How styles and folders are written, whether network links
+ * are, and with a `fetcher` how the files they link to are loaded.
+ * @returns The features, or with a `fetcher` a promise of them. One without a
+ * place has the geometry `null`.
  * @throws `CoordinatesError` of `@kml-ts/parser` when coordinates are not numbers.
+ * With a `fetcher` this rejects the promise, as do an error of the fetcher, and
+ * a `TypeError` when `baseUrl` is not an address.
  *
  * @example
  * ```ts
@@ -75,7 +54,36 @@ function styleFunction(style: ToGeoJsonOptions["style"]): StyleFunction {
  * toGeoJson(document, { style: "simplestyle" });
  * toGeoJson(document, { style: (style) => ({ weight: style.LineStyle?.width }) });
  * ```
+ *
+ * @example
+ * With the features of the files that network links link to:
+ * ```ts
+ * const geojson = await toGeoJson(document, {
+ *   networkLinks: true,
+ *   baseUrl: "https://example.com/maps/main.kml",
+ *   fetcher: async (url) => {
+ *     const response = await fetch(url);
+ *     return parseKml(await response.text(), fastXmlParserAdapter);
+ *   },
+ * });
+ * ```
  */
+export function toGeoJson(
+  document: KmlDocument,
+  options: FetchingOptions & { readonly style?: "togeojson" },
+): Promise<FeatureCollection<Geometry | null, KmlProperties & TogeojsonStyleProperties>>;
+export function toGeoJson(
+  document: KmlDocument,
+  options: FetchingOptions & { readonly style: "simplestyle" },
+): Promise<FeatureCollection<Geometry | null, KmlProperties & SimplestyleProperties>>;
+export function toGeoJson<Properties extends object>(
+  document: KmlDocument,
+  options: FetchingOptions & { readonly style: StyleFunction<Properties> },
+): Promise<FeatureCollection<Geometry | null, KmlProperties & Partial<Properties>>>;
+export function toGeoJson(
+  document: KmlDocument,
+  options: FetchingToGeoJsonOptions,
+): Promise<FeatureCollection<Geometry | null, KmlProperties>>;
 export function toGeoJson(
   document: KmlDocument,
   options?: OtherOptions & { readonly style?: "togeojson" },
@@ -94,39 +102,14 @@ export function toGeoJson(
 ): FeatureCollection<Geometry | null, KmlProperties>;
 export function toGeoJson(
   document: KmlDocument,
-  options: ToGeoJsonOptions = {},
-): FeatureCollection<Geometry | null, KmlProperties> {
-  const styleOf = styleResolver(document);
-  const styleProperties = styleFunction(options.style);
-  const schemas = schemasOf(document);
-  const folderKey = folderProperty(options.folders);
-
-  const converted = (
-    feature: ConvertedFeature,
-    folders: readonly string[],
-  ): Feature<Geometry | null, KmlProperties> => {
-    const parts = feature.kind === "Placemark" ? partsOf(feature.AbstractGeometryGroup) : [];
-    // What KML and the style say wins over data that has the same name.
-    const properties: KmlProperties = Object.fromEntries([
-      ...dataEntries(feature, schemas),
-      ...Object.entries(styleProperties(styleOf(feature).style, feature) ?? {}),
-      ...Object.entries({ ...ownProperties(feature), ...timesOf(parts) }),
-      ...(folderKey === undefined || folders.length === 0 ? [] : [[folderKey, folders]]),
-    ]);
-    return {
-      type: "Feature",
-      ...(feature.id === undefined ? {} : { id: feature.id }),
-      geometry: feature.kind === "GroundOverlay" ? areaOf(feature) : geometryOf(parts),
-      properties,
-    };
-  };
-
-  return {
-    type: "FeatureCollection",
-    features: [...featuresOf(document)].flatMap(({ feature, parents }) =>
-      isConverted(feature, options.networkLinks === true)
-        ? [converted(feature, folderNames(parents))]
-        : [],
-    ),
-  };
+  options: ToGeoJsonOptions | FetchingToGeoJsonOptions = {},
+):
+  | FeatureCollection<Geometry | null, KmlProperties>
+  | Promise<FeatureCollection<Geometry | null, KmlProperties>> {
+  return "fetcher" in options && options.fetcher !== undefined
+    ? withLinkedFiles(document, options)
+    : {
+        type: "FeatureCollection",
+        features: convertedFeatures(document, options).map(({ feature }) => feature),
+      };
 }

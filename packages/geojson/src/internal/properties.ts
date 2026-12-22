@@ -29,7 +29,9 @@ export function timesOf(parts: readonly Part[]): object {
 }
 
 /** The link of a `<NetworkLink>` of either version. */
-function linkOf(link: Extract<KmlFeature, { readonly kind: "NetworkLink" }>): string | undefined {
+export function linkOf(
+  link: Extract<KmlFeature, { readonly kind: "NetworkLink" }>,
+): string | undefined {
   if ("AbstractLinkGroup" in link) {
     return link.AbstractLinkGroup?.href;
   }
