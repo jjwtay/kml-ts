@@ -3,6 +3,7 @@ import { parseCoordinates } from "@kml-ts/parser";
 import type { Polygon, Position } from "geojson";
 
 import type { KmlFeature } from "../types.js";
+import { checkFinite } from "./finite.js";
 import { closed, counterclockwise, MIN_RING } from "./ring.js";
 
 type GroundOverlay = Extract<KmlFeature, { readonly kind: "GroundOverlay" }>;
@@ -37,6 +38,7 @@ function cornersOf({ north, south, east, west, rotation = 0 }: Box): Position[] 
   if (north === undefined || south === undefined || east === undefined || west === undefined) {
     return [];
   }
+  checkFinite({ north, south, east, west, rotation });
   // A box over the antimeridian has its east west of its west.
   const right = east < west ? east + 360 : east;
   const corners: [number, number][] = [

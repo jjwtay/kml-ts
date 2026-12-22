@@ -4,6 +4,7 @@ import type { Geometry, LineString, Point, Polygon, Position } from "geojson";
 
 import type { KmlFeature } from "../types.js";
 import { unlessBad, type OnCoordinatesError } from "./errors.js";
+import { checkFinite } from "./finite.js";
 import { closed, counterclockwise, MIN_RING } from "./ring.js";
 
 type Placemark = Extract<KmlFeature, { readonly kind: "Placemark" }>;
@@ -57,6 +58,7 @@ function modelOf({ Location }: KmlModel): Part[] {
   if (longitude === undefined || latitude === undefined) {
     return [];
   }
+  checkFinite({ longitude, latitude, altitude });
   return pointOf(altitude === undefined ? [longitude, latitude] : [longitude, latitude, altitude]);
 }
 
@@ -93,7 +95,7 @@ export function partsOf(geometry: KmlGeometry | undefined, onError: OnCoordinate
     case "Polygon":
       return unlessBadPart(() => polygonOf(geometry));
     case "Model":
-      return modelOf(geometry);
+      return unlessBadPart(() => modelOf(geometry));
     case "Track":
     case "gx:Track":
       return unlessBadPart(() => trackOf(geometry));

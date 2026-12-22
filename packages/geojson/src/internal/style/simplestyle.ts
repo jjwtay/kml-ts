@@ -1,4 +1,5 @@
 import type { KmlFeature, KmlStyle, SimplestyleProperties } from "../../types.js";
+import { finite } from "../finite.js";
 import { defined } from "../properties.js";
 import { cssColor } from "./color.js";
 import { paintOf } from "./paint.js";
@@ -39,6 +40,6 @@ export function simplestyle(style: KmlStyle, feature: KmlFeature): SimplestylePr
     title: feature.name,
     ...paintOf(style, feature),
     "marker-color": color === NO_TINT ? undefined : color,
-    "marker-size": markerSize(style.IconStyle?.scale),
+    "marker-size": markerSize(finite(style.IconStyle?.scale)),
   });
 }

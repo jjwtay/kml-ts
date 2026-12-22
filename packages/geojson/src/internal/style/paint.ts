@@ -1,5 +1,6 @@
 /** The properties for lines and polygons, which togeojson and simplestyle both have. */
 import type { KmlFeature, KmlStyle } from "../../types.js";
+import { finite } from "../finite.js";
 import { partsOf } from "../geometry.js";
 import { cssColor } from "./color.js";
 
@@ -21,7 +22,7 @@ export function paintOf({ LineStyle, PolyStyle }: KmlStyle, feature: KmlFeature)
   return {
     stroke: stroke.color,
     "stroke-opacity": hidesOutline ? 0 : stroke.opacity,
-    "stroke-width": LineStyle?.width,
+    "stroke-width": finite(LineStyle?.width),
     fill: fill.color,
     "fill-opacity": PolyStyle?.fill === false ? 0 : fill.opacity,
   };
