@@ -180,6 +180,78 @@ describe("reading with the default options", () => {
   });
 });
 
+/** A placemark whose `<LookAt>` has `content`. */
+function lookAt(content: string): string {
+  return placemark(`<LookAt>${content}</LookAt>`, GX_NAMESPACES);
+}
+
+describe("reading both <altitudeMode> and <gx:altitudeMode>", () => {
+  const KML_MODE = "<altitudeMode>relativeToGround</altitudeMode>";
+  const GX_MODE = "<gx:altitudeMode>relativeToSeaFloor</gx:altitudeMode>";
+  const kept = {
+    AbstractViewGroup: {
+      kind: "LookAt",
+      altitudeModeGroup: { kind: "altitudeMode", value: "relativeToGround" },
+    },
+  };
+
+  it.each([
+    ["first", KML_MODE + GX_MODE],
+    ["last", GX_MODE + KML_MODE],
+  ])("keeps <altitudeMode> when it comes %s", (_, content) => {
+    const { kml } = parseKml(lookAt(content), adapter);
+    expect(kml.AbstractFeatureGroup).toEqual({ kind: "Placemark", name: "Home", ...kept });
+  });
+
+  it("keeps it in a document in an old namespace", () => {
+    const namespaces = GX_NAMESPACES.replace(KML_NAMESPACE, OLD_NAMESPACES[1]);
+    const xml = placemark(`<LookAt>${KML_MODE}${GX_MODE}</LookAt>`, namespaces);
+    expect(parseKml(xml, adapter).kml.AbstractFeatureGroup).toMatchObject(kept);
+  });
+
+  it("reads <gx:altitudeMode> when it is the only one", () => {
+    expect(parseKml(lookAt(GX_MODE), adapter).kml.AbstractFeatureGroup).toMatchObject({
+      AbstractViewGroup: {
+        altitudeModeGroup: { kind: "gx:altitudeMode", value: "relativeToSeaFloor" },
+      },
+    });
+  });
+
+  it("builds valid KML, without the one left out", () => {
+    const built = buildKml(parseKml(lookAt(KML_MODE + GX_MODE), adapter), adapter);
+    expect(built).toContain("relativeToGround");
+    expect(built).not.toContain("relativeToSeaFloor");
+    expect(() => parseKml(built, adapter, { read: strictReadOptions })).not.toThrow();
+  });
+
+  it("can prefer <gx:altitudeMode>", () => {
+    const read: KmlReadOptions = {
+      ...defaultReadOptions,
+      preferElements: ["{http://www.google.com/kml/ext/2.2}altitudeMode"],
+    };
+    const { kml } = parseKml(lookAt(KML_MODE + GX_MODE), adapter, { read });
+    expect(kml.AbstractFeatureGroup).toMatchObject({
+      AbstractViewGroup: { altitudeModeGroup: { value: "relativeToSeaFloor" } },
+    });
+  });
+
+  it("throws with strictReadOptions, and names the two apart", () => {
+    const read = strictReadOptions;
+    expect(() => parseKml(lookAt(KML_MODE + GX_MODE), adapter, { read })).toThrow(
+      /at most one of .*kml\/2\.2\}altitudeMode.*kml\/ext\/2\.2\}altitudeMode/,
+    );
+  });
+
+  it.each([
+    ["two <altitudeMode>", `<LookAt>${KML_MODE}${KML_MODE}</LookAt>`],
+    ["two geometries", "<Point/><LineString/>"],
+    ["two views", "<LookAt/><Camera/>"],
+    ["two times", "<TimeStamp/><TimeSpan/>"],
+  ])("still throws on %s", (_, content) => {
+    expect(() => parseKml(placemark(content, GX_NAMESPACES), adapter)).toThrow(/at most one/);
+  });
+});
+
 describe("reading with strictReadOptions", () => {
   const options: ParseKmlOptions = { read: strictReadOptions };
 
@@ -237,7 +309,7 @@ describe("reading with options of one's own", () => {
 });
 
 describe("the read options", () => {
-  it("are, by default, the old namespaces, booleans in any case and empty values left out", () => {
+  it("are, by default, the old namespaces, booleans in any case, empty values left out and altitudeMode", () => {
     expect(defaultReadOptions).toEqual({
       namespaceAliases: {
         "": KML_NAMESPACE,
@@ -247,6 +319,7 @@ describe("the read options", () => {
       },
       booleans: "ignoreCase",
       emptyScalars: "absent",
+      preferElements: [`{${KML_NAMESPACE}}altitudeMode`],
     });
   });
 
@@ -255,13 +328,16 @@ describe("the read options", () => {
       namespaceAliases: {},
       booleans: "exact",
       emptyScalars: "error",
+      preferElements: [],
     });
   });
 
   it("cannot be changed", () => {
     expect(Object.isFrozen(defaultReadOptions)).toBe(true);
     expect(Object.isFrozen(defaultReadOptions.namespaceAliases)).toBe(true);
+    expect(Object.isFrozen(defaultReadOptions.preferElements)).toBe(true);
     expect(Object.isFrozen(strictReadOptions)).toBe(true);
+    expect(Object.isFrozen(strictReadOptions.preferElements)).toBe(true);
   });
 
   it("are the read options of the generated parsers", () => {

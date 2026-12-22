@@ -211,12 +211,13 @@ it are left out of the result.
 Real KML files often differ from the schema in a few small ways. `parseKml`
 reads them as programs that show KML do:
 
-| The document has                                                                  | It is read as           |
-| --------------------------------------------------------------------------------- | ----------------------- |
-| The namespace `http://earth.google.com/kml/2.0`, `2.1` or `2.2`                   | KML 2.2                 |
-| No namespace: `<kml>` with no `xmlns`                                             | KML 2.2                 |
-| A boolean in another case: `<visibility>TRUE</visibility>`                        | `true`                  |
-| No value where a number, a boolean or one of a list of words goes: `<drawOrder/>` | The element is left out |
+| The document has                                                                  | It is read as                               |
+| --------------------------------------------------------------------------------- | ------------------------------------------- |
+| The namespace `http://earth.google.com/kml/2.0`, `2.1` or `2.2`                   | KML 2.2                                     |
+| No namespace: `<kml>` with no `xmlns`                                             | KML 2.2                                     |
+| A boolean in another case: `<visibility>TRUE</visibility>`                        | `true`                                      |
+| No value where a number, a boolean or one of a list of words goes: `<drawOrder/>` | The element is left out                     |
+| Both `<altitudeMode>` and `<gx:altitudeMode>`, where KML allows one               | The `<altitudeMode>`; the other is left out |
 
 The `earth.google.com` namespaces are the ones KML had before it became an
 OGC standard, and Google Earth wrote them for years. A `version="2.3"` on
@@ -240,23 +241,37 @@ parseKml(xml, fastXmlParserAdapter, {
 
 The options given as `read` are used in place of the defaults and are not
 merged with them, so spread `defaultReadOptions` to change one. There are
-three:
+four:
 
-| Option             | Values                                      | Default                                                    |
-| ------------------ | ------------------------------------------- | ---------------------------------------------------------- |
-| `namespaceAliases` | Namespaces, each with the one it is read as | The `earth.google.com` namespaces and no namespace, as KML |
-| `booleans`         | `"exact"`, `"ignoreCase"`                   | `"ignoreCase"`                                             |
-| `emptyScalars`     | `"error"`, `"absent"`                       | `"absent"`                                                 |
+| Option             | Values                                                                 | Default                                                    |
+| ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `namespaceAliases` | Namespaces, each with the one it is read as                            | The `earth.google.com` namespaces and no namespace, as KML |
+| `booleans`         | `"exact"`, `"ignoreCase"`                                              | `"ignoreCase"`                                             |
+| `emptyScalars`     | `"error"`, `"absent"`                                                  | `"absent"`                                                 |
+| `preferElements`   | Elements to keep where KML allows one of several, as `{namespace}name` | `{http://www.opengis.net/kml/2.2}altitudeMode`             |
 
 The read options are for reading only. `buildKml` writes the KML namespace
 and the values of the schema, so what is built from such a document is valid
 KML: an old namespace is not written again, and neither is an element that
 had no value.
 
+Some real files have both altitude modes, such as `relativeToGround` and
+`relativeToSeaFloor`. The value of the `<gx:altitudeMode>` is then lost
+without a warning. To keep that one instead, give its name:
+
+```ts
+parseKml(xml, fastXmlParserAdapter, {
+  read: {
+    ...defaultReadOptions,
+    preferElements: ["{http://www.google.com/kml/ext/2.2}altitudeMode"],
+  },
+});
+```
+
 What the options do not cover:
 
 - A value that is wrong in another way, such as `<visibility>yes</visibility>`
-  or a second `<name>` in a placemark, throws an `XmlDataError` with any
+  or a second `<name>` or geometry in a placemark, throws an `XmlDataError` with any
   options.
 - An element that KML does not have is left out without an error, with any
   options.

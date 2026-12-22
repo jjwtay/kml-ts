@@ -279,6 +279,11 @@ function choice<T>(
   });
 }
 
+function distinctName(name: string, names: readonly string[]): string {
+  const local = localName(name);
+  return names.some((other) => other !== name && localName(other) === local) ? name : local;
+}
+
 function oneOf<T>(
   element: XmlElement,
   path: string,
@@ -288,20 +293,25 @@ function oneOf<T>(
 ): T | undefined {
   const names = Object.keys(readers);
   const found = childElements(element, scope, names, options);
-  if (found.length > 1) {
-    return fail(
-      path,
-      "expected at most one of " +
-        names.map((name) => "<" + localName(name) + ">").join(", ") +
-        ", found " +
-        found.length,
-    );
-  }
-  const [first] = found;
+  const preferred =
+    found.length > 1
+      ? found.filter((child) => options.preferElements?.includes(child.name) === true)
+      : found;
+  const [first] = preferred;
   const read = first === undefined ? undefined : readers[first.name];
-  return first === undefined || read === undefined
-    ? undefined
-    : read(first.element, path + "/" + localName(first.name), first.scope, options);
+  const value =
+    first === undefined || read === undefined || preferred.length > 1
+      ? undefined
+      : read(first.element, path + "/" + localName(first.name), first.scope, options);
+  return found.length > 1 && value === undefined
+    ? fail(
+        path,
+        "expected at most one of " +
+          names.map((name) => "<" + distinctName(name, names) + ">").join(", ") +
+          ", found " +
+          found.length,
+      )
+    : value;
 }
 
 function mixed<T>(

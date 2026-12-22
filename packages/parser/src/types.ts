@@ -96,6 +96,21 @@ export interface KmlReadOptions {
    * @defaultValue `"error"`
    */
   readonly emptyScalars?: "error" | "absent";
+  /**
+   * The elements to keep where KML allows one of several and a document has
+   * more than one, such as `<altitudeMode>` and `<gx:altitudeMode>`. Each is
+   * written `{namespace}name`: `{http://www.opengis.net/kml/2.2}altitudeMode`.
+   *
+   * When exactly one of the elements found is listed, it is read. The others
+   * are left out: they are not reported, and not written by {@link buildKml}.
+   * Otherwise parsing throws, as it does when the listed element is empty and
+   * read as absent. The same element twice where one is allowed always throws.
+   *
+   * With `namespaceAliases`, list the name in the namespace it is read as.
+   *
+   * @defaultValue `[]`: more than one element throws.
+   */
+  readonly preferElements?: readonly string[];
 }
 
 /** The options of parsing KML text: those of {@link parseKml} that are not about KMZ archives. */
