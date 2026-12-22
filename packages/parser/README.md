@@ -7,8 +7,9 @@ documents as typed objects.
 npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser
 ```
 
-The second package is the XML adapter that reads and writes the XML itself;
-any `XmlAdapter` of [xmlez](https://github.com/jjwtay/xmlez) works.
+The second package is the XML adapter that reads and writes the XML itself. In
+a browser use `@xmlez/adapter-domparser` instead: see
+[Choosing an XML adapter](#choosing-an-xml-adapter).
 
 ## Parsing
 
@@ -28,6 +29,49 @@ if (document.version === "2.3") {
 `parseKml` returns `{ version, kml }`. Comparing `version` narrows `kml` to
 the types of [`@kml-ts/kml23`](../kml23) or [`@kml-ts/kml22-gx`](../kml22-gx).
 The XML is parsed once.
+
+## Choosing an XML adapter
+
+The examples here use `fastXmlParserAdapter`. Any `XmlAdapter` of
+[xmlez](https://github.com/jjwtay/xmlez) can be passed in its place, and gives
+the same documents:
+
+| Where the code runs | Adapter                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| A web page          | `domParserAdapter` of `@xmlez/adapter-domparser`, which uses the [`DOMParser`][domparser] of the browser |
+| Node.js             | `fastXmlParserAdapter` of `@xmlez/adapter-fast-xml-parser`                                               |
+| A web worker        | `fastXmlParserAdapter`, with a `Buffer` (see below): workers have no `DOMParser`                         |
+
+[domparser]: https://developer.mozilla.org/docs/Web/API/DOMParser
+
+```sh
+npm install @kml-ts/parser @xmlez/adapter-domparser
+```
+
+```ts
+import { parseKml } from "@kml-ts/parser";
+import { domParserAdapter } from "@xmlez/adapter-domparser";
+
+const document = parseKml(xml, domParserAdapter);
+```
+
+- **`fastXmlParserAdapter` needs the `Buffer` of Node.js.** As of version
+  0.8.0 it does not load where there is none, and fails with
+  `Buffer is not defined`. Most bundlers do not add one by themselves.
+- **`domParserAdapter` makes a much smaller bundle**, because the browser brings
+  the XML parser. Minified and compressed with gzip, about:
+
+  | What is imported                                | `fastXmlParserAdapter` | `domParserAdapter` |
+  | ----------------------------------------------- | ---------------------- | ------------------ |
+  | `parseKml` for [one version](#one-version-only) | 65 kB                  | 14 kB              |
+  | `parseKml` and `buildKml` for one version       | 78 kB                  | 27 kB              |
+  | `parseKml` and `buildKml` of `@kml-ts/parser`   | 104 kB                 | 54 kB              |
+
+- **`domParserAdapter` is stricter about the XML.** A browser rejects a document
+  that uses a prefix it does not declare, such as `<gx:Track>` without
+  `xmlns:gx`, or an entity of HTML such as `&nbsp;`. It throws an
+  `XmlParseError`. `fastXmlParserAdapter` reads such documents, but leaves out
+  the elements whose prefix is not declared.
 
 ## Coordinates as numbers
 
