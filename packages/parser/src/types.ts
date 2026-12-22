@@ -1,6 +1,7 @@
 /** Shared public types of @kml-ts/parser. */
 import type { Kml as Kml22Gx } from "@kml-ts/kml22-gx";
 import type { Kml as Kml23 } from "@kml-ts/kml23";
+import type { XmlDataError } from "@xmlez/adapter";
 
 /**
  * The KML versions a document is read as. `"2.2"` is OGC KML 2.2 with the
@@ -97,12 +98,22 @@ export interface KmlReadOptions {
    */
   readonly emptyScalars?: "error" | "absent";
   /**
+   * What a whole number that a `number` cannot hold, such as
+   * `<drawOrder>9007199254740993</drawOrder>`, is read as. `"error"` throws,
+   * and `"round"` reads the nearest one that it can. One that is too large for
+   * any `number` throws with either.
+   *
+   * @defaultValue `"error"`
+   */
+  readonly inexactIntegers?: "error" | "round";
+  /**
    * The elements to keep where KML allows one of several and a document has
    * more than one, such as `<altitudeMode>` and `<gx:altitudeMode>`. Each is
    * written `{namespace}name`: `{http://www.opengis.net/kml/2.2}altitudeMode`.
    *
    * When exactly one of the elements found is listed, it is read. The others
-   * are left out: they are not reported, and not written by {@link buildKml}.
+   * are left out and not written by {@link buildKml};
+   * {@link ParseKmlTextOptions.onReport} tells which.
    * Otherwise parsing throws, as it does when the listed element is empty and
    * read as absent. The same element twice where one is allowed always throws.
    *
@@ -111,6 +122,56 @@ export interface KmlReadOptions {
    * @defaultValue `[]`: more than one element throws.
    */
   readonly preferElements?: readonly string[];
+}
+
+/**
+ * Something that a KML document has and the parsed document does not, or that
+ * is wrong with it, as {@link ParseKmlTextOptions.onReport} gets it.
+ */
+export interface KmlReadReport {
+  /**
+   * Why there is a report. Without `errors: "report"`:
+   *
+   * - `"unknownElement"`, `"unknownAttribute"`, `"unknownText"`: KML does not
+   *   have it, or not in this place. There is one report for an element, and
+   *   none for what is in it.
+   * - `"emptyValue"`: it has no value, and `emptyScalars` is `"absent"`.
+   * - `"notPreferred"`: `preferElements` has another element of the same place.
+   *
+   * With `errors: "report"` also:
+   *
+   * - `"invalid"`: it cannot be read, or misses something that it needs.
+   * - `"tooMany"`: KML allows one, and one before it was read.
+   * - `"defaultUsed"`: it is required and cannot be read, and has the default
+   *   of the schema.
+   *
+   * Later versions can add reasons, so handle one that you do not know as well.
+   */
+  readonly reason:
+    | "unknownElement"
+    | "unknownAttribute"
+    | "unknownText"
+    | "emptyValue"
+    | "notPreferred"
+    | "invalid"
+    | "tooMany"
+    | "defaultUsed"
+    | (string & {});
+  /**
+   * Where it is: `/kml/Placemark/LookAt/roll` for an element and
+   * `/kml/Placemark/@foo` for an attribute, with an index such as
+   * `/kml/Placemark/name[1]` when there are several.
+   */
+  readonly path: string;
+  /**
+   * The name of the element or attribute, as `{namespace}name`, or as it is
+   * written when the document does not declare its prefix. Text has none.
+   */
+  readonly name?: string;
+  /** What happened, for people: `expected a boolean, got "yes"`. */
+  readonly message: string;
+  /** The error that was not thrown, with `errors: "report"`. */
+  readonly error?: XmlDataError;
 }
 
 /** The options of parsing KML text: those of {@link parseKml} that are not about KMZ archives. */
@@ -124,6 +185,31 @@ export interface ParseKmlTextOptions {
    * @defaultValue {@link defaultReadOptions}
    */
   readonly read?: KmlReadOptions;
+  /**
+   * What happens with content that is not valid KML and that `read` does not
+   * forgive. `"throw"` throws an `XmlDataError`. `"report"` leaves it out,
+   * calls `onReport` and reads on:
+   *
+   * - A value that cannot be read is left out, and so is an object without
+   *   something that it needs, such as a `<Data>` without a `<value>`.
+   * - Where KML allows one element and there are more, the first that can be
+   *   read is kept.
+   *
+   * What is read is always valid for the types. A document that is not XML, or
+   * not a `<kml>` element, throws with either.
+   *
+   * @defaultValue `"throw"`
+   */
+  readonly errors?: "throw" | "report";
+  /**
+   * Is called for all that the document has and the result does not, such as
+   * an element that KML does not have. `errors: "report"` needs it. It does not
+   * change what is read, and an error that it throws stops the parsing. The
+   * reports are not in the order of the document, and most come at the end.
+   *
+   * @defaultValue None: such content is left out without a sign.
+   */
+  readonly onReport?: (report: KmlReadReport) => void;
 }
 
 /** Options of {@link buildKml}: how the XML is written. The KML it contains is the same with each. */

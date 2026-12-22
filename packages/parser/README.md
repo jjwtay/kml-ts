@@ -56,7 +56,7 @@ const document = parseKml(xml, domParserAdapter);
 ```
 
 - **`fastXmlParserAdapter` can fail to load in a browser,** with
-  `Buffer is not defined`. As of version 0.9.0 one of its dependencies needs the
+  `Buffer is not defined`. As of version 0.11.0 one of its dependencies needs the
   `Buffer` of Node.js. Production builds of Vite 8 and webpack 5 leave that part
   out and work; bundles of esbuild and Rollup do not. If yours fails and you
   cannot use `domParserAdapter`, as in a web worker, have your application
@@ -358,6 +358,7 @@ reads them as programs that show KML do:
 | A boolean in another case: `<visibility>TRUE</visibility>`                        | `true`                                      |
 | No value where a number, a boolean or one of a list of words goes: `<drawOrder/>` | The element is left out                     |
 | Both `<altitudeMode>` and `<gx:altitudeMode>`, where KML allows one               | The `<altitudeMode>`; the other is left out |
+| A whole number that a `number` cannot hold: `9007199254740993`                    | The nearest one that it can                 |
 
 The `earth.google.com` namespaces are the ones KML had before it became an
 OGC standard, and Google Earth wrote them for years. A `version="2.3"` on
@@ -381,13 +382,14 @@ parseKml(xml, fastXmlParserAdapter, {
 
 The options given as `read` are used in place of the defaults and are not
 merged with them, so spread `defaultReadOptions` to change one. There are
-four:
+five:
 
 | Option             | Values                                                                 | Default                                                    |
 | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `namespaceAliases` | Namespaces, each with the one it is read as                            | The `earth.google.com` namespaces and no namespace, as KML |
 | `booleans`         | `"exact"`, `"ignoreCase"`                                              | `"ignoreCase"`                                             |
 | `emptyScalars`     | `"error"`, `"absent"`                                                  | `"absent"`                                                 |
+| `inexactIntegers`  | `"error"`, `"round"`                                                   | `"round"`                                                  |
 | `preferElements`   | Elements to keep where KML allows one of several, as `{namespace}name` | `{http://www.opengis.net/kml/2.2}altitudeMode`             |
 
 The read options are for reading only. `buildKml` writes the KML namespace
@@ -396,8 +398,8 @@ KML: an old namespace is not written again, and neither is an element that
 had no value.
 
 Some real files have both altitude modes, such as `relativeToGround` and
-`relativeToSeaFloor`. The value of the `<gx:altitudeMode>` is then lost
-without a warning. To keep that one instead, give its name:
+`relativeToSeaFloor`. The value of the `<gx:altitudeMode>` is then lost,
+and only `onReport` tells you. To keep that one instead, give its name:
 
 ```ts
 parseKml(xml, fastXmlParserAdapter, {
@@ -408,16 +410,54 @@ parseKml(xml, fastXmlParserAdapter, {
 });
 ```
 
-What the options do not cover:
+What the options do not cover throws an `XmlDataError`, such as
+`<visibility>yes</visibility>` or a second `<name>` or geometry in a placemark:
+see the next section. An empty element still counts where only one is allowed, so
+`<visibility/><visibility>1</visibility>` throws too, and so does an empty
+`<altitudeMode/>` beside a `<gx:altitudeMode>` that has a value.
 
-- A value that is wrong in another way, such as `<visibility>yes</visibility>`
-  or a second `<name>` or geometry in a placemark, throws an `XmlDataError` with any
-  options.
-- An element that KML does not have is left out without an error, with any
-  options.
-- An empty element still counts where only one is allowed, so
-  `<visibility/><visibility>1</visibility>` throws, and so does an empty
-  `<altitudeMode/>` beside a `<gx:altitudeMode>` that has a value.
+### Files with errors
+
+One bad value makes `parseKml` throw, and the rest of the file is lost with it.
+With `errors: "report"` it leaves out what it cannot read, tells you, and reads
+on:
+
+```ts
+const document = parseKml(xml, fastXmlParserAdapter, {
+  errors: "report",
+  onReport: ({ path, message }) => console.warn(`${path}: ${message}`),
+});
+// /kml/Placemark/visibility: expected a boolean, got "yes"
+```
+
+- Where KML allows one element and there are more, the first that can be read is
+  kept.
+- Something without a part that it needs is left out as a whole, such as a
+  `<Data>` without a `<value>`.
+- A file that is not XML, or does not have `<kml>` as its root, throws all the same.
+- `errors: "report"` without `onReport` is a `TypeError`, so that nothing is lost
+  unnoticed.
+- The read options are still those of `read`, or the defaults. These options go
+  beside `read`, not in it.
+- Coordinates are text for the parser, so it does not check them. `toGeoJson` of
+  `@kml-ts/geojson` has [the same two options](../geojson#coordinates-that-cannot-be-read) for those.
+
+### What is left out
+
+An element that KML does not have, or not in that place, is left out without an
+error. To know about it, pass `onReport`, which also works on its own:
+
+```ts
+parseKml(xml, fastXmlParserAdapter, {
+  onReport: ({ reason, path }) => console.info(reason, path),
+});
+// unknownElement /kml/Placemark/LookAt/roll
+```
+
+The `reason` says why: `unknownElement`, `unknownAttribute` or `unknownText`;
+`emptyValue` or `notPreferred` for what the read options left out; and with
+`errors: "report"` also `invalid`, `tooMany` or `defaultUsed`. Later versions can
+add others. The reports are not in the order of the document.
 
 ## Building
 
@@ -498,7 +538,7 @@ const kml = parseKml(xml, fastXmlParserAdapter); // Kml of @kml-ts/kml23
 ```
 
 Both read with the same [read options](#files-that-are-not-valid-kml) and take
-`{ read }` as their third argument. `buildKml` takes `{ prefix }` there, as in
+`{ read, errors, onReport }` as their third argument. `buildKml` takes `{ prefix }` there, as in
 [Prefixes](#prefixes). Each also exports `defaultReadOptions`,
 `strictReadOptions`, `parseCoordinates`, `parseCoord`, `parseColor`, their reverses
 `formatCoordinates`, `formatCoord` and `formatColor`, and a

@@ -182,6 +182,8 @@ const geojson = toGeoJson(document, {
 - `errors: "report"` without `onReport` is a `TypeError`, so that nothing is lost
   unnoticed. To ignore the reports, give an empty function.
 - With a `fetcher` it is the same for the features of the linked files.
+- `parseKml` has [the same two options](../parser#files-with-errors) for what else
+  can be wrong in a file. Give both to read as much of it as there is.
 
 ### What becomes what
 
