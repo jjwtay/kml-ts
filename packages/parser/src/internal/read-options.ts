@@ -13,6 +13,9 @@ const KML_NAMESPACE = "http://www.opengis.net/kml/2.2";
  * - **Booleans in any case.** `TRUE` and `False` are read as `true` and `false`.
  * - **Empty values.** An element that takes a number, a boolean or one of a
  *   list of words and has no value, such as `<drawOrder/>`, is left out.
+ * - **Two altitude modes.** Of an `<altitudeMode>` and a `<gx:altitudeMode>`
+ *   in the same place, where KML allows one, the `<altitudeMode>` is read and
+ *   the other is left out.
  *
  * Elements and values that KML 2.2 does not have are not read: an element is
  * left out, and a value such as `<visibility>yes</visibility>` throws.
@@ -36,13 +39,15 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
   }),
   booleans: "ignoreCase",
   emptyScalars: "absent",
+  preferElements: Object.freeze([`{${KML_NAMESPACE}}altitudeMode`]),
 });
 
 /**
  * Reads valid KML only: the root element has to be in the KML namespace,
  * booleans are `true`, `false`, `1` or `0`, and an element that takes a
- * number, a boolean or one of a list of words has to have a value. Anything
- * else throws an `XmlDataError` that says where in the document it is.
+ * number, a boolean or one of a list of words has to have a value, and only
+ * one element may be there where KML allows one of several. Anything else
+ * throws an `XmlDataError` that says where in the document it is.
  *
  * Elements that KML does not have are still left out without an error.
  *
@@ -59,4 +64,5 @@ export const strictReadOptions: Readonly<Required<KmlReadOptions>> = Object.free
   namespaceAliases: Object.freeze({}),
   booleans: "exact",
   emptyScalars: "error",
+  preferElements: Object.freeze([]),
 });
