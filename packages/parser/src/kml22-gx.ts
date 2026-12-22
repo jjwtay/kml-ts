@@ -7,4 +7,8 @@ export { CoordinatesError, parseCoord, parseCoordinates } from "./internal/coord
 export type { Position } from "./internal/coordinates.js";
 export { parseKml } from "./internal/parse-kml22-gx.js";
 export { defaultReadOptions, strictReadOptions } from "./internal/read-options.js";
+export { ColorError, parseColor } from "./internal/style/color.js";
+export type { RgbaColor } from "./internal/style/color.js";
+export type { ResolvedStyle, StyleResolver, StyleState } from "./internal/style/resolve.js";
+export { styleResolver } from "./internal/style/kml22-gx.js";
 export type { KmlReadOptions, ParseKmlTextOptions } from "./types.js";

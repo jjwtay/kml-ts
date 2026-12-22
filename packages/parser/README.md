@@ -52,6 +52,40 @@ order of GeoJSON.
   time is not known.
 - Both throw a `CoordinatesError` for anything else, naming the position.
 
+## The style of a feature
+
+In KML the look of a feature can come from its own `<Style>`, from a shared
+one that its `styleUrl` links to, or from both, and each can be a `<StyleMap>`
+with a normal and a highlighted style. `styleResolver` puts them together:
+
+```ts
+import { parseColor, styleResolver } from "@kml-ts/parser";
+
+const styleOf = styleResolver(document); // one for each document
+
+const { style, missing } = styleOf(placemark);
+style.LineStyle?.width;
+parseColor(style.LineStyle?.color ?? "ffffffff"); // { red: 255, green: 255, blue: 255, alpha: 1 }
+
+styleOf(placemark, "highlight"); // the style when it is pointed at
+```
+
+- The feature's own style is merged over the shared one, value by value: a
+  `<LineStyle>` with only a `width` keeps the `color` of the shared style.
+- `style` has only the values that are in the document. For the others use the
+  defaults of KML, such as white for a color.
+- `missing` lists each `styleUrl` that led to no style, because there is no
+  shared style with that id or because it is in another file. Nothing is
+  fetched.
+- Shared styles are those in a `<Document>`. Of two with one id the last is
+  used, as Google Earth does.
+- `colorMode` is left for you to apply: with `random` the color is picked by
+  the program that draws it.
+
+`parseColor` reads a KML color, which has the order alpha, blue, green, red. It
+gives `red`, `green` and `blue` from 0 to 255 and `alpha` from 0 to 1, and
+throws a `ColorError` for text that is not a color.
+
 ## Parsing a KMZ
 
 A `.kmz` file is a zip archive: a main KML file, usually `doc.kml`, and the
@@ -364,4 +398,5 @@ const kml = parseKml(xml, fastXmlParserAdapter); // Kml of @kml-ts/kml23
 
 Both read with the same [read options](#files-that-are-not-valid-kml) and take
 `{ read }` as their third argument. Each also exports `defaultReadOptions`,
-`strictReadOptions`, `parseCoordinates` and `parseCoord`.
+`strictReadOptions`, `parseCoordinates`, `parseCoord`, `parseColor` and a
+`styleResolver` that takes the `Kml` of that version.

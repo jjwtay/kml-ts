@@ -15,6 +15,7 @@ export const THIRD_PARTY_FILES: readonly string[] = [
   "libkml/xal/gaddr.kml",
   "fastkml/kml22_coverage.kml",
   "ion-ux/rsn_cable_layouts_v1.5.3.kml",
+  "giscore/style-merging.kml",
   "bimcraft/osp-zone51n.kml",
   "android-maps-utils/amu_poly_style_boolean_alpha.kml",
 ];
