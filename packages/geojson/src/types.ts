@@ -1,5 +1,5 @@
 /** Public types of @kml-ts/geojson. */
-import type { KmlDocument, KmlVersion } from "@kml-ts/parser";
+import type { CoordinatesError, KmlDocument, KmlVersion } from "@kml-ts/parser";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 
 /** A feature of a parsed document of either version, such as a `Placemark`. */
@@ -116,6 +116,14 @@ export type StyleFunction<Properties extends object = object> = (
   feature: KmlFeature,
 ) => Properties | undefined;
 
+/** What {@link toGeoJson} left out, with the option `errors: "report"`. */
+export interface ToGeoJsonReport {
+  /** The KML feature with the geometry that was left out. */
+  readonly feature: KmlFeature;
+  /** Why it was. Its message has the text that is not a position. */
+  readonly error: CoordinatesError;
+}
+
 /** Options of {@link toGeoJson}. */
 export interface ToGeoJsonOptions {
   /**
@@ -142,6 +150,20 @@ export interface ToGeoJsonOptions {
    * @defaultValue `false`
    */
   readonly networkLinks?: boolean;
+  /**
+   * What happens with a geometry whose coordinates are not numbers. `"throw"`
+   * throws the `CoordinatesError` of `@kml-ts/parser`. `"report"` leaves out
+   * that geometry, calls `onReport` and goes on: the feature stays, with the
+   * geometry `null` or the other parts of its `<MultiGeometry>`.
+   *
+   * @defaultValue `"throw"`
+   */
+  readonly errors?: "throw" | "report";
+  /**
+   * Is called for each geometry that is left out with `errors: "report"`,
+   * which needs it. An error that it throws stops the conversion.
+   */
+  readonly onReport?: (report: ToGeoJsonReport) => void;
 }
 
 /**

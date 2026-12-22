@@ -3,9 +3,13 @@ import type { KmlFeature, KmlStyle } from "../../types.js";
 import { partsOf } from "../geometry.js";
 import { cssColor } from "./color.js";
 
-/** Whether all that is drawn of `feature` is polygons, whose lines are outlines. */
+/**
+ * Whether all that is drawn of `feature` is polygons, whose lines are outlines.
+ * Geometries with bad coordinates do not count: `toGeoJson` handles those.
+ */
 function isPolygons(feature: KmlFeature): boolean {
-  const parts = feature.kind === "Placemark" ? partsOf(feature.AbstractGeometryGroup) : [];
+  const parts =
+    feature.kind === "Placemark" ? partsOf(feature.AbstractGeometryGroup, () => {}) : [];
   return parts.length > 0 && parts.every(({ geometry }) => geometry.type === "Polygon");
 }
 

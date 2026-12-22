@@ -3,6 +3,7 @@ import { parseCoord, parseCoordinates, type Position as KmlPosition } from "@kml
 import type { Geometry, LineString, Point, Polygon, Position } from "geojson";
 
 import type { KmlFeature } from "../types.js";
+import { unlessBad, type OnCoordinatesError } from "./errors.js";
 import { closed, counterclockwise, MIN_RING } from "./ring.js";
 
 type Placemark = Extract<KmlFeature, { readonly kind: "Placemark" }>;
@@ -76,26 +77,31 @@ function trackOf({ coord, when }: KmlTrack): Part[] {
   return [when === undefined ? { geometry } : { geometry, times: samples.map(({ time }) => time) }];
 }
 
-/** The parts of `geometry`, with those of the geometries in it. */
-export function partsOf(geometry: KmlGeometry | undefined): Part[] {
+/**
+ * The parts of `geometry`, with those of the geometries in it. One with bad
+ * coordinates is left out as a whole: without a position, or a hole, it would
+ * be another shape.
+ */
+export function partsOf(geometry: KmlGeometry | undefined, onError: OnCoordinatesError): Part[] {
+  const unlessBadPart = (convert: () => Part[]): Part[] => unlessBad(convert, [], onError);
   switch (geometry?.kind) {
     case "Point":
-      return pointOf(parseCoordinates(geometry.coordinates)[0]);
+      return unlessBadPart(() => pointOf(parseCoordinates(geometry.coordinates)[0]));
     case "LineString":
     case "LinearRing":
-      return lineOf(geometry.coordinates);
+      return unlessBadPart(() => lineOf(geometry.coordinates));
     case "Polygon":
-      return polygonOf(geometry);
+      return unlessBadPart(() => polygonOf(geometry));
     case "Model":
       return modelOf(geometry);
     case "Track":
     case "gx:Track":
-      return trackOf(geometry);
+      return unlessBadPart(() => trackOf(geometry));
     case "MultiTrack":
     case "gx:MultiTrack":
-      return (geometry.Track ?? []).flatMap(trackOf);
+      return (geometry.Track ?? []).flatMap((track) => unlessBadPart(() => trackOf(track)));
     case "MultiGeometry":
-      return (geometry.AbstractGeometryGroup ?? []).flatMap(partsOf);
+      return (geometry.AbstractGeometryGroup ?? []).flatMap((part) => partsOf(part, onError));
     case undefined:
       return [];
   }

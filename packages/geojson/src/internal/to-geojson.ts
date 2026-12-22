@@ -34,12 +34,14 @@ async function withLinkedFiles(
  *
  * @param document - The document, as `parseKml` gives it. For a KMZ it is the `document` of the result.
  * @param options - How styles and folders are written, whether network links
- * are, and with a `fetcher` how the files they link to are loaded.
+ * are, with a `fetcher` how the files they link to are loaded, and what happens
+ * with coordinates that are not numbers.
  * @returns The features, or with a `fetcher` a promise of them. One without a
  * place has the geometry `null`.
- * @throws `CoordinatesError` of `@kml-ts/parser` when coordinates are not numbers.
- * With a `fetcher` this rejects the promise, as do an error of the fetcher, and
- * a `TypeError` when `baseUrl` is not an address.
+ * @throws `CoordinatesError` of `@kml-ts/parser` when coordinates are not numbers,
+ * unless `errors` is `"report"`, and a `TypeError` for `"report"` without
+ * `onReport`. With a `fetcher` these reject the promise, as do an error of the
+ * fetcher, and a `TypeError` when `baseUrl` is not an address.
  *
  * @example
  * ```ts
@@ -53,6 +55,15 @@ async function withLinkedFiles(
  * toGeoJson(document).features[0].properties.folders; // ["Trip", "Day 1"]
  * toGeoJson(document, { style: "simplestyle" });
  * toGeoJson(document, { style: (style) => ({ weight: style.LineStyle?.width }) });
+ * ```
+ *
+ * @example
+ * With the features whose coordinates cannot be read:
+ * ```ts
+ * toGeoJson(document, {
+ *   errors: "report",
+ *   onReport: ({ feature, error }) => console.warn(feature.name, error.message),
+ * });
  * ```
  *
  * @example
