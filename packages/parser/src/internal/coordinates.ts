@@ -11,7 +11,8 @@ export type Position =
 
 /**
  * Thrown by {@link parseCoordinates} and {@link parseCoord} for text that is
- * not a position of two or three numbers.
+ * not a position of two or three numbers, and by {@link formatCoordinates}
+ * and {@link formatCoord} for numbers that are not finite.
  */
 export class CoordinatesError extends Error {
   override readonly name: string = "CoordinatesError";
@@ -78,4 +79,47 @@ export function parseCoordinates(coordinates: readonly string[] | undefined): Po
 export function parseCoord(coord: string): Position | undefined {
   const text = coord.trim();
   return text === "" ? undefined : positionOf(text.split(/\s+/), text);
+}
+
+function written(position: Position, separator: string): string {
+  if (position.length < 2 || !position.every(Number.isFinite)) {
+    throw new CoordinatesError(
+      `expected a position of two or three finite numbers, got [${position.join(", ")}]`,
+    );
+  }
+  return position.join(separator);
+}
+
+/**
+ * Writes positions as the `coordinates` of a point, line or ring. It is the
+ * reverse of {@link parseCoordinates}.
+ *
+ * @param positions - The positions, such as `[[-122.08, 37.42, 0]]`.
+ * @returns One text for each position.
+ * @throws {@link CoordinatesError} When a number is not finite.
+ *
+ * @example
+ * ```ts
+ * formatCoordinates([[-122.08, 37.42, 0], [-122.09, 37.43]]); // ["-122.08,37.42,0", "-122.09,37.43"]
+ * ```
+ */
+export function formatCoordinates(positions: readonly Position[]): string[] {
+  return positions.map((position) => written(position, ","));
+}
+
+/**
+ * Writes a position as one `coord` of a track. It is the reverse of
+ * {@link parseCoord}.
+ *
+ * @param position - The position, or `undefined` where it is not known.
+ * @returns The numbers with spaces between them, or an empty text.
+ * @throws {@link CoordinatesError} When a number is not finite.
+ *
+ * @example
+ * ```ts
+ * formatCoord([-122.08, 37.42, 0]); // "-122.08 37.42 0"
+ * ```
+ */
+export function formatCoord(position: Position | undefined): string {
+  return position === undefined ? "" : written(position, " ");
 }

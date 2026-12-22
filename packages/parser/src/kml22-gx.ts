@@ -3,11 +3,17 @@
  * Google `gx` extension only, typed by `@kml-ts/kml22-gx`. Re-exports only.
  */
 export { buildKml } from "./generated/kml22-gx.xml.js";
-export { CoordinatesError, parseCoord, parseCoordinates } from "./internal/coordinates.js";
+export {
+  CoordinatesError,
+  formatCoord,
+  formatCoordinates,
+  parseCoord,
+  parseCoordinates,
+} from "./internal/coordinates.js";
 export type { Position } from "./internal/coordinates.js";
 export { parseKml } from "./internal/parse-kml22-gx.js";
 export { defaultReadOptions, strictReadOptions } from "./internal/read-options.js";
-export { ColorError, parseColor } from "./internal/style/color.js";
+export { ColorError, formatColor, parseColor } from "./internal/style/color.js";
 export type { RgbaColor } from "./internal/style/color.js";
 export type { ResolvedStyle, StyleResolver, StyleState } from "./internal/style/resolve.js";
 export { styleResolver } from "./internal/style/kml22-gx.js";

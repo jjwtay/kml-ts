@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { ColorError, parseColor, type RgbaColor } from "../src/index.js";
+import { ColorError, formatColor, parseColor, type RgbaColor } from "../src/index.js";
 
 describe("parseColor", () => {
   it("reads alpha, blue, green and red, in the order KML has them", () => {
@@ -23,5 +23,32 @@ describe("parseColor", () => {
 
   it("is typed", () => {
     expectTypeOf(parseColor).returns.toEqualTypeOf<RgbaColor>();
+  });
+});
+
+describe("formatColor", () => {
+  it("writes alpha, blue, green and red as two digits each", () => {
+    expect(formatColor({ red: 0x33, green: 0x22, blue: 0x01, alpha: 1 })).toBe("ff012233");
+    expect(formatColor({ red: 0, green: 0, blue: 255, alpha: 0.5 })).toBe("80ff0000");
+  });
+
+  it("gives back every alpha that parseColor read", () => {
+    for (let alpha = 0; alpha < 256; alpha += 1) {
+      const color = `${alpha.toString(16).padStart(2, "0")}a0b1c2`;
+      expect(formatColor(parseColor(color))).toBe(color);
+    }
+  });
+
+  it("rounds to the nearest value there is", () => {
+    expect(formatColor({ red: 0.4, green: 254.6, blue: 0, alpha: 1 })).toBe("ff00ff00");
+  });
+
+  it.each([
+    { red: 256, green: 0, blue: 0, alpha: 1 },
+    { red: 0, green: -1, blue: 0, alpha: 1 },
+    { red: 0, green: 0, blue: Number.NaN, alpha: 1 },
+    { red: 0, green: 0, blue: 0, alpha: 1.1 },
+  ])("throws for %j, which is out of range", (color) => {
+    expect(() => formatColor(color)).toThrow(ColorError);
   });
 });

@@ -51,6 +51,8 @@ order of GeoJSON.
   `parseCoord`, which gives `undefined` for an empty one: the position at that
   time is not known.
 - Both throw a `CoordinatesError` for anything else, naming the position.
+- `formatCoordinates` and `formatCoord` are the reverse: they write positions as
+  KML has them.
 
 ## The style of a feature
 
@@ -86,7 +88,8 @@ styleOf(placemark, "highlight"); // the style when it is pointed at
 
 `parseColor` reads a KML color, which has the order alpha, blue, green, red. It
 gives `red`, `green` and `blue` from 0 to 255 and `alpha` from 0 to 1, and
-throws a `ColorError` for text that is not a color.
+throws a `ColorError` for text that is not a color. `formatColor` is the
+reverse.
 
 ## Parsing a KMZ
 
@@ -400,5 +403,6 @@ const kml = parseKml(xml, fastXmlParserAdapter); // Kml of @kml-ts/kml23
 
 Both read with the same [read options](#files-that-are-not-valid-kml) and take
 `{ read }` as their third argument. Each also exports `defaultReadOptions`,
-`strictReadOptions`, `parseCoordinates`, `parseCoord`, `parseColor` and a
+`strictReadOptions`, `parseCoordinates`, `parseCoord`, `parseColor`, their reverses
+`formatCoordinates`, `formatCoord` and `formatColor`, and a
 `styleResolver` that takes the `Kml` of that version.

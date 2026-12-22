@@ -1,12 +1,18 @@
 /** Public types of @kml-ts/geojson. */
-import type { KmlDocument } from "@kml-ts/parser";
+import type { KmlDocument, KmlVersion } from "@kml-ts/parser";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
 
 /** A feature of a parsed document of either version, such as a `Placemark`. */
 export type KmlFeature = NonNullable<KmlDocument["kml"]["AbstractFeatureGroup"]>;
 
-/** A `<Style>` of a parsed document of either version. */
-export type KmlStyle = Extract<
-  NonNullable<KmlFeature["AbstractStyleSelectorGroup"]>[number],
+/** A feature of a document of one version. */
+export type FeatureOf<Version extends KmlVersion> = NonNullable<
+  Extract<KmlDocument, { readonly version: Version }>["kml"]["AbstractFeatureGroup"]
+>;
+
+/** A `<Style>` of a document of a version, or of either. */
+export type KmlStyle<Version extends KmlVersion = KmlVersion> = Extract<
+  NonNullable<FeatureOf<Version>["AbstractStyleSelectorGroup"]>[number],
   { readonly kind: "Style" }
 >;
 
@@ -87,7 +93,7 @@ export interface SimplestyleProperties {
   readonly "marker-size"?: "small" | "medium" | "large";
 }
 
-/** The names of the styles that {@link toGeoJson} can write. */
+/** The names of the styles that {@link toGeoJson} can write and {@link fromGeoJson} can read. */
 export type StyleName = "togeojson" | "simplestyle";
 
 /**
@@ -112,4 +118,43 @@ export interface ToGeoJsonOptions {
    * @defaultValue `"togeojson"`
    */
   readonly style?: StyleName | StyleFunction | false;
+}
+
+/** The GeoJSON that {@link fromGeoJson} takes. */
+export type GeoJsonInput = FeatureCollection<Geometry | null> | Feature<Geometry | null> | Geometry;
+
+/**
+ * Reads the style of a KML feature from a GeoJSON feature.
+ *
+ * @param properties - The properties of the feature, empty when it has none.
+ * @param feature - The GeoJSON feature.
+ * @returns The style, and in `used` the names of the properties that were only
+ * for the style: all others are kept as data. `undefined` to have the style
+ * detected, as without a function.
+ */
+export type StyleReader<Version extends KmlVersion = "2.2"> = (
+  properties: Readonly<Record<string, unknown>>,
+  feature: Feature<Geometry | null>,
+) =>
+  | { readonly style?: KmlStyle<Version> | undefined; readonly used?: readonly string[] }
+  | undefined;
+
+/** Options of {@link fromGeoJson}. */
+export interface FromGeoJsonOptions<Version extends KmlVersion = "2.2"> {
+  /**
+   * The version of KML to give: `"2.2"`, with `gx`, or `"2.3"`.
+   *
+   * @defaultValue `"2.2"`
+   */
+  readonly version?: Version;
+  /**
+   * Which properties are styles. `"detect"` looks at each property by itself
+   * and knows the names of togeojson and of simplestyle; where a feature has
+   * both for one thing, that of togeojson is used and the other kept as data.
+   * It can also be one of the two, a function of your own, or `false` to keep
+   * all properties as data.
+   *
+   * @defaultValue `"detect"`
+   */
+  readonly style?: StyleName | "detect" | StyleReader<Version> | false;
 }
