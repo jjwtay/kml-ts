@@ -593,16 +593,21 @@ function writesPrefix(element: XmlElement, prefix: string, names: Names): boolea
   };
   const attributes = Object.entries(getAttributes(element));
   return (
-    written(getTagName(element), !attributes.some(([, value]) => namesBareType(value))) ||
+    written(getTagName(element), !attributes.some(([name, value]) => namesBareType(name, value))) ||
     attributes.some(
       ([name, value]) =>
-        written(name, false) || (value.startsWith("{type}") && written(value.slice(6), false)),
+        written(typeAttribute(name) ?? name, false) ||
+        (typeAttribute(name) !== undefined && written(value, false)),
     )
   );
 }
 
-function namesBareType(value: string): boolean {
-  return value.startsWith("{type}") && !value.includes(":");
+function typeAttribute(name: string): string | undefined {
+  return name.startsWith("{type}") ? name.slice(6) : undefined;
+}
+
+function namesBareType(name: string, value: string): boolean {
+  return typeAttribute(name) !== undefined && !value.includes(":");
 }
 
 function usesPrefix(
@@ -747,7 +752,7 @@ function meantBelow(element: XmlElement, outer: Outer): Scope {
   );
   const meant = scopeOf(createElement("scope", declarations, []), outer.meant);
   const isBare =
-    Object.values(attributes).some(namesBareType) ||
+    Object.entries(attributes).some(([name, value]) => namesBareType(name, value)) ||
     (outer.inNamespace &&
       !getTagName(element).includes(":") &&
       declarations["xmlns"] === undefined);
@@ -785,6 +790,18 @@ function settle(element: XmlElement, outer: Outer): XmlElement {
     return rawAt(element, outer);
   }
   const { names } = outer;
+  const own = prefixOf(tag);
+  const uri = NAMESPACES[own];
+  const chosen = names.written[own] ?? own;
+  if (!(":@" in element) && uri !== undefined && outer.scope[chosen] === uri) {
+    const local = tag.slice(own.length + 1);
+    const within = outer.inNamespace ? outer : { ...outer, inNamespace: true };
+    return createElement(
+      chosen === "" ? local : chosen + ":" + local,
+      {},
+      getChildren(element).map((child) => (isXmlText(child) ? child : settle(child, within))),
+    );
+  }
   const attributes = Object.entries(getAttributes(element));
   const meant = meantBelow(element, outer);
   const kept = keptAt(element, names);
@@ -795,13 +812,12 @@ function settle(element: XmlElement, outer: Outer): XmlElement {
     kept,
   };
   for (const prefix of names.changed ? Object.keys(kept).map(prefixOf) : []) {
-    const uri = prefix === "xmlns" ? undefined : meant[prefix];
-    if (prefix !== "" && uri !== undefined && uri !== place.scope[prefix]) {
-      declareAt(place, prefix, uri);
+    const before = prefix === "xmlns" ? undefined : meant[prefix];
+    if (prefix !== "" && before !== undefined && before !== place.scope[prefix]) {
+      declareAt(place, prefix, before);
     }
   }
-  const namespaced = NAMESPACES[prefixOf(tag)] !== undefined;
-  const isBareType = attributes.some(([, value]) => namesBareType(value));
+  const isBareType = attributes.some(([name, value]) => namesBareType(name, value));
   const name = nameAt(place, tag, !isBareType);
   if (!tag.includes(":") && (place.scope[""] ?? "") !== (meant[""] ?? "")) {
     declareAt(place, "", meant[""] ?? "");
@@ -809,13 +825,14 @@ function settle(element: XmlElement, outer: Outer): XmlElement {
   const written = Object.fromEntries(
     attributes
       .filter(([attribute]) => !attribute.startsWith("{kept}"))
-      .map(([attribute, value]) =>
-        value.startsWith("{type}")
-          ? typeAt(place, attribute, value.slice(6))
-          : [nameAt(place, attribute, false), value],
-      ),
+      .map(([attribute, value]) => {
+        const name = typeAttribute(attribute);
+        return name === undefined
+          ? [nameAt(place, attribute, false), value]
+          : typeAt(place, name, value);
+      }),
   );
-  const below: Outer = { names, scope: place.scope, meant, inNamespace: namespaced };
+  const below: Outer = { names, scope: place.scope, meant, inNamespace: uri !== undefined };
   const children = getChildren(element).map((child) =>
     isXmlText(child) ? child : settle(child, below),
   );
@@ -2327,7 +2344,7 @@ function writeBasicLinkTypeDefault(value: $kml22_gx.BasicLinkTypeDefault, name: 
     }
   }
   if (value.xsiType !== undefined) {
-    attributes["xsi:type"] = "{type}kml:BasicLinkType";
+    attributes["{type}xsi:type"] = "kml:BasicLinkType";
   }
   return createElement(name, attributes, children);
 }
@@ -5782,7 +5799,7 @@ function writeLinkTypeTyped(value: $kml22_gx.LinkTypeTyped, name: string): XmlEl
   if (value.httpQuery !== undefined) {
     children.push(createElement("kml:httpQuery", {}, textNodes(String(value.httpQuery))));
   }
-  attributes["xsi:type"] = "{type}kml:LinkType";
+  attributes["{type}xsi:type"] = "kml:LinkType";
   return createElement(name, attributes, children);
 }
 
