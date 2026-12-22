@@ -10,13 +10,16 @@ import { KML_22_GX, KML_23 } from "./fixtures/documents.js";
 import { withoutNamespaceDeclarations } from "./helpers/declarations.js";
 
 const EXPORTS = [
+  "ColorError",
   "CoordinatesError",
   "buildKml",
   "defaultReadOptions",
+  "parseColor",
   "parseCoord",
   "parseCoordinates",
   "parseKml",
   "strictReadOptions",
+  "styleResolver",
 ];
 
 /** A placemark that is not valid KML: an old namespace and a boolean in capitals. */

@@ -29,3 +29,9 @@ These are not valid KML, and are read only with the default read options:
 | `kml/outline_space.kml` | The namespace `http://earth.google.com/kml/2.2`, and booleans with line breaks around them |
 | `kml/all-arrays.kml`    | An empty `<maxSnippetLines/>`, which takes a number                                        |
 | `kmz/outside.kml`       | No namespace                                                                               |
+
+The other files in `style/` are the tests of libkml's own style resolver: a
+file, and beside it what a feature in it resolves to, in a file whose name ends
+in `-check.kml`. `kmlsamples-inline-style-check.kml` is `kml/kmlsamples.kml`
+with every style resolved. Some have a `<Placemark>` or a `<Style>` as their
+root, so they are not KML documents on their own.

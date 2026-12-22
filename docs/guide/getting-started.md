@@ -64,6 +64,22 @@ them. `parseCoordinates` gives each position as `[longitude, latitude, altitude]
 without the altitude where there is none, and reads the misplaced
 spaces that real files have. `parseCoord` does the same for a `coord` of a track.
 
+## Find the style of a feature
+
+```ts
+import { parseColor, styleResolver } from "@kml-ts/parser";
+
+const styleOf = styleResolver(document);
+const { style } = styleOf(placemark); // or styleOf(placemark, "highlight")
+
+const { red, green, blue, alpha } = parseColor(style.PolyStyle?.color ?? "ffffffff");
+```
+
+`styleResolver` finds the shared style that a feature links to, goes through
+style maps, and merges the feature's own style over it. `parseColor` reads the
+order alpha, blue, green, red that KML has. The
+[parser's page](/packages/parser#the-style-of-a-feature) has the details.
+
 ## Build a document
 
 ```ts
