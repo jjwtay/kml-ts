@@ -22,6 +22,7 @@ describe("API_PACKAGES", () => {
     );
     expect(API_PACKAGES.map((entry) => entry.name)).toEqual([
       "@kml-ts/parser",
+      "@kml-ts/geojson",
       "@kml-ts/kml23",
       "@kml-ts/kml22-gx",
       "@kml-ts/zip-adapter-fflate",

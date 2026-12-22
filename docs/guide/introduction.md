@@ -6,6 +6,7 @@ Earth and other map software.
 | Package                                                        | What it is                                                |
 | -------------------------------------------------------------- | --------------------------------------------------------- |
 | [`@kml-ts/parser`](/packages/parser)                           | Parses KML and KMZ into typed objects, and builds both.   |
+| [`@kml-ts/geojson`](/packages/geojson)                         | Converts parsed KML to GeoJSON, with its styles.          |
 | [`@kml-ts/kml23`](/packages/kml23)                             | Types for OGC KML 2.3.                                    |
 | [`@kml-ts/kml22-gx`](/packages/kml22-gx)                       | Types for OGC KML 2.2 with the Google `gx` extension.     |
 | [`@kml-ts/zip-adapter-fflate`](/packages/zip-adapter-fflate)   | Reads and writes KMZ archives for the parser with fflate. |
