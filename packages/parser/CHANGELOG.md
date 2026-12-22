@@ -1,5 +1,23 @@
 # @kml-ts/parser
 
+## 0.5.0
+
+### Minor Changes
+
+- 1be9263: `formatCoordinates`, `formatCoord` and `formatColor` write positions and colors as KML has them. They are the reverses of `parseCoordinates`, `parseCoord` and `parseColor`.
+- 6a57086: `buildKml` and `buildKmz` write KML elements without a prefix: `<Placemark>` and not `<kml:Placemark>`. It is the same KML, and programs that do not look at XML namespaces, such as `@tmcw/togeojson`, can now read it. The new option `prefix` gives the elements a prefix: `buildKml(document, adapter, { prefix: "kml" })` writes them as before. Elements of other namespaces, such as `<gx:Track>`, keep their prefix. Code that looks for `<kml:` in the text that is built needs the option.
+
+  A KML 2.3 document in one of the namespaces KML had before, such as `http://earth.google.com/kml/2.2`, is now written in the current one when it has a prefix too. It was written in the old one before.
+
+  The packages use version 0.7 of `@xmlez/adapter`: update `@xmlez/adapter-fast-xml-parser` to 0.7 with them. Building takes longer than before, by about 0.1 seconds for 10,000 placemarks.
+
+- 7e20860: `styleResolver` also finds a style with the id of a `styleUrl` outside a `<Document>`, such as in a `<Folder>`, when no `<Document>` has one. Real files have shared styles there. Such links were listed in `missing` before.
+
+### Patch Changes
+
+- @kml-ts/kml22-gx@0.5.0
+  - @kml-ts/kml23@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

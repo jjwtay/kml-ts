@@ -1,5 +1,14 @@
 # @kml-ts/zip-adapter-zip-js
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [1be9263]
+- Updated dependencies [6a57086]
+- Updated dependencies [7e20860]
+  - @kml-ts/parser@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

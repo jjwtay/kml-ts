@@ -1,6 +1,6 @@
 {
   "name": "@kml-ts/zip-adapter-zip-js",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Zip adapter for @kml-ts/parser backed by zip.js, to read and write KMZ archives.",
   "keywords": [
     "adapter",
@@ -47,7 +47,7 @@
     "@kml-ts/zip-adapter-testing": "0.0.0"
   },
   "peerDependencies": {
-    "@kml-ts/parser": "^0.4.0"
+    "@kml-ts/parser": "^0.5.0"
   },
   "engines": {
     "node": ">=20"
