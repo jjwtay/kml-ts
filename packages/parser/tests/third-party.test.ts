@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { buildKml, parseKml, strictReadOptions } from "../src/index.js";
 import {
-  GX_ALTITUDE_MODE_FILES,
   SLOPPY_THIRD_PARTY_FILES,
   THIRD_PARTY_FILES,
+  THIRD_PARTY_FILES_WITH_UNKNOWN_ELEMENTS,
   thirdPartyFile,
 } from "./fixtures/third-party-files.js";
 import { elementPaths, values } from "./helpers/kml-content.js";
@@ -60,33 +60,41 @@ describe.each(SLOPPY_THIRD_PARTY_FILES)("%s, which is not valid KML", (path, err
   });
 });
 
-// Google's documentation lets <gx:altitudeMode> have the three values of
-// <altitudeMode> too, and real files do that. Its schema has only the two sea
-// floor modes, and the parser follows the schema.
-describe.each(GX_ALTITUDE_MODE_FILES)("%s, with <gx:altitudeMode>%s", (path, mode, unknown) => {
+describe.each(THIRD_PARTY_FILES_WITH_UNKNOWN_ELEMENTS)("%s, with an unknown <%s>", (path, name) => {
   const xml = thirdPartyFile(path);
 
-  it("is rejected for that value, with any read options", () => {
-    const error = new RegExp(`/altitudeMode: expected one of .*, got "${mode}"$`);
-    expect(() => parseKml(xml, adapter)).toThrow(error);
-    expect(() => parseKml(xml, adapter, { read: strictReadOptions })).toThrow(error);
+  it("keeps every other element", () => {
+    const built = kmlTree(buildKml(parseKml(xml, adapter), adapter), adapter);
+    const known = elementPaths(kmlTree(xml, adapter)).filter(
+      (elementPath) => !elementPath.endsWith(name),
+    );
+    expect(elementPaths(built)).toEqual(known);
   });
 
-  it("is read with <altitudeMode> in its place, but for elements KML does not have", () => {
-    const standard = xml.replaceAll(
-      `<gx:altitudeMode>${mode}</gx:altitudeMode>`,
-      `<altitudeMode>${mode}</altitudeMode>`,
+  it("is read the same with the strict read options", () => {
+    expect(parseKml(xml, adapter, { read: strictReadOptions })).toStrictEqual(
+      parseKml(xml, adapter),
     );
-    const built = elementPaths(kmlTree(buildKml(parseKml(standard, adapter), adapter), adapter));
-    const known = elementPaths(kmlTree(standard, adapter)).filter(
-      (elementPath) => !unknown.some((name) => elementPath.endsWith(name)),
-    );
-    expect(built).toEqual(known);
   });
+});
 
-  // Passes, and so fails here, once the parser takes these values: then move
-  // the files to THIRD_PARTY_FILES and remove this block.
-  it.fails("is read with the default read options", () => {
-    expect(parseKml(xml, adapter).version).toBe("2.2");
+/** How many `<gx:altitudeMode>` with the value `mode` are in `xml`. */
+function countGxModes(xml: string, mode: string): number {
+  return xml.split(`<gx:altitudeMode>${mode}</gx:altitudeMode>`).length - 1;
+}
+
+// Google's schema has only the two sea floor modes for <gx:altitudeMode>, but
+// its documentation has these too, and these files use them.
+describe.each([
+  ["horus/FOV-WIDE.kml", "absolute"],
+  ["bimcraft/osp-zone51n.kml", "clampToGround"],
+  ["android-maps-utils/amu_poly_style_boolean_alpha.kml", "clampToGround"],
+  ["tinygs/Enxaneta.kml", "relativeToGround"],
+])("%s, with <gx:altitudeMode>%s", (path, mode) => {
+  it("keeps every such mode, as a gx element", () => {
+    const xml = thirdPartyFile(path);
+    const built = buildKml(parseKml(xml, adapter), adapter);
+    expect(countGxModes(xml, mode)).toBeGreaterThan(0);
+    expect(countGxModes(built, mode)).toBe(countGxModes(xml, mode));
   });
 });

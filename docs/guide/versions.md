@@ -56,4 +56,6 @@ of Google and OASIS, which are downloaded when the types are generated:
 | Atom author, link   | `atom-author-link.xsd`, beside each OGC schema          |
 | xAL 2.0 (addresses) | `https://docs.oasis-open.org/election/external/xAL.xsd` |
 
-`npm run generate` rebuilds the types and the parsers from them.
+`npm run generate` rebuilds the types and the parsers from them. One thing is
+added: `gx:altitudeMode` also takes the values of `altitudeMode`, as Google's
+documentation says and its schema does not.

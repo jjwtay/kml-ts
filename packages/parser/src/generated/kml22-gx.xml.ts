@@ -1622,7 +1622,7 @@ function readAltitudeModeElement(
   _scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AltitudeModeElement {
-  const v1 = required(orAbsent(scalarEnum(["clampToSeaFloor","relativeToSeaFloor"]))(textOf(element), path, options), path);
+  const v1 = required(orAbsent(scalarEnum(["clampToSeaFloor","relativeToSeaFloor","clampToGround","relativeToGround","absolute"]))(textOf(element), path, options), path);
   return {
     kind: "gx:altitudeMode",
     value: v1,

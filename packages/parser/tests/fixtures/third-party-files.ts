@@ -15,6 +15,8 @@ export const THIRD_PARTY_FILES: readonly string[] = [
   "libkml/xal/gaddr.kml",
   "fastkml/kml22_coverage.kml",
   "ion-ux/rsn_cable_layouts_v1.5.3.kml",
+  "bimcraft/osp-zone51n.kml",
+  "android-maps-utils/amu_poly_style_boolean_alpha.kml",
 ];
 
 /**
@@ -28,18 +30,14 @@ export const SLOPPY_THIRD_PARTY_FILES: readonly (readonly [string, RegExp])[] = 
 ];
 
 /**
- * Files whose `<gx:altitudeMode>` has a value of `<altitudeMode>`, with that
- * value and the elements in the file that KML does not have in that place.
- * Google's documentation allows the value, but its schema does not, so the
- * parser rejects them.
+ * Files with elements that KML does not have in that place, and the names of
+ * those elements. They are left out, and the rest of the file is read.
  */
-export const GX_ALTITUDE_MODE_FILES: readonly (readonly [string, string, readonly string[]])[] = [
-  ["horus/FOV-WIDE.kml", "absolute", ["roll"]],
-  ["horus/FOV-NARROW.kml", "absolute", ["roll"]],
-  ["horus/FOV-MEDIUM.kml", "absolute", ["roll"]],
-  ["bimcraft/osp-zone51n.kml", "clampToGround", []],
-  ["android-maps-utils/amu_poly_style_boolean_alpha.kml", "clampToGround", []],
-  ["tinygs/Enxaneta.kml", "relativeToGround", ["fovy"]],
+export const THIRD_PARTY_FILES_WITH_UNKNOWN_ELEMENTS: readonly (readonly [string, string])[] = [
+  ["horus/FOV-WIDE.kml", "roll"],
+  ["horus/FOV-NARROW.kml", "roll"],
+  ["horus/FOV-MEDIUM.kml", "roll"],
+  ["tinygs/Enxaneta.kml", "fovy"],
 ];
 
 /** The text of a third-party file. */
