@@ -44,4 +44,10 @@ describe("@kml-ts/kml22-gx", () => {
     };
     expectTypeOf(kml).toEqualTypeOf<Kml>();
   });
+
+  it("lets gx:altitudeMode have every altitude mode, as Google documents", () => {
+    expectTypeOf<AltitudeModeElement["value"]>().toEqualTypeOf<
+      AltitudeMode["value"] | "clampToSeaFloor" | "relativeToSeaFloor"
+    >();
+  });
 });

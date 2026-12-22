@@ -43,6 +43,10 @@ The SHA-256 of each is pinned in `scripts/generate/downloaded-schemas.ts`, and
 generation fails when the published file is another one. To take a new
 version, review what it changes, update the hash and generate again.
 
+Where a schema is narrower than its publisher's documentation and real files,
+`scripts/generate/schema-amendments.ts` changes it before the types are
+generated. So far that is the values of `gx:altitudeMode`.
+
 ## Releasing
 
 All `@kml-ts/*` packages share one version, managed with
@@ -77,4 +81,5 @@ The parser's KML fixtures are in `packages/parser/tests/fixtures/`:
   element, attribute and value. Add a file there only when its licence allows
   redistribution, and list it in `third-party-files.ts`: in
   `THIRD_PARTY_FILES` when it is valid KML, and in `SLOPPY_THIRD_PARTY_FILES`
-  when only the default read options read it.
+  when only the default read options read it. A file with elements
+  that KML does not have goes in `THIRD_PARTY_FILES_WITH_UNKNOWN_ELEMENTS`.

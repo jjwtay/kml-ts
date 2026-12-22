@@ -2,7 +2,7 @@
 
 import type { XmlNode } from "@xmlez/adapter";
 
-export type AltitudeModeEnumTypeType = "clampToSeaFloor" | "relativeToSeaFloor";
+export type AltitudeModeEnumTypeType = "clampToSeaFloor" | "relativeToSeaFloor" | "clampToGround" | "relativeToGround" | "absolute";
 
 export type FlyToModeEnumType = "bounce" | "smooth";
 
