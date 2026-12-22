@@ -1,6 +1,6 @@
 {
   "name": "@kml-ts/parser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Parse and build KML 2.2 (with the gx extension) and KML 2.3 documents as typed objects.",
   "keywords": [
     "builder",
@@ -51,8 +51,8 @@
     "postpack": "node ../../scripts/source-condition.ts restore"
   },
   "dependencies": {
-    "@kml-ts/kml22-gx": "0.1.0",
-    "@kml-ts/kml23": "0.1.0",
+    "@kml-ts/kml22-gx": "0.2.0",
+    "@kml-ts/kml23": "0.2.0",
     "@xmlez/adapter": "^0.6.0"
   },
   "engines": {
