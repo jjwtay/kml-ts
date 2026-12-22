@@ -40,7 +40,7 @@ the same documents:
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
 | A web page          | `domParserAdapter` of `@xmlez/adapter-domparser`, which uses the [`DOMParser`][domparser] of the browser |
 | Node.js             | `fastXmlParserAdapter` of `@xmlez/adapter-fast-xml-parser`                                               |
-| A web worker        | `fastXmlParserAdapter`, with a `Buffer` (see below): workers have no `DOMParser`                         |
+| A web worker        | `fastXmlParserAdapter`, with a setting (see below): workers have no `DOMParser`                          |
 
 [domparser]: https://developer.mozilla.org/docs/Web/API/DOMParser
 
@@ -55,9 +55,18 @@ import { domParserAdapter } from "@xmlez/adapter-domparser";
 const document = parseKml(xml, domParserAdapter);
 ```
 
-- **`fastXmlParserAdapter` needs the `Buffer` of Node.js.** As of version
-  0.9.0 it does not load where there is none, and fails with
-  `Buffer is not defined`. Most bundlers do not add one by themselves.
+- **`fastXmlParserAdapter` does not load in a browser by itself.** As of version
+  0.9.0 it fails with `Buffer is not defined`, because one of its dependencies
+  needs the `Buffer` of Node.js. If you cannot use `domParserAdapter`, as in a
+  web worker, have your application install an older version of that dependency,
+  which does not. Add this to its `package.json` and install again:
+
+  | Package manager | Setting                                                          |
+  | --------------- | ---------------------------------------------------------------- |
+  | npm             | `"overrides": { "detailed-xml-validator": "2.1.0" }`             |
+  | pnpm 10         | `"pnpm": { "overrides": { "detailed-xml-validator": "2.1.0" } }` |
+  | Yarn 1          | `"resolutions": { "detailed-xml-validator": "2.1.0" }`           |
+
 - **`domParserAdapter` makes a much smaller bundle**, because the browser brings
   the XML parser. Minified and compressed with gzip, about:
 
