@@ -20,6 +20,8 @@ import { KML_NAMESPACE } from "./namespace.js";
  *   `9007199254740993`, is read as the nearest one that it can.
  * - **Styles of Google Earth on the web.** A `<gx:CascadingStyle>` is read as
  *   the `<Style>` in it.
+ * - **Empty geometries.** Where a placemark has several geometries and KML
+ *   allows one, those without coordinates are left out.
  *
  * Elements and values that KML 2.2 does not have are not read: an element is
  * left out, and a value such as `<visibility>yes</visibility>` throws, unless
@@ -47,6 +49,7 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
   inexactIntegers: "round",
   preferElements: Object.freeze([`{${KML_NAMESPACE}}altitudeMode`]),
   cascadingStyles: "style",
+  emptyGeometries: "leaveOut",
 });
 
 /**
@@ -75,6 +78,7 @@ export const strictReadOptions: Readonly<Required<KmlReadOptions>> = Object.free
   inexactIntegers: "error",
   preferElements: Object.freeze([]),
   cascadingStyles: "leaveOut",
+  emptyGeometries: "keep",
 });
 
 /** The options for a generated parser, from those of `parseKml`. */
@@ -83,8 +87,8 @@ export function xmlReadOptions({
   errors,
   onReport,
 }: ParseKmlTextOptions = {}): XmlReadOptions {
-  // For this package and not for the generated parsers: see cascading-styles.ts.
-  const { cascadingStyles: _, ...forGenerated } = read;
+  // For this package and not for the generated parsers: see known-content.ts.
+  const { cascadingStyles: _styles, emptyGeometries: _geometries, ...forGenerated } = read;
   return {
     ...forGenerated,
     ...(errors === undefined ? {} : { errors }),

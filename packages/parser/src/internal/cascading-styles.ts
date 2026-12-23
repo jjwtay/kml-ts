@@ -5,23 +5,13 @@ import {
   getChildren,
   getTagName,
   isXmlText,
-  replaceElements,
-  type XmlAdapter,
   type XmlElement,
   type XmlReplacement,
 } from "@xmlez/adapter";
 
 import type { KmlReadOptions } from "../types.js";
-import { GX_NAMESPACE, KML_NAMESPACE } from "./namespace.js";
-import { defaultReadOptions } from "./read-options.js";
-
-/** `name` in each namespace that is read as KML, as the keys of xmlez are written. */
-function kmlNames(name: string, aliases: KmlReadOptions["namespaceAliases"] = {}): string[] {
-  const old = Object.keys(aliases).filter((namespace) => aliases[namespace] === KML_NAMESPACE);
-  return [KML_NAMESPACE, ...old].map((namespace) =>
-    namespace === "" ? name : `{${namespace}}${name}`,
-  );
-}
+import { GX_NAMESPACE, kmlNames } from "./namespace.js";
+import type { Replacements } from "./replacing-adapter.js";
 
 /**
  * Replaces `<gx:CascadingStyle kml:id="a">` by the `<Style>` in it, with its
@@ -49,22 +39,12 @@ function styleOfCascadingStyle(aliases: KmlReadOptions["namespaceAliases"]): Xml
   };
 }
 
-/**
- * An adapter whose `parse` gives a `<Style>` for each `<gx:CascadingStyle>`,
- * or `adapter` itself when the read options leave that element out.
- */
-export function cascadingStylesAdapter(
-  adapter: XmlAdapter,
-  { cascadingStyles, namespaceAliases }: KmlReadOptions = defaultReadOptions,
-): XmlAdapter {
-  if (cascadingStyles !== "style") {
-    return adapter;
-  }
-  const replacements = {
-    [`{${GX_NAMESPACE}}CascadingStyle`]: styleOfCascadingStyle(namespaceAliases),
-  };
-  return {
-    parse: (xml) => replaceElements(adapter.parse(xml), replacements),
-    serialize: (document) => adapter.serialize(document),
-  };
+/** The replacement of `<gx:CascadingStyle>`, or none when the read options leave it out. */
+export function cascadingStyleReplacements({
+  cascadingStyles,
+  namespaceAliases,
+}: KmlReadOptions): Replacements {
+  return cascadingStyles === "style"
+    ? { [`{${GX_NAMESPACE}}CascadingStyle`]: styleOfCascadingStyle(namespaceAliases) }
+    : {};
 }

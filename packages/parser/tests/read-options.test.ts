@@ -244,7 +244,10 @@ describe("reading both <altitudeMode> and <gx:altitudeMode>", () => {
 
   it.each([
     ["two <altitudeMode>", `<LookAt>${KML_MODE}${KML_MODE}</LookAt>`],
-    ["two geometries", "<Point/><LineString/>"],
+    [
+      "two geometries with coordinates",
+      "<Point><coordinates>1,2</coordinates></Point><LineString><coordinates>1,2 3,4</coordinates></LineString>",
+    ],
     ["two views", "<LookAt/><Camera/>"],
     ["two times", "<TimeStamp/><TimeSpan/>"],
   ])("still throws on %s", (_, content) => {
@@ -322,6 +325,7 @@ describe("the read options", () => {
       inexactIntegers: "round",
       preferElements: [`{${KML_NAMESPACE}}altitudeMode`],
       cascadingStyles: "style",
+      emptyGeometries: "leaveOut",
     });
   });
 
@@ -333,6 +337,7 @@ describe("the read options", () => {
       inexactIntegers: "error",
       preferElements: [],
       cascadingStyles: "leaveOut",
+      emptyGeometries: "keep",
     });
   });
 
@@ -344,8 +349,8 @@ describe("the read options", () => {
     expect(Object.isFrozen(strictReadOptions.preferElements)).toBe(true);
   });
 
-  it("are the read options of the generated parsers, and cascadingStyles", () => {
-    expectTypeOf<Omit<KmlReadOptions, "cascadingStyles">>().toEqualTypeOf<
+  it("are the read options of the generated parsers, and two of our own", () => {
+    expectTypeOf<Omit<KmlReadOptions, "cascadingStyles" | "emptyGeometries">>().toEqualTypeOf<
       Omit<XmlReadOptions, "errors" | "onReport">
     >();
     expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();

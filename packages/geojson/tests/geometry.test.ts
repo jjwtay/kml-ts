@@ -296,3 +296,14 @@ describe("a GroundOverlay", () => {
     expect(overlay("<LatLonBox><north>2</north></LatLonBox>")?.geometry).toBeNull();
   });
 });
+
+it("has the tracks of Google's location history, which have an empty point before them", () => {
+  const track = "<gx:Track><gx:coord>1 2 3</gx:coord><gx:coord>4 5 6</gx:coord></gx:Track>";
+  expect(geometryOf(`<Point><coordinates/></Point>${track}`)).toEqual({
+    type: "LineString",
+    coordinates: [
+      [1, 2, 3],
+      [4, 5, 6],
+    ],
+  });
+});
