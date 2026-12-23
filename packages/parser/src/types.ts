@@ -122,6 +122,20 @@ export interface KmlReadOptions {
    * @defaultValue `[]`: more than one element throws.
    */
   readonly preferElements?: readonly string[];
+  /**
+   * What happens with `<gx:CascadingStyle>`, in which Google Earth on the web
+   * writes its shared styles. It is in no schema of KML or `gx`. `"style"`
+   * reads it as the `<Style>` in it, with its id, so that a `styleUrl` finds
+   * it; {@link buildKml} then writes a `<Style>`. `"leaveOut"` leaves it out
+   * like any element that KML does not have, and the features that use it have
+   * no style.
+   *
+   * What it has beside the `<Style>`, which is a `<styleUrl>` in some files, is
+   * left out with either. KML 2.3 has no `gx`, and there it is always left out.
+   *
+   * @defaultValue `"leaveOut"`
+   */
+  readonly cascadingStyles?: "style" | "leaveOut";
 }
 
 /**
