@@ -3,7 +3,7 @@ import type { XmlAdapter } from "@xmlez/adapter";
 import { parseKml as parseKml22Gx } from "../generated/kml22-gx.xml.js";
 import { parseKml as parseKml23 } from "../generated/kml23.xml.js";
 import type { KmlDocument, ParseKmlTextOptions } from "../types.js";
-import { cascadingStylesAdapter } from "./cascading-styles.js";
+import { kml22GxAdapter, kml23Adapter } from "./known-content.js";
 import { parsedAdapter } from "./parsed-adapter.js";
 import { xmlReadOptions } from "./read-options.js";
 import { versionOf } from "./version.js";
@@ -21,9 +21,9 @@ export function parseKmlText(
   const document = adapter.parse(xml);
   const parsed = parsedAdapter(adapter, document);
   return versionOf(document) === "2.3"
-    ? { version: "2.3", kml: parseKml23(xml, parsed, read) }
+    ? { version: "2.3", kml: parseKml23(xml, kml23Adapter(parsed, options?.read), read) }
     : {
         version: "2.2",
-        kml: parseKml22Gx(xml, cascadingStylesAdapter(parsed, options?.read), read),
+        kml: parseKml22Gx(xml, kml22GxAdapter(parsed, options?.read), read),
       };
 }

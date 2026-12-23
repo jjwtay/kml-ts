@@ -3,7 +3,7 @@ import type { XmlAdapter } from "@xmlez/adapter";
 
 import { parseKml as parseGenerated } from "../generated/kml22-gx.xml.js";
 import type { ParseKmlTextOptions } from "../types.js";
-import { cascadingStylesAdapter } from "./cascading-styles.js";
+import { kml22GxAdapter } from "./known-content.js";
 import { xmlReadOptions } from "./read-options.js";
 
 /**
@@ -28,9 +28,5 @@ import { xmlReadOptions } from "./read-options.js";
  * ```
  */
 export function parseKml(xml: string, adapter: XmlAdapter, options?: ParseKmlTextOptions): Kml {
-  return parseGenerated(
-    xml,
-    cascadingStylesAdapter(adapter, options?.read),
-    xmlReadOptions(options),
-  );
+  return parseGenerated(xml, kml22GxAdapter(adapter, options?.read), xmlReadOptions(options));
 }

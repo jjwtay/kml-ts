@@ -136,6 +136,23 @@ export interface KmlReadOptions {
    * @defaultValue `"leaveOut"`
    */
   readonly cascadingStyles?: "style" | "leaveOut";
+  /**
+   * What happens with geometries without coordinates in a `<Placemark>` that has
+   * several geometries, where KML allows one. The location history of Google has
+   * an empty `<Point>` before each `<gx:Track>`. `"leaveOut"` leaves out those
+   * without coordinates, or all but the first when none has any. `"keep"` keeps
+   * them, so that parsing throws.
+   *
+   * With either, parsing throws when two of them have coordinates, and a
+   * geometry that is the only one is read, empty or not. A `<Model>` counts as
+   * one with coordinates.
+   *
+   * {@link ParseKmlTextOptions.onReport} tells which were left out, with the
+   * reason `"unknownElement"` and a `name` that is not in the KML namespace.
+   *
+   * @defaultValue `"keep"`
+   */
+  readonly emptyGeometries?: "leaveOut" | "keep";
 }
 
 /**

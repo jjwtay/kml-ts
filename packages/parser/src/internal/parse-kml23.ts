@@ -3,6 +3,7 @@ import type { XmlAdapter } from "@xmlez/adapter";
 
 import { parseKml as parseGenerated } from "../generated/kml23.xml.js";
 import type { ParseKmlTextOptions } from "../types.js";
+import { kml23Adapter } from "./known-content.js";
 import { xmlReadOptions } from "./read-options.js";
 
 /**
@@ -27,5 +28,5 @@ import { xmlReadOptions } from "./read-options.js";
  * ```
  */
 export function parseKml(xml: string, adapter: XmlAdapter, options?: ParseKmlTextOptions): Kml {
-  return parseGenerated(xml, adapter, xmlReadOptions(options));
+  return parseGenerated(xml, kml23Adapter(adapter, options?.read), xmlReadOptions(options));
 }
