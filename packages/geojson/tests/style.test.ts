@@ -150,6 +150,18 @@ describe("a style of your own", () => {
   });
 });
 
+it("has the shared styles of Google Earth on the web", () => {
+  const document = kml(`<Document>
+    <gx:CascadingStyle xmlns:kml="http://www.opengis.net/kml/2.2" kml:id="a"><Style>
+      <LineStyle><color>ff0000ff</color><width>5</width></LineStyle></Style></gx:CascadingStyle>
+    <StyleMap id="m"><Pair><key>normal</key><styleUrl>#a</styleUrl></Pair></StyleMap>
+    <Placemark><styleUrl>#m</styleUrl>${LINE}</Placemark></Document>`);
+  expect(toGeoJson(document).features[0]?.properties).toMatchObject({
+    stroke: "#ff0000",
+    "stroke-width": 5,
+  });
+});
+
 it("gives no style with false", () => {
   expect(toGeoJson(styled(FULL), { style: false }).features[0]?.properties).toEqual({});
 });

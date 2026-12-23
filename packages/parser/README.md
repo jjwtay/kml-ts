@@ -56,7 +56,7 @@ const document = parseKml(xml, domParserAdapter);
 ```
 
 - **`fastXmlParserAdapter` can fail to load in a browser,** with
-  `Buffer is not defined`. As of version 0.12.0 one of its dependencies needs the
+  `Buffer is not defined`. As of version 0.13.0 one of its dependencies needs the
   `Buffer` of Node.js. Production builds of Vite 8 and webpack 5 leave that part
   out and work; bundles of esbuild and Rollup do not. If yours fails and you
   cannot use `domParserAdapter`, as in a web worker, have your application
@@ -359,6 +359,7 @@ reads them as programs that show KML do:
 | No value where a number, a boolean or one of a list of words goes: `<drawOrder/>` | The element is left out                     |
 | Both `<altitudeMode>` and `<gx:altitudeMode>`, where KML allows one               | The `<altitudeMode>`; the other is left out |
 | A whole number that a `number` cannot hold: `9007199254740993`                    | The nearest one that it can                 |
+| A `<gx:CascadingStyle>`, which Google Earth on the web writes                     | The `<Style>` in it                         |
 
 The `earth.google.com` namespaces are the ones KML had before it became an
 OGC standard, and Google Earth wrote them for years. A `version="2.3"` on
@@ -382,7 +383,7 @@ parseKml(xml, fastXmlParserAdapter, {
 
 The options given as `read` are used in place of the defaults and are not
 merged with them, so spread `defaultReadOptions` to change one. There are
-five:
+six:
 
 | Option             | Values                                                                 | Default                                                    |
 | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -391,6 +392,7 @@ five:
 | `emptyScalars`     | `"error"`, `"absent"`                                                  | `"absent"`                                                 |
 | `inexactIntegers`  | `"error"`, `"round"`                                                   | `"round"`                                                  |
 | `preferElements`   | Elements to keep where KML allows one of several, as `{namespace}name` | `{http://www.opengis.net/kml/2.2}altitudeMode`             |
+| `cascadingStyles`  | `"leaveOut"`, `"style"`                                                | `"style"`                                                  |
 
 The read options are for reading only. `buildKml` writes the KML namespace
 and the values of the schema, so what is built from such a document is valid
@@ -409,6 +411,14 @@ parseKml(xml, fastXmlParserAdapter, {
   },
 });
 ```
+
+Google Earth on the web writes its shared styles as `<gx:CascadingStyle>`, an
+element that is in no KML schema. It is read as the normal `<Style>` in it, with
+its id, so `styleResolver` and `toGeoJson` find it, and `buildKml` writes it as a
+`<Style>`. Some files have a `<styleUrl>` beside that `<Style>`, which is left
+out. With `cascadingStyles: "leaveOut"` the element is left out, and the
+features that use it have no style. That is also what `strictReadOptions` do,
+and what happens in KML 2.3, which has no `gx`.
 
 What the options do not cover throws an `XmlDataError`, such as
 `<visibility>yes</visibility>` or a second `<name>` or geometry in a placemark:
