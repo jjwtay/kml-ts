@@ -1,5 +1,5 @@
 /**
- * Posts an answer of kml-ts on an issue of xmlez, after the user approved it.
+ * Posts an answer of kml-ts on an issue of xmlez, then removes our label if it is there.
  *
  *     node post.mjs 37 answer.md --seen 2026-12-23T15:26:48Z [--dry-run]
  *
@@ -10,7 +10,16 @@ import { readFileSync } from "node:fs";
 import process from "node:process";
 import { parseArgs } from "node:util";
 
-import { DECLARATION, gh, issueOf, numberFrom, OWNER, REPOSITORY } from "./github.mjs";
+import {
+  DECLARATION,
+  gh,
+  issueOf,
+  LABEL,
+  numberFrom,
+  OWNER,
+  removeLabel,
+  REPOSITORY,
+} from "./github.mjs";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -31,7 +40,7 @@ const [firstLine] = readFileSync(file, "utf8").split(/\r?\n/);
 if (firstLine !== DECLARATION) {
   refuse(`the first line has to be ${DECLARATION}`);
 }
-const { state, updatedAt } = issueOf(number);
+const { state, updatedAt, labels } = issueOf(number);
 if (state !== "OPEN") {
   refuse(`#${number} is closed`);
 }
@@ -52,4 +61,7 @@ if (values["dry-run"]) {
       file,
     ).trim(),
   );
+  if (labels.nodes.some(({ name }) => name === LABEL)) {
+    removeLabel(number);
+  }
 }

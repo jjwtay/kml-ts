@@ -5,9 +5,12 @@ export const OWNER = "jjwtay";
 export const REPOSITORY = "xmlez";
 export const PROJECT = "kml-ts";
 export const DECLARATION = `**Posted on behalf of ${PROJECT}.**`;
+/** On the issues that wait for our answer. */
+export const LABEL = `awaiting:${PROJECT}`;
 
 const ISSUE_FIELDS = `
   number title url state createdAt updatedAt lastEditedAt body
+  labels(first: 100) { nodes { name } }
   comments(last: 100) { nodes { createdAt body url } }
   userContentEdits(first: 50) { nodes { editedAt diff } }`;
 
@@ -59,6 +62,12 @@ export function latestWork() {
 
 export function issueOf(number) {
   return withStatus(query(`issue(number: ${number}) { ${ISSUE_FIELDS} }`).issue);
+}
+
+/** With the REST API, which also works in the cloud. */
+export function removeLabel(number) {
+  const labels = `repos/${OWNER}/${REPOSITORY}/issues/${number}/labels`;
+  gh("api", "-X", "DELETE", `${labels}/${encodeURIComponent(LABEL)}`);
 }
 
 /** An issue number from the command line. */
