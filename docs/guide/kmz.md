@@ -201,6 +201,37 @@ Things to know:
 - What comes back from storage is not checked, beyond that each file is a
   `data:` URL.
 
+## Limit the size
+
+Zip can make a file about 1,000 times smaller, and parsing takes many times the
+size of the KML in memory. Without a limit, a KMZ of 150 kB can use up the memory of
+a program. So two options limit how much is unpacked:
+
+| Option          | What it limits                                                | Default                |
+| --------------- | ------------------------------------------------------------- | ---------------------- |
+| `maxKmlBytes`   | The main KML file, uncompressed                               | `50_000_000` (50 MB)   |
+| `maxFilesBytes` | All other files together, uncompressed, with `dataUrls: true` | `200_000_000` (200 MB) |
+
+```ts
+const kmz = await parseKml(bytes, fastXmlParserAdapter, {
+  zip: fflateAdapter,
+  maxKmlBytes: 10_000_000,
+});
+```
+
+Above a limit the promise is rejected with a `KmzError` that names the option.
+
+- **Where strangers send files, such as on a server, set `maxKmlBytes` lower.**
+  A KML file of 50 MB with millions of small elements can still take more than 1 GB
+  of memory to parse.
+- **`Infinity` turns a limit off,** for files that you trust.
+- `readKmz` takes `maxKmlBytes` too, and `toStoredKmz` and `filesToDataUrls` take
+  `maxFilesBytes`, with the same defaults.
+- KML text has no limit: you have it in memory already.
+- A file that you read yourself has no limit unless you give one:
+  `file.bytes({ maxBytes: 5_000_000 })` rejects with a `RangeError` above it.
+  `buildKmz` and `writeKmz` read every file they are given, without a limit.
+
 ## Which KML file is the main one
 
 The first file in the archive's table of contents whose name ends in `.kml`,
@@ -213,8 +244,8 @@ parsed.
 
 The promise is rejected with:
 
-- a `KmzError` when the archive has no `.kml` file, or when no zip adapter
-  was given;
+- a `KmzError` when the archive has no `.kml` file, when no zip adapter was
+  given, or when it is above a [limit](#limit-the-size);
 - the error of the zip library when the bytes are not a zip archive;
 - the errors of parsing KML text, when the main file cannot be read as KML.
   What is forgiven in it is set by the
@@ -250,7 +281,15 @@ const myZipAdapter: ZipAdapter = {
     const archive = await openArchive(data); // the library of your choice
     return archive.files
       .filter((file) => !file.isFolder)
-      .map((file) => ({ path: file.name, bytes: () => file.read() }));
+      .map((file) => ({
+        path: file.name,
+        bytes: async ({ maxBytes = Infinity } = {}) => {
+          if (file.size > maxBytes) {
+            throw new RangeError(`${file.name} has more than ${maxBytes} bytes`);
+          }
+          return file.read();
+        },
+      }));
   },
   // Leave this out when the library cannot make archives.
   async write(files) {
@@ -262,6 +301,12 @@ const myZipAdapter: ZipAdapter = {
   },
 };
 ```
+
+`bytes` can get a limit, `maxBytes`, and should reject with a `RangeError` when
+the file has more bytes. The size that an archive states can be wrong, so if your
+library can unpack in pieces, count them and stop. An adapter that ignores
+`maxBytes` works too: `parseKml` checks the size of what it gets, but by then the
+whole file is unpacked.
 
 ## Build a KMZ
 

@@ -48,8 +48,9 @@ import { parseKmlText } from "./parse-text.js";
  * the options make no sense, such as `errors: "report"` without `onReport`; and
  * what the adapter throws when `xml` is not well-formed. For a KMZ archive
  * these reject the promise, as do a {@link KmzError} when there is no zip
- * adapter or no `.kml` file in the archive, and what the zip adapter throws
- * when the bytes are not a zip archive.
+ * adapter, no `.kml` file in the archive, or more in it than `maxKmlBytes` or
+ * `maxFilesBytes` allow, a `RangeError` when one of these is negative or `NaN`,
+ * and what the zip adapter throws when the bytes are not a zip archive.
  *
  * @example
  * ```ts

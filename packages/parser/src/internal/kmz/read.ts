@@ -1,7 +1,8 @@
-import type { KmzArchive, ZipAdapter } from "../../kmz-types.js";
+import type { KmzArchive, ReadKmzOptions, ZipAdapter } from "../../kmz-types.js";
 import { decodeXml } from "./decode-xml.js";
 import { KmzError } from "./error.js";
 import { fileLookup } from "./file-lookup.js";
+import { limitOf, readWithin } from "./limits.js";
 
 const KML_FILE = /\.kml$/i;
 
@@ -17,9 +18,12 @@ const KML_FILE = /\.kml$/i;
  *
  * @param kmz - The bytes of the archive.
  * @param zip - Opens the archive, such as `fflateAdapter` from `@kml-ts/zip-adapter-fflate`.
+ * @param options - Can change how large the main KML file can be; see {@link ReadKmzOptions}.
  * @returns The main KML file and the other files; see {@link KmzArchive}.
- * @throws {@link KmzError} when the archive has no `.kml` file, and what the
- * zip adapter throws when `kmz` is not a zip archive. Both reject the promise.
+ * @throws {@link KmzError} when the archive has no `.kml` file or a main
+ * one above `maxKmlBytes`, a `RangeError` when `maxKmlBytes` is negative or
+ * `NaN`, and what the zip adapter throws when `kmz` is not a zip archive. All
+ * reject the promise.
  *
  * @example
  * ```ts
@@ -32,7 +36,12 @@ const KML_FILE = /\.kml$/i;
  * const icon = archive.file("files/icon.png");
  * ```
  */
-export async function readKmz(kmz: Uint8Array | ArrayBuffer, zip: ZipAdapter): Promise<KmzArchive> {
+export async function readKmz(
+  kmz: Uint8Array | ArrayBuffer,
+  zip: ZipAdapter,
+  options?: ReadKmzOptions,
+): Promise<KmzArchive> {
+  const limit = limitOf("maxKmlBytes", options);
   const entries = await zip.read(kmz instanceof ArrayBuffer ? new Uint8Array(kmz) : kmz);
   const main = entries.find((entry) => KML_FILE.test(entry.path));
   if (main === undefined) {
@@ -41,7 +50,7 @@ export async function readKmz(kmz: Uint8Array | ArrayBuffer, zip: ZipAdapter): P
   const files = entries.filter((entry) => entry !== main);
   return {
     path: main.path,
-    xml: decodeXml(await main.bytes()),
+    xml: decodeXml(await readWithin(main, limit)),
     files,
     file: fileLookup(main.path, files),
   };
