@@ -1,5 +1,11 @@
 # @kml-ts/kml22-gx
 
+## 0.6.0
+
+### Patch Changes
+
+- 648c560: The packages accept versions 0.8 to 0.14 of `@xmlez/adapter` as well as 0.7, so that installing the current `@xmlez/adapter-fast-xml-parser` or `@xmlez/adapter-domparser` with them does not add a second copy of it.
+
 ## 0.5.1
 
 No changes in this release.
