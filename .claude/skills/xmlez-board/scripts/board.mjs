@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { authorOf, issueOf, latestWork, numberFrom, openIssues } from "./github.mjs";
+import { authorOf, issueOf, latestWork, numberFrom, openIssues, REVIEW_LABEL } from "./github.mjs";
 import { isReported, markReported } from "./reported.mjs";
 
 /** The verdict that a comment starts with, if any. */
@@ -32,7 +32,7 @@ function verdictsOf({ comments, lastEditedAt }) {
   return [...verdicts].map(([project, verdict]) => `${project}: ${verdict}`).join("; ");
 }
 
-function statusOf({ isAsked, isWaiting, answered, later }) {
+function statusOf({ isAsked, isWaiting, answered, later, labels }) {
   if (!isAsked) {
     return "does not ask kml-ts";
   }
@@ -41,6 +41,9 @@ function statusOf({ isAsked, isWaiting, answered, later }) {
   }
   if (isWaiting) {
     return "WAITS FOR US (new since our answer)";
+  }
+  if (labels.nodes.some(({ name }) => name === REVIEW_LABEL)) {
+    return "WAITS FOR THE USER (we posted a recommendation, not a sign-off)";
   }
   const others = [...new Set(later.map(authorOf))].join(", ");
   return others === "" ? "answered" : `answered, with newer comments of ${others}`;
