@@ -1,6 +1,6 @@
 {
   "name": "@kml-ts/kml22-gx",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "TypeScript types for OGC KML 2.2 with the Google gx extension, generated from the schemas.",
   "keywords": [
     "kml",

@@ -1,5 +1,26 @@
 # @kml-ts/zip-adapter-jszip
 
+## 0.6.0
+
+### Minor Changes
+
+- 5404b03: There is a limit on how much is unpacked from a KMZ, so that a small archive can no longer use up the memory.
+
+  **KMZ files that were read before can now be rejected**, with a `KmzError`: those with a main KML file above 50 MB, and, with `dataUrls: true`, those with more than 200 MB of other files. The new options `maxKmlBytes` and `maxFilesBytes` of `parseKml` change this, and `Infinity` turns a limit off. Set `maxKmlBytes` lower where strangers send files. `readKmz` takes `maxKmlBytes` too, and `toStoredKmz` and `filesToDataUrls` take `maxFilesBytes`.
+
+  `bytes` of a file in an archive takes a limit as well, `bytes({ maxBytes })`, and rejects with a `RangeError` above it. The zip adapters stop before the whole file is unpacked. One of your own that does not know `maxBytes` still works, but unpacks the whole file before its size is checked: update the `@kml-ts/zip-adapter-*` packages together with the parser.
+
+### Patch Changes
+
+- Updated dependencies [959d48f]
+- Updated dependencies [3038aae]
+- Updated dependencies [8144735]
+- Updated dependencies [5404b03]
+- Updated dependencies [793ec62]
+- Updated dependencies [f5a8c81]
+- Updated dependencies [92ed9b7]
+  - @kml-ts/parser@0.6.0
+
 ## 0.5.1
 
 ### Patch Changes

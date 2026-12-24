@@ -1,5 +1,58 @@
 # @kml-ts/parser
 
+## 0.6.0
+
+### Minor Changes
+
+- 959d48f: `parseKml` keeps the shared styles of files from Google Earth on the web.
+
+  Those files have their styles in `<gx:CascadingStyle>`, which is in no KML schema and was left out, so their features had no color, width or icon. It is now read as the `<Style>` in it, with its id, and `buildKml` writes it as a `<Style>`. The new read option `cascadingStyles` says so: it is `"style"` in `defaultReadOptions`, and `"leaveOut"` in `strictReadOptions` and in options of your own that do not set it.
+
+  **`@kml-ts/parser` now needs version 0.13 or 0.14 of `@xmlez/adapter`.** Update `@xmlez/adapter-fast-xml-parser` or `@xmlez/adapter-domparser` to the same version, so that there is one copy of it.
+
+- 3038aae: `parseKml` reads the location history of Google.
+
+  Those files have an empty `<Point>` before each `<gx:Track>`, and KML allows one geometry in a placemark, so the whole file was rejected. Where a placemark has several geometries, those without coordinates are now left out, or all but the first when none has any. Two geometries with coordinates are an error as before.
+
+  The new read option `emptyGeometries` says so: it is `"leaveOut"` in `defaultReadOptions`, and `"keep"` in `strictReadOptions` and in options of your own that do not set it. `onReport` tells what was left out.
+
+- 8144735: `featuresOf` visits every feature of a document, at any depth and in document order, with the `<Document>` and `<Folder>` elements it is in. `@kml-ts/parser/kml22-gx` and `@kml-ts/parser/kml23` have one too, which takes the `Kml` of that version.
+- 5404b03: There is a limit on how much is unpacked from a KMZ, so that a small archive can no longer use up the memory.
+
+  **KMZ files that were read before can now be rejected**, with a `KmzError`: those with a main KML file above 50 MB, and, with `dataUrls: true`, those with more than 200 MB of other files. The new options `maxKmlBytes` and `maxFilesBytes` of `parseKml` change this, and `Infinity` turns a limit off. Set `maxKmlBytes` lower where strangers send files. `readKmz` takes `maxKmlBytes` too, and `toStoredKmz` and `filesToDataUrls` take `maxFilesBytes`.
+
+  `bytes` of a file in an archive takes a limit as well, `bytes({ maxBytes })`, and rejects with a `RangeError` above it. The zip adapters stop before the whole file is unpacked. One of your own that does not know `maxBytes` still works, but unpacks the whole file before its size is checked: update the `@kml-ts/zip-adapter-*` packages together with the parser.
+
+- 793ec62: `parseKml` reads two more kinds of files that are not valid KML, and `parseCoordinates` a third.
+
+  - **Tracks without `gx:`.** In KML 2.2, a `<MultiTrack>` or `<Track>` without the prefix was left out. It is now read as the one of `gx`. The new read option `tracks` says so: it is `"anyNamespace"` in `defaultReadOptions`.
+  - **Several features in `<kml>`.** Such a file was rejected, or read up to the first feature with `errors: "report"`. The features are now read as those of one new `<Document>`, which is also in the paths of errors and reports. The new read option `severalFeatures` says so: it is `"document"` in `defaultReadOptions`.
+  - **A fourth number in a position.** `parseCoordinates` and `parseCoord` threw a `CoordinatesError` for `1,2,3,20`, and so did `toGeoJson` of `@kml-ts/geojson`. They now leave out the fourth number. The parsed document keeps the text as it is.
+
+  With `strictReadOptions`, and with options of your own that do not set them, the first two are read as before. The third has no option.
+
+- f5a8c81: `parseKml` can read files that have errors, and tell what it leaves out.
+
+  One bad value, such as `<visibility>yes</visibility>`, or a second `<name>` threw an `XmlDataError` for the whole file. With `{ errors: "report", onReport }` what cannot be read is left out and reported, and the rest is read. The default, `errors: "throw"`, throws as before.
+
+  `onReport` also works on its own: it is called for each element and attribute that KML does not have, which were left out without a sign.
+
+  The read options have `inexactIntegers`. A whole number that a `number` cannot hold is rounded with `defaultReadOptions`, as before, and is an error with `strictReadOptions` and with options of your own that do not set it.
+
+  An `xsi:type` with a name such as `constructor` is an `XmlDataError` now, and not a wrong result, with `strictReadOptions` too.
+
+- 92ed9b7: Numbers are read and written in the forms of XML Schema.
+
+  - `INF`, `-INF` and `NaN` are read as numbers and written as such. They threw an `XmlDataError` before, so **a number of a parsed document can now be `Infinity` or `NaN`**. For a whole number, such as a `<drawOrder>`, they still throw.
+  - `Infinity` and `0x10`, which are only numbers in JavaScript, throw now.
+  - Small and large numbers are written without an exponent: `0.0000001` and not `1e-7`. Numbers with an exponent are still read.
+
+### Patch Changes
+
+- Updated dependencies [648c560]
+  - @kml-ts/kml22-gx@0.6.0
+  - @kml-ts/kml23@0.6.0
+
 ## 0.5.1
 
 ### Patch Changes

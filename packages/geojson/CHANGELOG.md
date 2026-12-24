@@ -1,5 +1,40 @@
 # @kml-ts/geojson
 
+## 0.6.0
+
+### Minor Changes
+
+- de4a88e: `toGeoJson` can go on after coordinates that are not numbers.
+
+  With `{ errors: "report", onReport }` a geometry with such coordinates is left out and `onReport` gets the KML feature and the `CoordinatesError`. The feature stays, with the geometry `null` or the other parts of its `<MultiGeometry>`. The default, `errors: "throw"`, throws as before.
+
+  `togeojsonStyle` and `simplestyle`, called on their own, no longer throw for such coordinates.
+
+- 8144735: `toGeoJson` keeps the folders of a feature and, with an option, network links.
+
+  **The output has a new property.** A feature in a `<Folder>` now has the names of its folders in `folders`, from the outermost, such as `["Trip", "Day 1"]`. It wins over data in `<ExtendedData>` with the same name. With `{ folders: false }` the output is as before, and `{ folders: "path" }` gives the property another name.
+
+  With `{ networkLinks: true }` there is a feature for each `<NetworkLink>`, with the geometry `null`, `"@geometry-type": "networklink"` and the link in `href`.
+
+  With a `fetcher` too, the features of the linked files are in the result, and `toGeoJson` returns a promise. The fetcher gets an address and returns what `parseKml` gives. `baseUrl` resolves relative links, and `maxLinkDepth` says how far links in linked files are followed. Nothing is fetched without a fetcher.
+
+  `fromGeoJson` makes folders and network links of these again. A property `folders` that is a list of texts was kept as data before; `{ folders: false }` does that still.
+
+### Patch Changes
+
+- 4afb309: `toGeoJson` no longer gives numbers that are not finite, which `JSON.stringify` writes as `null`.
+
+  A number such as `1e400` is read as `Infinity`. In the box of a `<GroundOverlay>` or the location of a `<Model>` it is now a `CoordinatesError`, as it was in `<coordinates>` already, and `errors: "report"` leaves out that geometry. In a style, such as the width of a line, it is left out.
+
+- Updated dependencies [959d48f]
+- Updated dependencies [3038aae]
+- Updated dependencies [8144735]
+- Updated dependencies [5404b03]
+- Updated dependencies [793ec62]
+- Updated dependencies [f5a8c81]
+- Updated dependencies [92ed9b7]
+  - @kml-ts/parser@0.6.0
+
 ## 0.5.1
 
 ### Patch Changes
