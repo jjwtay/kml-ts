@@ -74,9 +74,9 @@ const document = parseKml(xml, domParserAdapter);
 
   | What is imported                                | `fastXmlParserAdapter` | `domParserAdapter` |
   | ----------------------------------------------- | ---------------------- | ------------------ |
-  | `parseKml` for [one version](#one-version-only) | 65 kB                  | 14 kB              |
-  | `parseKml` and `buildKml` for one version       | 78 kB                  | 27 kB              |
-  | `parseKml` and `buildKml` of `@kml-ts/parser`   | 104 kB                 | 54 kB              |
+  | `parseKml` for [one version](#one-version-only) | 70 kB                  | 20 kB              |
+  | `parseKml` and `buildKml` for one version       | 84 kB                  | 34 kB              |
+  | `parseKml` and `buildKml` of `@kml-ts/parser`   | 115 kB                 | 65 kB              |
 
 - **`domParserAdapter` is stricter about the XML.** A browser rejects a document
   that uses a prefix it does not declare, such as `<gx:Track>` without
