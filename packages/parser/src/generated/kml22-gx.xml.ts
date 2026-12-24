@@ -16,6 +16,7 @@ type Read<T> = (
 interface Child {
   readonly element: XmlElement;
   readonly scope: Scope;
+  readonly tag: string;
   readonly name: string;
 }
 
@@ -121,6 +122,26 @@ function orAbsent<T>(read: Scalar<T>): Scalar<T | undefined> {
       : read(text, path, options);
 }
 
+type Defined<T> = {
+  [K in keyof T as undefined extends T[K] ? never : K]: T[K];
+} & { [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined> };
+
+function defined<const T extends object>(members: T): Defined<T>;
+function defined(members: Readonly<Record<string, unknown>>): object {
+  const result: Record<string, unknown> = {};
+  for (const name in members) {
+    const value = members[name];
+    if (value !== undefined && Object.prototype.hasOwnProperty.call(members, name)) {
+      result[name] = value;
+    }
+  }
+  return result;
+}
+
+function filled<T extends { readonly length: number }>(values: T): T | undefined {
+  return values.length === 0 ? undefined : values;
+}
+
 function present<T>(values: readonly (T | undefined)[]): T[] {
   return values.flatMap((value) => (value === undefined ? [] : [value]));
 }
@@ -143,6 +164,34 @@ function namespaceOf(scope: Scope, prefix: string, options: XmlReadOptions): str
   return typeof alias === "string" ? alias : uri;
 }
 
+function clarkName(tag: string, scope: Scope, options: XmlReadOptions): string {
+  const colon = tag.indexOf(":");
+  const prefix = colon === -1 ? "" : tag.slice(0, colon);
+  return "{" + namespaceOf(scope, prefix, options) + "}" + tag.slice(colon + 1);
+}
+
+function is(child: Child, name: string): boolean {
+  return child.name === name || child.tag === name;
+}
+
+function nameIn(child: Child, readers: Readonly<Record<string, unknown>>): string | undefined {
+  const isTag = ownValue(readers, child.tag) !== undefined;
+  if (ownValue(readers, child.name) === undefined) {
+    return isTag ? child.tag : undefined;
+  }
+  return isTag ? Object.keys(readers).find((name) => is(child, name)) : child.name;
+}
+
+function named(
+  children: readonly Child[],
+  readers: Readonly<Record<string, unknown>>,
+): Child[] {
+  return children.flatMap((child) => {
+    const name = nameIn(child, readers);
+    return name === undefined ? [] : [name === child.name ? child : { ...child, name }];
+  });
+}
+
 function matches(
   element: XmlElement,
   scope: Scope,
@@ -150,12 +199,7 @@ function matches(
   options: XmlReadOptions,
 ): boolean {
   const tag = getTagName(element);
-  if (!name.startsWith("{")) {
-    return tag === name;
-  }
-  const colon = tag.indexOf(":");
-  const prefix = colon === -1 ? "" : tag.slice(0, colon);
-  return "{" + namespaceOf(scope, prefix, options) + "}" + tag.slice(colon + 1) === name;
+  return tag === name || clarkName(tag, scope, options) === name;
 }
 
 function localName(name: string): string {
@@ -168,20 +212,21 @@ function textOf(element: XmlElement): string {
     .join("");
 }
 
-function childElements(
-  element: XmlElement,
-  scope: Scope,
-  names: readonly string[],
-  options: XmlReadOptions,
-): Child[] {
-  return getChildren(element).flatMap((node): Child[] => {
-    if (isXmlText(node)) {
-      return [];
+function childElements(element: XmlElement, scope: Scope, options: XmlReadOptions): Child[] {
+  const children: Child[] = [];
+  for (const node of getChildren(element)) {
+    if (!isXmlText(node)) {
+      const childScope = scopeOf(node, scope);
+      const tag = getTagName(node);
+      children.push({
+        element: node,
+        scope: childScope,
+        tag,
+        name: clarkName(tag, childScope, options),
+      });
     }
-    const childScope = scopeOf(node, scope);
-    const name = names.find((candidate) => matches(node, childScope, candidate, options));
-    return name === undefined ? [] : [{ element: node, scope: childScope, name }];
-  });
+  }
+  return children;
 }
 
 function tokens<T>(read: Scalar<T>): Scalar<T[]> {
@@ -299,7 +344,7 @@ function unlessEmpty<T>(
     }
     if (options.onReport !== undefined) {
       reportEmpty(path, elementName(element, scope, options), options);
-      reportUnread(element, path, scope, [], [], true, options);
+      reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
     }
     return undefined;
   };
@@ -324,27 +369,36 @@ function scalarElement<T>(read: Scalar<T>): Read<T> {
       if (value === undefined) {
         reportEmpty(path, elementName(element, scope, options), options);
       }
-      reportUnread(element, path, scope, [], [], true, options);
+      reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
     }
     return value;
   };
 }
 
 function one<T>(
-  element: XmlElement,
+  children: readonly Child[],
   path: string,
-  scope: Scope,
   name: string,
   read: Read<T>,
   options: XmlReadOptions,
   needed = false,
 ): T | undefined {
-  const found = childElements(element, scope, [name], options);
+  let first: Child | undefined;
+  let count = 0;
+  for (const child of children) {
+    if (is(child, name)) {
+      first ??= child;
+      count++;
+    }
+  }
+  if (first === undefined) {
+    return undefined;
+  }
   const tooMany = (): XmlDataError =>
-    new XmlDataError(path, "expected at most one <" + localName(name) + ">, found " + found.length);
+    new XmlDataError(path, "expected at most one <" + localName(name) + ">, found " + count);
   if (options.errors === "report") {
     return firstReadable(
-      found,
+      children.filter((child) => is(child, name)).map((child) => ({ ...child, name })),
       path,
       (child, at, inner) => read(child.element, at, child.scope, inner),
       tooMany,
@@ -352,37 +406,39 @@ function one<T>(
       options,
     );
   }
-  if (found.length > 1) {
+  if (count > 1) {
     throw tooMany();
   }
-  const [first] = found;
-  return first === undefined
-    ? undefined
-    : read(first.element, path + "/" + localName(name), first.scope, options);
+  return read(first.element, path + "/" + localName(name), first.scope, options);
 }
 
 function many<T>(
-  element: XmlElement,
+  children: readonly Child[],
   path: string,
-  scope: Scope,
   name: string,
   read: Read<T>,
   options: XmlReadOptions,
 ): T[] {
-  return childElements(element, scope, [name], options).flatMap((child, index) => {
-    const at = path + "/" + localName(name) + "[" + index + "]";
-    return kept((inner) => read(child.element, at, child.scope, inner), at, name, options);
-  });
+  const values: T[] = [];
+  let index = 0;
+  for (const child of children) {
+    if (is(child, name)) {
+      const at = path + "/" + localName(name) + "[" + index++ + "]";
+      values.push(
+        ...kept((inner) => read(child.element, at, child.scope, inner), at, name, options),
+      );
+    }
+  }
+  return values;
 }
 
 function choice<T>(
-  element: XmlElement,
+  children: readonly Child[],
   path: string,
-  scope: Scope,
   readers: Readonly<Record<string, Read<T>>>,
   options: XmlReadOptions,
 ): T[] {
-  return childElements(element, scope, Object.keys(readers), options).flatMap((child, index) => {
+  return named(children, readers).flatMap((child, index) => {
     const read = readers[child.name] ?? fail(path, "no reader for " + child.name);
     const at = path + "/" + localName(child.name) + "[" + index + "]";
     return kept((inner) => read(child.element, at, child.scope, inner), at, child.name, options);
@@ -395,15 +451,14 @@ function distinctName(name: string, names: readonly string[]): string {
 }
 
 function oneOf<T>(
-  element: XmlElement,
+  children: readonly Child[],
   path: string,
-  scope: Scope,
   readers: Readonly<Record<string, Read<T>>>,
   options: XmlReadOptions,
   needed = false,
 ): T | undefined {
   const names = Object.keys(readers);
-  const found = childElements(element, scope, names, options);
+  const found = named(children, readers);
   const preferred =
     found.length > 1
       ? found.filter((child) => options.preferElements?.includes(child.name) === true)
@@ -445,25 +500,25 @@ function oneOf<T>(
 
 function mixed<T>(
   element: XmlElement,
+  children: readonly Child[],
   path: string,
-  scope: Scope,
   readers: Readonly<Record<string, Read<T>>>,
   options: XmlReadOptions,
 ): (string | T)[] {
-  const names = Object.keys(readers);
   let index = 0;
+  let next = 0;
   return getChildren(element).flatMap((node): readonly (string | T)[] => {
     if (isXmlText(node)) {
       return [node["#text"]];
     }
-    const childScope = scopeOf(node, scope);
-    const name = names.find((candidate) => matches(node, childScope, candidate, options));
+    const child = children[next++];
+    const name = child && nameIn(child, readers);
     const read = name === undefined ? undefined : readers[name];
-    if (name === undefined || read === undefined) {
+    if (child === undefined || name === undefined || read === undefined) {
       return [];
     }
     const at = path + "/" + localName(name) + "[" + index++ + "]";
-    return kept((inner) => read(node, at, childScope, inner), at, name, options);
+    return kept((inner) => read(node, at, child.scope, inner), at, name, options);
   });
 }
 
@@ -515,18 +570,19 @@ function selfContained(element: XmlElement, scope: Scope): XmlElement {
 
 function rawChildren(
   element: XmlElement,
+  children: readonly Child[],
   scope: Scope,
   consumed: readonly string[],
   includeText: boolean,
-  options: XmlReadOptions,
 ): XmlNode[] {
+  let next = 0;
   return getChildren(element).flatMap((node): XmlNode[] => {
     if (isXmlText(node)) {
       // Beside elements that other properties read, whitespace is formatting.
       return includeText && (consumed.length === 0 || node["#text"].trim() !== "") ? [node] : [];
     }
-    const childScope = scopeOf(node, scope);
-    return consumed.some((name) => matches(node, childScope, name, options))
+    const child = children[next++];
+    return child !== undefined && consumed.some((name) => is(child, name))
       ? []
       : [selfContained(node, scope)];
   });
@@ -585,7 +641,7 @@ function reportEmpty(path: string, name: string, options: XmlReadOptions): void 
 
 function reportElements(
   reason: XmlReadReportReason,
-  found: readonly Omit<Child, "element">[],
+  found: readonly Pick<Child, "name" | "scope">[],
   path: string,
   message: string,
   options: XmlReadOptions,
@@ -642,6 +698,7 @@ function reportAttributes(
 
 function reportUnread(
   element: XmlElement,
+  children: readonly Child[],
   path: string,
   scope: Scope,
   elements: readonly string[] | "any",
@@ -658,15 +715,12 @@ function reportUnread(
   if (elements === "any") {
     return;
   }
-  const unknown = getChildren(element).flatMap((node) => {
-    if (isXmlText(node)) {
-      return [];
-    }
-    const childScope = scopeOf(node, scope);
-    return elements.some((name) => matches(node, childScope, name, options))
-      ? []
-      : [{ name: elementName(node, childScope, options), scope: childScope }];
-  });
+  const unknown = children
+    .filter((child) => !elements.some((name) => is(child, name)))
+    .map((child) => ({
+      name: elementName(child.element, child.scope, options),
+      scope: child.scope,
+    }));
   reportElements("unknownElement", unknown, path, "unknown element", options);
 }
 
@@ -1166,6 +1220,282 @@ function settle(element: XmlElement, outer: Outer): XmlElement {
 
 const NAMESPACES: Scope = {"gx":"http://www.google.com/kml/ext/2.2","xal":"urn:oasis:names:tc:ciq:xsdschema:xAL:2.0","kml":"http://www.opengis.net/kml/2.2","atom":"http://www.w3.org/2005/Atom","xsi":"http://www.w3.org/2001/XMLSchema-instance"};
 
+const N0 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalServiceElements";
+const N1 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Address";
+const N2 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLines";
+const N3 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Country";
+const N4 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea";
+const N5 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality";
+const N6 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare";
+const N7 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine";
+const N8 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}CountryNameCode";
+const N9 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}CountryName";
+const N10 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressIdentifier";
+const N11 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}EndorsementLineCode";
+const N12 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}KeyLineCode";
+const N13 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Barcode";
+const N14 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SortingCode";
+const N15 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLatitude";
+const N16 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLatitudeDirection";
+const N17 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLongitude";
+const N18 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLongitudeDirection";
+const N19 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SupplementaryPostalServiceData";
+const N20 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeAreaName";
+const N21 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubAdministrativeArea";
+const N22 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice";
+const N23 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode";
+const N24 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubAdministrativeAreaName";
+const N25 = "{http://www.opengis.net/kml/2.2}targetHref";
+const N26 = "{http://www.opengis.net/kml/2.2}sourceHref";
+const N27 = "{http://www.google.com/kml/ext/2.2}duration";
+const N28 = "{http://www.opengis.net/kml/2.2}Update";
+const N29 = "{http://www.google.com/kml/ext/2.2}delayedStart";
+const N30 = "{http://www.w3.org/2005/Atom}name";
+const N31 = "{http://www.w3.org/2005/Atom}uri";
+const N32 = "{http://www.w3.org/2005/Atom}email";
+const N33 = "{http://www.opengis.net/kml/2.2}color";
+const N34 = "{http://www.opengis.net/kml/2.2}bgColor";
+const N35 = "{http://www.opengis.net/kml/2.2}textColor";
+const N36 = "{http://www.opengis.net/kml/2.2}text";
+const N37 = "{http://www.opengis.net/kml/2.2}displayMode";
+const N38 = "{http://www.opengis.net/kml/2.2}href";
+const N39 = "{http://www.google.com/kml/ext/2.2}x";
+const N40 = "{http://www.google.com/kml/ext/2.2}y";
+const N41 = "{http://www.google.com/kml/ext/2.2}w";
+const N42 = "{http://www.google.com/kml/ext/2.2}h";
+const N43 = "{http://www.opengis.net/kml/2.2}BasicLinkType";
+const N44 = "{http://www.opengis.net/kml/2.2}LinearRing";
+const N45 = "{http://www.google.com/kml/ext/2.2}horizFov";
+const N46 = "{http://www.google.com/kml/ext/2.2}TimeStamp";
+const N47 = "{http://www.google.com/kml/ext/2.2}TimeSpan";
+const N48 = "{http://www.google.com/kml/ext/2.2}ViewerOptions";
+const N49 = "{http://www.opengis.net/kml/2.2}longitude";
+const N50 = "{http://www.opengis.net/kml/2.2}latitude";
+const N51 = "{http://www.opengis.net/kml/2.2}altitude";
+const N52 = "{http://www.opengis.net/kml/2.2}heading";
+const N53 = "{http://www.opengis.net/kml/2.2}tilt";
+const N54 = "{http://www.opengis.net/kml/2.2}roll";
+const N55 = "{http://www.opengis.net/kml/2.2}altitudeMode";
+const N56 = "{http://www.google.com/kml/ext/2.2}altitudeMode";
+const N57 = "{http://www.opengis.net/kml/2.2}LookAt";
+const N58 = "{http://www.opengis.net/kml/2.2}Camera";
+const N59 = "{http://www.opengis.net/kml/2.2}SchemaData";
+const N60 = "{http://www.opengis.net/kml/2.2}Data";
+const N61 = "{http://www.opengis.net/kml/2.2}Document";
+const N62 = "{http://www.opengis.net/kml/2.2}Folder";
+const N63 = "{http://www.opengis.net/kml/2.2}Placemark";
+const N64 = "{http://www.opengis.net/kml/2.2}NetworkLink";
+const N65 = "{http://www.opengis.net/kml/2.2}Region";
+const N66 = "{http://www.opengis.net/kml/2.2}LatLonAltBox";
+const N67 = "{http://www.opengis.net/kml/2.2}Lod";
+const N68 = "{http://www.opengis.net/kml/2.2}Icon";
+const N69 = "{http://www.opengis.net/kml/2.2}Link";
+const N70 = "{http://www.opengis.net/kml/2.2}Url";
+const N71 = "{http://www.opengis.net/kml/2.2}MultiGeometry";
+const N72 = "{http://www.opengis.net/kml/2.2}Point";
+const N73 = "{http://www.opengis.net/kml/2.2}LineString";
+const N74 = "{http://www.opengis.net/kml/2.2}Polygon";
+const N75 = "{http://www.opengis.net/kml/2.2}Model";
+const N76 = "{http://www.opengis.net/kml/2.2}Location";
+const N77 = "{http://www.opengis.net/kml/2.2}Orientation";
+const N78 = "{http://www.opengis.net/kml/2.2}Scale";
+const N79 = "{http://www.opengis.net/kml/2.2}ResourceMap";
+const N80 = "{http://www.opengis.net/kml/2.2}Alias";
+const N81 = "{http://www.opengis.net/kml/2.2}GroundOverlay";
+const N82 = "{http://www.opengis.net/kml/2.2}LatLonBox";
+const N83 = "{http://www.opengis.net/kml/2.2}ScreenOverlay";
+const N84 = "{http://www.opengis.net/kml/2.2}PhotoOverlay";
+const N85 = "{http://www.opengis.net/kml/2.2}ViewVolume";
+const N86 = "{http://www.opengis.net/kml/2.2}ImagePyramid";
+const N87 = "{http://www.opengis.net/kml/2.2}Style";
+const N88 = "{http://www.opengis.net/kml/2.2}StyleMap";
+const N89 = "{http://www.opengis.net/kml/2.2}Pair";
+const N90 = "{http://www.opengis.net/kml/2.2}IconStyle";
+const N91 = "{http://www.opengis.net/kml/2.2}LabelStyle";
+const N92 = "{http://www.opengis.net/kml/2.2}LineStyle";
+const N93 = "{http://www.opengis.net/kml/2.2}PolyStyle";
+const N94 = "{http://www.opengis.net/kml/2.2}BalloonStyle";
+const N95 = "{http://www.opengis.net/kml/2.2}ListStyle";
+const N96 = "{http://www.opengis.net/kml/2.2}ItemIcon";
+const N97 = "{http://www.opengis.net/kml/2.2}TimeStamp";
+const N98 = "{http://www.opengis.net/kml/2.2}TimeSpan";
+const N99 = "{http://www.google.com/kml/ext/2.2}AnimatedUpdate";
+const N100 = "{http://www.google.com/kml/ext/2.2}FlyTo";
+const N101 = "{http://www.google.com/kml/ext/2.2}Playlist";
+const N102 = "{http://www.google.com/kml/ext/2.2}SoundCue";
+const N103 = "{http://www.google.com/kml/ext/2.2}Tour";
+const N104 = "{http://www.google.com/kml/ext/2.2}TourControl";
+const N105 = "{http://www.google.com/kml/ext/2.2}Wait";
+const N106 = "{http://www.google.com/kml/ext/2.2}LatLonQuad";
+const N107 = "{http://www.google.com/kml/ext/2.2}Track";
+const N108 = "{http://www.google.com/kml/ext/2.2}MultiTrack";
+const N109 = "{http://www.opengis.net/kml/2.2}displayName";
+const N110 = "{http://www.opengis.net/kml/2.2}value";
+const N111 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DepartmentName";
+const N112 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop";
+const N113 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityName";
+const N114 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityNumber";
+const N115 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox";
+const N116 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUser";
+const N117 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute";
+const N118 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise";
+const N119 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality";
+const N120 = "{http://www.opengis.net/kml/2.2}name";
+const N121 = "{http://www.opengis.net/kml/2.2}visibility";
+const N122 = "{http://www.opengis.net/kml/2.2}open";
+const N123 = "{http://www.w3.org/2005/Atom}author";
+const N124 = "{http://www.w3.org/2005/Atom}link";
+const N125 = "{http://www.opengis.net/kml/2.2}address";
+const N126 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails";
+const N127 = "{http://www.opengis.net/kml/2.2}phoneNumber";
+const N128 = "{http://www.opengis.net/kml/2.2}Snippet";
+const N129 = "{http://www.opengis.net/kml/2.2}snippet";
+const N130 = "{http://www.opengis.net/kml/2.2}description";
+const N131 = "{http://www.opengis.net/kml/2.2}styleUrl";
+const N132 = "{http://www.opengis.net/kml/2.2}Metadata";
+const N133 = "{http://www.opengis.net/kml/2.2}ExtendedData";
+const N134 = "{http://www.google.com/kml/ext/2.2}balloonVisibility";
+const N135 = "{http://www.google.com/kml/ext/2.2}rank";
+const N136 = "{http://www.opengis.net/kml/2.2}Schema";
+const N137 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}FirmName";
+const N138 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department";
+const N139 = "{http://www.google.com/kml/ext/2.2}flyToMode";
+const N140 = "{http://www.opengis.net/kml/2.2}drawOrder";
+const N141 = "{http://www.opengis.net/kml/2.2}refreshMode";
+const N142 = "{http://www.opengis.net/kml/2.2}refreshInterval";
+const N143 = "{http://www.opengis.net/kml/2.2}viewRefreshMode";
+const N144 = "{http://www.opengis.net/kml/2.2}viewRefreshTime";
+const N145 = "{http://www.opengis.net/kml/2.2}viewBoundScale";
+const N146 = "{http://www.opengis.net/kml/2.2}viewFormat";
+const N147 = "{http://www.opengis.net/kml/2.2}httpQuery";
+const N148 = "{http://www.opengis.net/kml/2.2}colorMode";
+const N149 = "{http://www.google.com/kml/ext/2.2}labelVisibility";
+const N150 = "{http://www.opengis.net/kml/2.2}scale";
+const N151 = "{http://www.opengis.net/kml/2.2}LinkType";
+const N152 = "{http://www.opengis.net/kml/2.2}hotSpot";
+const N153 = "{http://www.opengis.net/kml/2.2}tileSize";
+const N154 = "{http://www.opengis.net/kml/2.2}maxWidth";
+const N155 = "{http://www.opengis.net/kml/2.2}maxHeight";
+const N156 = "{http://www.opengis.net/kml/2.2}gridOrigin";
+const N157 = "{http://www.opengis.net/kml/2.2}state";
+const N158 = "{http://www.opengis.net/kml/2.2}NetworkLinkControl";
+const N159 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserName";
+const N160 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserIdentifier";
+const N161 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName";
+const N162 = "{http://www.opengis.net/kml/2.2}north";
+const N163 = "{http://www.opengis.net/kml/2.2}south";
+const N164 = "{http://www.opengis.net/kml/2.2}east";
+const N165 = "{http://www.opengis.net/kml/2.2}west";
+const N166 = "{http://www.opengis.net/kml/2.2}minAltitude";
+const N167 = "{http://www.opengis.net/kml/2.2}maxAltitude";
+const N168 = "{http://www.opengis.net/kml/2.2}rotation";
+const N169 = "{http://www.opengis.net/kml/2.2}coordinates";
+const N170 = "{http://www.google.com/kml/ext/2.2}altitudeOffset";
+const N171 = "{http://www.google.com/kml/ext/2.2}drawOrder";
+const N172 = "{http://www.opengis.net/kml/2.2}extrude";
+const N173 = "{http://www.opengis.net/kml/2.2}tessellate";
+const N174 = "{http://www.opengis.net/kml/2.2}width";
+const N175 = "{http://www.google.com/kml/ext/2.2}outerColor";
+const N176 = "{http://www.google.com/kml/ext/2.2}outerWidth";
+const N177 = "{http://www.google.com/kml/ext/2.2}physicalWidth";
+const N178 = "{http://www.opengis.net/kml/2.2}listItemType";
+const N179 = "{http://www.opengis.net/kml/2.2}maxSnippetLines";
+const N180 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LocalityName";
+const N181 = "{http://www.opengis.net/kml/2.2}minLodPixels";
+const N182 = "{http://www.opengis.net/kml/2.2}maxLodPixels";
+const N183 = "{http://www.opengis.net/kml/2.2}minFadeExtent";
+const N184 = "{http://www.opengis.net/kml/2.2}maxFadeExtent";
+const N185 = "{http://www.opengis.net/kml/2.2}range";
+const N186 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopName";
+const N187 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopNumber";
+const N188 = "{http://www.google.com/kml/ext/2.2}interpolate";
+const N189 = "{http://www.opengis.net/kml/2.2}refreshVisibility";
+const N190 = "{http://www.opengis.net/kml/2.2}flyToView";
+const N191 = "{http://www.opengis.net/kml/2.2}minRefreshPeriod";
+const N192 = "{http://www.opengis.net/kml/2.2}maxSessionLength";
+const N193 = "{http://www.opengis.net/kml/2.2}cookie";
+const N194 = "{http://www.opengis.net/kml/2.2}message";
+const N195 = "{http://www.opengis.net/kml/2.2}linkName";
+const N196 = "{http://www.opengis.net/kml/2.2}linkDescription";
+const N197 = "{http://www.opengis.net/kml/2.2}linkSnippet";
+const N198 = "{http://www.opengis.net/kml/2.2}expires";
+const N199 = "{http://www.opengis.net/kml/2.2}key";
+const N200 = "{http://www.opengis.net/kml/2.2}shape";
+const N201 = "{http://www.opengis.net/kml/2.2}outerBoundaryIs";
+const N202 = "{http://www.opengis.net/kml/2.2}innerBoundaryIs";
+const N203 = "{http://www.opengis.net/kml/2.2}fill";
+const N204 = "{http://www.opengis.net/kml/2.2}outline";
+const N205 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumber";
+const N206 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumberExtension";
+const N207 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTown";
+const N208 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownName";
+const N209 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownSuffix";
+const N210 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteName";
+const N211 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteNumber";
+const N212 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumber";
+const N213 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberPrefix";
+const N214 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberSuffix";
+const N215 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberExtension";
+const N216 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm";
+const N217 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeName";
+const N218 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeNumber";
+const N219 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseName";
+const N220 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseLocation";
+const N221 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber";
+const N222 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRange";
+const N223 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix";
+const N224 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix";
+const N225 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremise";
+const N226 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeFrom";
+const N227 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeTo";
+const N228 = "{http://www.opengis.net/kml/2.2}x";
+const N229 = "{http://www.opengis.net/kml/2.2}y";
+const N230 = "{http://www.opengis.net/kml/2.2}z";
+const N231 = "{http://www.opengis.net/kml/2.2}SimpleField";
+const N232 = "{http://www.google.com/kml/ext/2.2}SimpleArrayField";
+const N233 = "{http://www.opengis.net/kml/2.2}SimpleData";
+const N234 = "{http://www.google.com/kml/ext/2.2}SimpleArrayData";
+const N235 = "{http://www.opengis.net/kml/2.2}overlayXY";
+const N236 = "{http://www.opengis.net/kml/2.2}screenXY";
+const N237 = "{http://www.opengis.net/kml/2.2}rotationXY";
+const N238 = "{http://www.opengis.net/kml/2.2}size";
+const N239 = "{http://www.google.com/kml/ext/2.2}value";
+const N240 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseName";
+const N241 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseLocation";
+const N242 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumber";
+const N243 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberPrefix";
+const N244 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberSuffix";
+const N245 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber";
+const N246 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberRange";
+const N247 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix";
+const N248 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix";
+const N249 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePreDirection";
+const N250 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareLeadingType";
+const N251 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareName";
+const N252 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareTrailingType";
+const N253 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePostDirection";
+const N254 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentThoroughfare";
+const N255 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberFrom";
+const N256 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberTo";
+const N257 = "{http://www.opengis.net/kml/2.2}begin";
+const N258 = "{http://www.opengis.net/kml/2.2}end";
+const N259 = "{http://www.opengis.net/kml/2.2}when";
+const N260 = "{http://www.google.com/kml/ext/2.2}playMode";
+const N261 = "{http://www.google.com/kml/ext/2.2}coord";
+const N262 = "{http://www.google.com/kml/ext/2.2}angles";
+const N263 = "{http://www.opengis.net/kml/2.2}Create";
+const N264 = "{http://www.opengis.net/kml/2.2}Delete";
+const N265 = "{http://www.opengis.net/kml/2.2}Change";
+const N266 = "{http://www.google.com/kml/ext/2.2}option";
+const N267 = "{http://www.opengis.net/kml/2.2}leftFov";
+const N268 = "{http://www.opengis.net/kml/2.2}rightFov";
+const N269 = "{http://www.opengis.net/kml/2.2}bottomFov";
+const N270 = "{http://www.opengis.net/kml/2.2}topFov";
+const N271 = "{http://www.opengis.net/kml/2.2}near";
+const N272 = "{http://www.google.com/kml/ext/2.2}AbstractTourPrimitive";
+const N273 = "{http://www.opengis.net/kml/2.2}kml";
+const N274 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}xAL";
+
 function readAbstractTourPrimitive(
   element: XmlElement,
   path: string,
@@ -1173,15 +1503,15 @@ function readAbstractTourPrimitive(
   options: XmlReadOptions,
 ): $kml22_gx.AbstractTourPrimitive {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["id","targetId"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
+  return defined({
+    id: v0,
+    targetId: v1,
     kind: "gx:AbstractTourPrimitive",
-  };
+  });
 }
 
 function writeAbstractTourPrimitive(value: $kml22_gx.AbstractTourPrimitive, name: string): XmlElement {
@@ -1202,11 +1532,12 @@ function readAddressDetails(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetails {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v15 = otherAttributes(element, scope, ["AddressType","CurrentStatus","ValidFromDate","ValidToDate","Usage","Code","AddressDetailsKey"]);
+  const v15 = otherAttributes(element, scope, ["AddressType", "CurrentStatus", "ValidFromDate", "ValidToDate", "Usage", "Code", "AddressDetailsKey"]);
   const keptScope = keeping(v15, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "AddressType", path, scalarString, options);
   const v1 = attribute(element, "CurrentStatus", path, scalarString, options);
   const v2 = attribute(element, "ValidFromDate", path, scalarString, options);
@@ -1214,33 +1545,33 @@ function readAddressDetails(
   const v4 = attribute(element, "Usage", path, scalarString, options);
   const v5 = attribute(element, "Code", path, scalarString, options);
   const v6 = attribute(element, "AddressDetailsKey", path, scalarString, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalServiceElements", readAddressDetailsTypePostalServiceElements, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Address", readAddressDetailsTypeAddress, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLines", readAddressLinesType, options);
-  const v10 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Country", readAddressDetailsTypeCountry, options);
-  const v11 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea", readAdministrativeArea, options);
-  const v12 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality", readLocality, options);
-  const v13 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare", readThoroughfare, options);
-  const v14 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalServiceElements","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLines","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Country","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { AddressType: v0 }),
-    ...(v1 === undefined ? {} : { CurrentStatus: v1 }),
-    ...(v2 === undefined ? {} : { ValidFromDate: v2 }),
-    ...(v3 === undefined ? {} : { ValidToDate: v3 }),
-    ...(v4 === undefined ? {} : { Usage: v4 }),
-    ...(v5 === undefined ? {} : { Code: v5 }),
-    ...(v6 === undefined ? {} : { AddressDetailsKey: v6 }),
-    ...(v7 === undefined ? {} : { PostalServiceElements: v7 }),
-    ...(v8 === undefined ? {} : { Address: v8 }),
-    ...(v9 === undefined ? {} : { AddressLines: v9 }),
-    ...(v10 === undefined ? {} : { Country: v10 }),
-    ...(v11 === undefined ? {} : { AdministrativeArea: v11 }),
-    ...(v12 === undefined ? {} : { Locality: v12 }),
-    ...(v13 === undefined ? {} : { Thoroughfare: v13 }),
-    ...(v14.length === 0 ? {} : { content: v14 }),
-    ...(Object.keys(v15).length === 0 ? {} : { otherAttributes: v15 }),
+  const v7 = one(children, path, N0, readAddressDetailsTypePostalServiceElements, options);
+  const v8 = one(children, path, N1, readAddressDetailsTypeAddress, options);
+  const v9 = one(children, path, N2, readAddressLinesType, options);
+  const v10 = one(children, path, N3, readAddressDetailsTypeCountry, options);
+  const v11 = one(children, path, N4, readAdministrativeArea, options);
+  const v12 = one(children, path, N5, readLocality, options);
+  const v13 = one(children, path, N6, readThoroughfare, options);
+  const v14 = rawChildren(element, children, scope, [N0, N1, N2, N3, N4, N5, N6], true);
+  return defined({
+    AddressType: v0,
+    CurrentStatus: v1,
+    ValidFromDate: v2,
+    ValidToDate: v3,
+    Usage: v4,
+    Code: v5,
+    AddressDetailsKey: v6,
+    PostalServiceElements: v7,
+    Address: v8,
+    AddressLines: v9,
+    Country: v10,
+    AdministrativeArea: v11,
+    Locality: v12,
+    Thoroughfare: v13,
+    content: filled(v14),
+    otherAttributes: Object.keys(v15).length === 0 ? undefined : v15,
     kind: "AddressDetails",
-  };
+  });
 }
 
 function writeAddressDetails(value: $kml22_gx.AddressDetails, name: string): XmlElement {
@@ -1303,11 +1634,12 @@ function readAddressDetailsType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v15 = otherAttributes(element, scope, ["AddressType","CurrentStatus","ValidFromDate","ValidToDate","Usage","Code","AddressDetailsKey"]);
+  const v15 = otherAttributes(element, scope, ["AddressType", "CurrentStatus", "ValidFromDate", "ValidToDate", "Usage", "Code", "AddressDetailsKey"]);
   const keptScope = keeping(v15, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "AddressType", path, scalarString, options);
   const v1 = attribute(element, "CurrentStatus", path, scalarString, options);
   const v2 = attribute(element, "ValidFromDate", path, scalarString, options);
@@ -1315,32 +1647,32 @@ function readAddressDetailsType(
   const v4 = attribute(element, "Usage", path, scalarString, options);
   const v5 = attribute(element, "Code", path, scalarString, options);
   const v6 = attribute(element, "AddressDetailsKey", path, scalarString, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalServiceElements", readAddressDetailsTypePostalServiceElements, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Address", readAddressDetailsTypeAddress, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLines", readAddressLinesType, options);
-  const v10 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Country", readAddressDetailsTypeCountry, options);
-  const v11 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea", readAdministrativeArea, options);
-  const v12 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality", readLocality, options);
-  const v13 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare", readThoroughfare, options);
-  const v14 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalServiceElements","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLines","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Country","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { AddressType: v0 }),
-    ...(v1 === undefined ? {} : { CurrentStatus: v1 }),
-    ...(v2 === undefined ? {} : { ValidFromDate: v2 }),
-    ...(v3 === undefined ? {} : { ValidToDate: v3 }),
-    ...(v4 === undefined ? {} : { Usage: v4 }),
-    ...(v5 === undefined ? {} : { Code: v5 }),
-    ...(v6 === undefined ? {} : { AddressDetailsKey: v6 }),
-    ...(v7 === undefined ? {} : { PostalServiceElements: v7 }),
-    ...(v8 === undefined ? {} : { Address: v8 }),
-    ...(v9 === undefined ? {} : { AddressLines: v9 }),
-    ...(v10 === undefined ? {} : { Country: v10 }),
-    ...(v11 === undefined ? {} : { AdministrativeArea: v11 }),
-    ...(v12 === undefined ? {} : { Locality: v12 }),
-    ...(v13 === undefined ? {} : { Thoroughfare: v13 }),
-    ...(v14.length === 0 ? {} : { content: v14 }),
-    ...(Object.keys(v15).length === 0 ? {} : { otherAttributes: v15 }),
-  };
+  const v7 = one(children, path, N0, readAddressDetailsTypePostalServiceElements, options);
+  const v8 = one(children, path, N1, readAddressDetailsTypeAddress, options);
+  const v9 = one(children, path, N2, readAddressLinesType, options);
+  const v10 = one(children, path, N3, readAddressDetailsTypeCountry, options);
+  const v11 = one(children, path, N4, readAdministrativeArea, options);
+  const v12 = one(children, path, N5, readLocality, options);
+  const v13 = one(children, path, N6, readThoroughfare, options);
+  const v14 = rawChildren(element, children, scope, [N0, N1, N2, N3, N4, N5, N6], true);
+  return defined({
+    AddressType: v0,
+    CurrentStatus: v1,
+    ValidFromDate: v2,
+    ValidToDate: v3,
+    Usage: v4,
+    Code: v5,
+    AddressDetailsKey: v6,
+    PostalServiceElements: v7,
+    Address: v8,
+    AddressLines: v9,
+    Country: v10,
+    AdministrativeArea: v11,
+    Locality: v12,
+    Thoroughfare: v13,
+    content: filled(v14),
+    otherAttributes: Object.keys(v15).length === 0 ? undefined : v15,
+  });
 }
 
 function writeAddressDetailsType(value: $kml22_gx.AddressDetailsType, name: string): XmlElement {
@@ -1403,19 +1735,19 @@ function readAddressDetailsTypeAddress(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypeAddress {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypeAddress(value: $kml22_gx.AddressDetailsTypeAddress, name: string): XmlElement {
@@ -1442,28 +1774,29 @@ function readAddressDetailsTypeCountry(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypeCountry {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v7 = otherAttributes(element, scope, []);
   const keptScope = keeping(v7, scope);
-  const v0 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}CountryNameCode", readAddressDetailsTypeCountryCountryNameCode, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}CountryName", readCountryName, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea", readAdministrativeArea, options);
-  const v4 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality", readLocality, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare", readThoroughfare, options);
-  const v6 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}CountryNameCode","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}CountryName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare"], true, options);
-  return {
-    ...(v0.length === 0 ? {} : { AddressLine: v0 }),
-    ...(v1.length === 0 ? {} : { CountryNameCode: v1 }),
-    ...(v2.length === 0 ? {} : { CountryName: v2 }),
-    ...(v3 === undefined ? {} : { AdministrativeArea: v3 }),
-    ...(v4 === undefined ? {} : { Locality: v4 }),
-    ...(v5 === undefined ? {} : { Thoroughfare: v5 }),
-    ...(v6.length === 0 ? {} : { content: v6 }),
-    ...(Object.keys(v7).length === 0 ? {} : { otherAttributes: v7 }),
-  };
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
+  const v0 = many(children, path, N7, readAddressLine, options);
+  const v1 = many(children, path, N8, readAddressDetailsTypeCountryCountryNameCode, options);
+  const v2 = many(children, path, N9, readCountryName, options);
+  const v3 = one(children, path, N4, readAdministrativeArea, options);
+  const v4 = one(children, path, N5, readLocality, options);
+  const v5 = one(children, path, N6, readThoroughfare, options);
+  const v6 = rawChildren(element, children, scope, [N7, N8, N9, N4, N5, N6], true);
+  return defined({
+    AddressLine: filled(v0),
+    CountryNameCode: filled(v1),
+    CountryName: filled(v2),
+    AdministrativeArea: v3,
+    Locality: v4,
+    Thoroughfare: v5,
+    content: filled(v6),
+    otherAttributes: Object.keys(v7).length === 0 ? undefined : v7,
+  });
 }
 
 function writeAddressDetailsTypeCountry(value: $kml22_gx.AddressDetailsTypeCountry, name: string): XmlElement {
@@ -1508,19 +1841,19 @@ function readAddressDetailsTypeCountryCountryNameCode(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypeCountryCountryNameCode {
+  const v3 = otherAttributes(element, scope, ["Scheme", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Scheme","Code"]);
   const v0 = attribute(element, "Scheme", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Scheme: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Scheme: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypeCountryCountryNameCode(value: $kml22_gx.AddressDetailsTypeCountryCountryNameCode, name: string): XmlElement {
@@ -1547,38 +1880,39 @@ function readAddressDetailsTypePostalServiceElements(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElements {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v12 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v12, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressIdentifier", readAddressDetailsTypePostalServiceElementsAddressIdentifier, options);
-  const v2 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}EndorsementLineCode", readAddressDetailsTypePostalServiceElementsEndorsementLineCode, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}KeyLineCode", readAddressDetailsTypePostalServiceElementsKeyLineCode, options);
-  const v4 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Barcode", readAddressDetailsTypePostalServiceElementsBarcode, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SortingCode", readAddressDetailsTypePostalServiceElementsSortingCode, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLatitude", readAddressDetailsTypePostalServiceElementsAddressLatitude, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLatitudeDirection", readAddressDetailsTypePostalServiceElementsAddressLatitudeDirection, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLongitude", readAddressDetailsTypePostalServiceElementsAddressLongitude, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLongitudeDirection", readAddressDetailsTypePostalServiceElementsAddressLongitudeDirection, options);
-  const v10 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SupplementaryPostalServiceData", readAddressDetailsTypePostalServiceElementsSupplementaryPostalServiceData, options);
-  const v11 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressIdentifier","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}EndorsementLineCode","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}KeyLineCode","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Barcode","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SortingCode","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLatitude","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLatitudeDirection","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLongitude","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLongitudeDirection","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SupplementaryPostalServiceData"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressIdentifier: v1 }),
-    ...(v2 === undefined ? {} : { EndorsementLineCode: v2 }),
-    ...(v3 === undefined ? {} : { KeyLineCode: v3 }),
-    ...(v4 === undefined ? {} : { Barcode: v4 }),
-    ...(v5 === undefined ? {} : { SortingCode: v5 }),
-    ...(v6 === undefined ? {} : { AddressLatitude: v6 }),
-    ...(v7 === undefined ? {} : { AddressLatitudeDirection: v7 }),
-    ...(v8 === undefined ? {} : { AddressLongitude: v8 }),
-    ...(v9 === undefined ? {} : { AddressLongitudeDirection: v9 }),
-    ...(v10.length === 0 ? {} : { SupplementaryPostalServiceData: v10 }),
-    ...(v11.length === 0 ? {} : { content: v11 }),
-    ...(Object.keys(v12).length === 0 ? {} : { otherAttributes: v12 }),
-  };
+  const v1 = many(children, path, N10, readAddressDetailsTypePostalServiceElementsAddressIdentifier, options);
+  const v2 = one(children, path, N11, readAddressDetailsTypePostalServiceElementsEndorsementLineCode, options);
+  const v3 = one(children, path, N12, readAddressDetailsTypePostalServiceElementsKeyLineCode, options);
+  const v4 = one(children, path, N13, readAddressDetailsTypePostalServiceElementsBarcode, options);
+  const v5 = one(children, path, N14, readAddressDetailsTypePostalServiceElementsSortingCode, options);
+  const v6 = one(children, path, N15, readAddressDetailsTypePostalServiceElementsAddressLatitude, options);
+  const v7 = one(children, path, N16, readAddressDetailsTypePostalServiceElementsAddressLatitudeDirection, options);
+  const v8 = one(children, path, N17, readAddressDetailsTypePostalServiceElementsAddressLongitude, options);
+  const v9 = one(children, path, N18, readAddressDetailsTypePostalServiceElementsAddressLongitudeDirection, options);
+  const v10 = many(children, path, N19, readAddressDetailsTypePostalServiceElementsSupplementaryPostalServiceData, options);
+  const v11 = rawChildren(element, children, scope, [N10, N11, N12, N13, N14, N15, N16, N17, N18, N19], true);
+  return defined({
+    Type: v0,
+    AddressIdentifier: filled(v1),
+    EndorsementLineCode: v2,
+    KeyLineCode: v3,
+    Barcode: v4,
+    SortingCode: v5,
+    AddressLatitude: v6,
+    AddressLatitudeDirection: v7,
+    AddressLongitude: v8,
+    AddressLongitudeDirection: v9,
+    SupplementaryPostalServiceData: filled(v10),
+    content: filled(v11),
+    otherAttributes: Object.keys(v12).length === 0 ? undefined : v12,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElements(value: $kml22_gx.AddressDetailsTypePostalServiceElements, name: string): XmlElement {
@@ -1636,21 +1970,21 @@ function readAddressDetailsTypePostalServiceElementsAddressIdentifier(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsAddressIdentifier {
+  const v4 = otherAttributes(element, scope, ["IdentifierType", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["IdentifierType","Type","Code"]);
   const v0 = attribute(element, "IdentifierType", path, scalarString, options);
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { IdentifierType: v0 }),
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    IdentifierType: v0,
+    Type: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsAddressIdentifier(value: $kml22_gx.AddressDetailsTypePostalServiceElementsAddressIdentifier, name: string): XmlElement {
@@ -1680,19 +2014,19 @@ function readAddressDetailsTypePostalServiceElementsAddressLatitude(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLatitude {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsAddressLatitude(value: $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLatitude, name: string): XmlElement {
@@ -1719,19 +2053,19 @@ function readAddressDetailsTypePostalServiceElementsAddressLatitudeDirection(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLatitudeDirection {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsAddressLatitudeDirection(value: $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLatitudeDirection, name: string): XmlElement {
@@ -1758,19 +2092,19 @@ function readAddressDetailsTypePostalServiceElementsAddressLongitude(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLongitude {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsAddressLongitude(value: $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLongitude, name: string): XmlElement {
@@ -1797,19 +2131,19 @@ function readAddressDetailsTypePostalServiceElementsAddressLongitudeDirection(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLongitudeDirection {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsAddressLongitudeDirection(value: $kml22_gx.AddressDetailsTypePostalServiceElementsAddressLongitudeDirection, name: string): XmlElement {
@@ -1836,19 +2170,19 @@ function readAddressDetailsTypePostalServiceElementsBarcode(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsBarcode {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsBarcode(value: $kml22_gx.AddressDetailsTypePostalServiceElementsBarcode, name: string): XmlElement {
@@ -1875,19 +2209,19 @@ function readAddressDetailsTypePostalServiceElementsEndorsementLineCode(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsEndorsementLineCode {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsEndorsementLineCode(value: $kml22_gx.AddressDetailsTypePostalServiceElementsEndorsementLineCode, name: string): XmlElement {
@@ -1914,19 +2248,19 @@ function readAddressDetailsTypePostalServiceElementsKeyLineCode(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsKeyLineCode {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsKeyLineCode(value: $kml22_gx.AddressDetailsTypePostalServiceElementsKeyLineCode, name: string): XmlElement {
@@ -1954,14 +2288,14 @@ function readAddressDetailsTypePostalServiceElementsSortingCode(
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsSortingCode {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["Type","Code"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["Type", "Code"], false, options);
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsSortingCode(value: $kml22_gx.AddressDetailsTypePostalServiceElementsSortingCode, name: string): XmlElement {
@@ -1982,19 +2316,19 @@ function readAddressDetailsTypePostalServiceElementsSupplementaryPostalServiceDa
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressDetailsTypePostalServiceElementsSupplementaryPostalServiceData {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAddressDetailsTypePostalServiceElementsSupplementaryPostalServiceData(value: $kml22_gx.AddressDetailsTypePostalServiceElementsSupplementaryPostalServiceData, name: string): XmlElement {
@@ -2021,20 +2355,20 @@ function readAddressLine(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressLine {
+  const v4 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Type","Code"]);
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
+  return defined({
     kind: "AddressLine",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+    Type: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeAddressLine(value: $kml22_gx.AddressLine, name: string): XmlElement {
@@ -2061,18 +2395,19 @@ function readAddressLinesType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AddressLinesType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, []);
   const keptScope = keeping(v2, scope);
-  const v0 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v1 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine"], true, options);
-  return {
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
+  const v0 = many(children, path, N7, readAddressLine, options);
+  const v1 = rawChildren(element, children, scope, [N7], true);
+  return defined({
     AddressLine: v0,
-    ...(v1.length === 0 ? {} : { content: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+    content: filled(v1),
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writeAddressLinesType(value: $kml22_gx.AddressLinesType, name: string): XmlElement {
@@ -2096,35 +2431,36 @@ function readAdministrativeArea(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AdministrativeArea {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v11 = otherAttributes(element, scope, ["Type","UsageType","Indicator"]);
+  const v11 = otherAttributes(element, scope, ["Type", "UsageType", "Indicator"]);
   const keptScope = keeping(v11, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "UsageType", path, scalarString, options);
   const v3 = attribute(element, "Indicator", path, scalarString, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v5 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeAreaName", readAdministrativeAreaAdministrativeAreaName, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubAdministrativeArea", readAdministrativeAreaSubAdministrativeArea, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality", readLocality, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice", readPostOffice, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v10 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeAreaName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubAdministrativeArea","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
+  const v4 = many(children, path, N7, readAddressLine, options);
+  const v5 = many(children, path, N20, readAdministrativeAreaAdministrativeAreaName, options);
+  const v6 = one(children, path, N21, readAdministrativeAreaSubAdministrativeArea, options);
+  const v7 = one(children, path, N5, readLocality, options);
+  const v8 = one(children, path, N22, readPostOffice, options);
+  const v9 = one(children, path, N23, readPostalCode, options);
+  const v10 = rawChildren(element, children, scope, [N7, N20, N21, N5, N22, N23], true);
+  return defined({
     kind: "AdministrativeArea",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { UsageType: v2 }),
-    ...(v3 === undefined ? {} : { Indicator: v3 }),
-    ...(v4.length === 0 ? {} : { AddressLine: v4 }),
-    ...(v5.length === 0 ? {} : { AdministrativeAreaName: v5 }),
-    ...(v6 === undefined ? {} : { SubAdministrativeArea: v6 }),
-    ...(v7 === undefined ? {} : { Locality: v7 }),
-    ...(v8 === undefined ? {} : { PostOffice: v8 }),
-    ...(v9 === undefined ? {} : { PostalCode: v9 }),
-    ...(v10.length === 0 ? {} : { content: v10 }),
-    ...(Object.keys(v11).length === 0 ? {} : { otherAttributes: v11 }),
-  };
+    Type: v1,
+    UsageType: v2,
+    Indicator: v3,
+    AddressLine: filled(v4),
+    AdministrativeAreaName: filled(v5),
+    SubAdministrativeArea: v6,
+    Locality: v7,
+    PostOffice: v8,
+    PostalCode: v9,
+    content: filled(v10),
+    otherAttributes: Object.keys(v11).length === 0 ? undefined : v11,
+  });
 }
 
 function writeAdministrativeArea(value: $kml22_gx.AdministrativeArea, name: string): XmlElement {
@@ -2176,19 +2512,19 @@ function readAdministrativeAreaAdministrativeAreaName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AdministrativeAreaAdministrativeAreaName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAdministrativeAreaAdministrativeAreaName(value: $kml22_gx.AdministrativeAreaAdministrativeAreaName, name: string): XmlElement {
@@ -2215,32 +2551,33 @@ function readAdministrativeAreaSubAdministrativeArea(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AdministrativeAreaSubAdministrativeArea {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v9 = otherAttributes(element, scope, ["Type","UsageType","Indicator"]);
+  const v9 = otherAttributes(element, scope, ["Type", "UsageType", "Indicator"]);
   const keptScope = keeping(v9, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "UsageType", path, scalarString, options);
   const v2 = attribute(element, "Indicator", path, scalarString, options);
-  const v3 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubAdministrativeAreaName", readAdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality", readLocality, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice", readPostOffice, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v8 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubAdministrativeAreaName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { UsageType: v1 }),
-    ...(v2 === undefined ? {} : { Indicator: v2 }),
-    ...(v3.length === 0 ? {} : { AddressLine: v3 }),
-    ...(v4.length === 0 ? {} : { SubAdministrativeAreaName: v4 }),
-    ...(v5 === undefined ? {} : { Locality: v5 }),
-    ...(v6 === undefined ? {} : { PostOffice: v6 }),
-    ...(v7 === undefined ? {} : { PostalCode: v7 }),
-    ...(v8.length === 0 ? {} : { content: v8 }),
-    ...(Object.keys(v9).length === 0 ? {} : { otherAttributes: v9 }),
-  };
+  const v3 = many(children, path, N7, readAddressLine, options);
+  const v4 = many(children, path, N24, readAdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName, options);
+  const v5 = one(children, path, N5, readLocality, options);
+  const v6 = one(children, path, N22, readPostOffice, options);
+  const v7 = one(children, path, N23, readPostalCode, options);
+  const v8 = rawChildren(element, children, scope, [N7, N24, N5, N22, N23], true);
+  return defined({
+    Type: v0,
+    UsageType: v1,
+    Indicator: v2,
+    AddressLine: filled(v3),
+    SubAdministrativeAreaName: filled(v4),
+    Locality: v5,
+    PostOffice: v6,
+    PostalCode: v7,
+    content: filled(v8),
+    otherAttributes: Object.keys(v9).length === 0 ? undefined : v9,
+  });
 }
 
 function writeAdministrativeAreaSubAdministrativeArea(value: $kml22_gx.AdministrativeAreaSubAdministrativeArea, name: string): XmlElement {
@@ -2289,19 +2626,19 @@ function readAdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeAdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName(value: $kml22_gx.AdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName, name: string): XmlElement {
@@ -2328,20 +2665,21 @@ function readAlias(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Alias {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}targetHref","{http://www.opengis.net/kml/2.2}sourceHref"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N25, N26], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}targetHref", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}sourceHref", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { targetHref: v2 }),
-    ...(v3 === undefined ? {} : { sourceHref: v3 }),
+  const v2 = one(children, path, N25, scalarElement(scalarString), options);
+  const v3 = one(children, path, N26, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    targetHref: v2,
+    sourceHref: v3,
     kind: "Alias",
-  };
+  });
 }
 
 function writeAlias(value: $kml22_gx.Alias, name: string): XmlElement {
@@ -2368,19 +2706,20 @@ function readAliasType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AliasType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}targetHref","{http://www.opengis.net/kml/2.2}sourceHref"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N25, N26], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}targetHref", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}sourceHref", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { targetHref: v2 }),
-    ...(v3 === undefined ? {} : { sourceHref: v3 }),
-  };
+  const v2 = one(children, path, N25, scalarElement(scalarString), options);
+  const v3 = one(children, path, N26, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    targetHref: v2,
+    sourceHref: v3,
+  });
 }
 
 function writeAliasType(value: $kml22_gx.AliasType, name: string): XmlElement {
@@ -2408,7 +2747,7 @@ function readAltitudeMode(
   options: XmlReadOptions,
 ): $kml22_gx.AltitudeMode {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(scalarEnum(["clampToGround","relativeToGround","absolute"]))(textOf(element), path, options), path);
   return {
@@ -2431,7 +2770,7 @@ function readAltitudeModeElement(
   options: XmlReadOptions,
 ): $kml22_gx.AltitudeModeElement {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(scalarEnum(["clampToSeaFloor","relativeToSeaFloor","clampToGround","relativeToGround","absolute"]))(textOf(element), path, options), path);
   return {
@@ -2454,7 +2793,7 @@ function readAltitudeOffset(
   options: XmlReadOptions,
 ): $kml22_gx.AltitudeOffset {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(scalarNumber)(textOf(element), path, options), path);
   return {
@@ -2476,22 +2815,23 @@ function readAnimatedUpdate(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AnimatedUpdate {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}duration","{http://www.opengis.net/kml/2.2}Update","{http://www.google.com/kml/ext/2.2}delayedStart"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N27, N28, N29], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}duration", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Update", readUpdateType, options);
-  const v4 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}delayedStart", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { duration: v2 }),
-    ...(v3 === undefined ? {} : { Update: v3 }),
-    ...(v4 === undefined ? {} : { delayedStart: v4 }),
+  const v2 = one(children, path, N27, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N28, readUpdateType, options);
+  const v4 = one(children, path, N29, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    duration: v2,
+    Update: v3,
+    delayedStart: v4,
     kind: "gx:AnimatedUpdate",
-  };
+  });
 }
 
 function writeAnimatedUpdate(value: $kml22_gx.AnimatedUpdate, name: string): XmlElement {
@@ -2521,13 +2861,14 @@ function readAtomPersonConstruct(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.AtomPersonConstruct {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.w3.org/2005/Atom}name","{http://www.w3.org/2005/Atom}uri","{http://www.w3.org/2005/Atom}email"], [], false, options);
+    reportUnread(element, children, path, scope, [N30, N31, N32], [], false, options);
   }
-  const v0 = choice<$kml22_gx.Name | $kml22_gx.Uri | $kml22_gx.Email>(element, path, scope, { "{http://www.w3.org/2005/Atom}name": readName, "{http://www.w3.org/2005/Atom}uri": readUri, "{http://www.w3.org/2005/Atom}email": readEmail }, options);
-  return {
-    ...(v0.length === 0 ? {} : { items: v0 }),
-  };
+  const v0 = choice<$kml22_gx.Name | $kml22_gx.Uri | $kml22_gx.Email>(children, path, { [N30]: readName, [N31]: readUri, [N32]: readEmail }, options);
+  return defined({
+    items: filled(v0),
+  });
 }
 
 function writeAtomPersonConstruct(value: $kml22_gx.AtomPersonConstruct, name: string): XmlElement {
@@ -2557,14 +2898,15 @@ function readAuthor(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Author {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.w3.org/2005/Atom}name","{http://www.w3.org/2005/Atom}uri","{http://www.w3.org/2005/Atom}email"], [], false, options);
+    reportUnread(element, children, path, scope, [N30, N31, N32], [], false, options);
   }
-  const v0 = choice<$kml22_gx.Name | $kml22_gx.Uri | $kml22_gx.Email>(element, path, scope, { "{http://www.w3.org/2005/Atom}name": readName, "{http://www.w3.org/2005/Atom}uri": readUri, "{http://www.w3.org/2005/Atom}email": readEmail }, options);
-  return {
-    ...(v0.length === 0 ? {} : { items: v0 }),
+  const v0 = choice<$kml22_gx.Name | $kml22_gx.Uri | $kml22_gx.Email>(children, path, { [N30]: readName, [N31]: readUri, [N32]: readEmail }, options);
+  return defined({
+    items: filled(v0),
     kind: "author",
-  };
+  });
 }
 
 function writeAuthor(value: $kml22_gx.Author, name: string): XmlElement {
@@ -2594,26 +2936,27 @@ function readBalloonStyle(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.BalloonStyle {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}bgColor","{http://www.opengis.net/kml/2.2}textColor","{http://www.opengis.net/kml/2.2}text","{http://www.opengis.net/kml/2.2}displayMode"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N34, N35, N36, N37], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}bgColor", scalarElement(scalarString), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}textColor", scalarElement(scalarString), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}text", scalarElement(scalarString), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayMode", scalarElement(orAbsent(scalarEnum(["default","hide"]))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { bgColor: v3 }),
-    ...(v4 === undefined ? {} : { textColor: v4 }),
-    ...(v5 === undefined ? {} : { text: v5 }),
-    ...(v6 === undefined ? {} : { displayMode: v6 }),
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N34, scalarElement(scalarString), options);
+  const v4 = one(children, path, N35, scalarElement(scalarString), options);
+  const v5 = one(children, path, N36, scalarElement(scalarString), options);
+  const v6 = one(children, path, N37, scalarElement(orAbsent(scalarEnum(["default","hide"]))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    bgColor: v3,
+    textColor: v4,
+    text: v5,
+    displayMode: v6,
     kind: "BalloonStyle",
-  };
+  });
 }
 
 function writeBalloonStyle(value: $kml22_gx.BalloonStyle, name: string): XmlElement {
@@ -2649,25 +2992,26 @@ function readBalloonStyleType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.BalloonStyleType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}bgColor","{http://www.opengis.net/kml/2.2}textColor","{http://www.opengis.net/kml/2.2}text","{http://www.opengis.net/kml/2.2}displayMode"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N34, N35, N36, N37], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}bgColor", scalarElement(scalarString), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}textColor", scalarElement(scalarString), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}text", scalarElement(scalarString), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayMode", scalarElement(orAbsent(scalarEnum(["default","hide"]))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { bgColor: v3 }),
-    ...(v4 === undefined ? {} : { textColor: v4 }),
-    ...(v5 === undefined ? {} : { text: v5 }),
-    ...(v6 === undefined ? {} : { displayMode: v6 }),
-  };
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N34, scalarElement(scalarString), options);
+  const v4 = one(children, path, N35, scalarElement(scalarString), options);
+  const v5 = one(children, path, N36, scalarElement(scalarString), options);
+  const v6 = one(children, path, N37, scalarElement(orAbsent(scalarEnum(["default","hide"]))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    bgColor: v3,
+    textColor: v4,
+    text: v5,
+    displayMode: v6,
+  });
 }
 
 function writeBalloonStyleType(value: $kml22_gx.BalloonStyleType, name: string): XmlElement {
@@ -2704,7 +3048,7 @@ function readBalloonVisibility(
   options: XmlReadOptions,
 ): $kml22_gx.BalloonVisibility {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(scalarBoolean)(textOf(element), path, options), path);
   return {
@@ -2726,21 +3070,22 @@ function readBasicLinkTypeDefault(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.BasicLinkTypeDefault {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}href","{http://www.google.com/kml/ext/2.2}x","{http://www.google.com/kml/ext/2.2}y","{http://www.google.com/kml/ext/2.2}w","{http://www.google.com/kml/ext/2.2}h"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
-  const v4 = xsiTypeOf(element, scope, options) === "{http://www.opengis.net/kml/2.2}BasicLinkType" ? "BasicLinkType" : undefined;
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { href: v2 }),
-    ...(v3.length === 0 ? {} : { BasicLinkSimpleExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { xsiType: v4 }),
-  };
+  const v2 = one(children, path, N38, scalarElement(scalarString), options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
+  const v4 = xsiTypeOf(element, scope, options) === N43 ? "BasicLinkType" : undefined;
+  return defined({
+    id: v0,
+    targetId: v1,
+    href: v2,
+    BasicLinkSimpleExtensionGroup: filled(v3),
+    xsiType: v4,
+  });
 }
 
 function writeBasicLinkTypeDefault(value: $kml22_gx.BasicLinkTypeDefault, name: string): XmlElement {
@@ -2785,13 +3130,14 @@ function readBoundaryType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.BoundaryType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}LinearRing"], [], false, options);
+    reportUnread(element, children, path, scope, [N44], [], false, options);
   }
-  const v0 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LinearRing", readLinearRingType, options);
-  return {
-    ...(v0 === undefined ? {} : { LinearRing: v0 }),
-  };
+  const v0 = one(children, path, N44, readLinearRingType, options);
+  return defined({
+    LinearRing: v0,
+  });
 }
 
 function writeBoundaryType(value: $kml22_gx.BoundaryType, name: string): XmlElement {
@@ -2809,21 +3155,21 @@ function readBuildingNameType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.BuildingNameType {
+  const v4 = otherAttributes(element, scope, ["Type", "TypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Type","TypeOccurrence","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "TypeOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { TypeOccurrence: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    Type: v0,
+    TypeOccurrence: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeBuildingNameType(value: $kml22_gx.BuildingNameType, name: string): XmlElement {
@@ -2853,34 +3199,35 @@ function readCamera(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Camera {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}horizFov","{http://www.google.com/kml/ext/2.2}TimeStamp","{http://www.google.com/kml/ext/2.2}TimeSpan","{http://www.google.com/kml/ext/2.2}ViewerOptions","{http://www.opengis.net/kml/2.2}longitude","{http://www.opengis.net/kml/2.2}latitude","{http://www.opengis.net/kml/2.2}altitude","{http://www.opengis.net/kml/2.2}heading","{http://www.opengis.net/kml/2.2}tilt","{http://www.opengis.net/kml/2.2}roll","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N45, N46, N47, N48, N49, N50, N51, N52, N53, N54, N55, N56], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}horizFov", scalarElement(orAbsent(scalarNumber)), options));
-  const v3 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}TimeStamp": readTimeStampElement, "{http://www.google.com/kml/ext/2.2}TimeSpan": readTimeSpanElement, "{http://www.google.com/kml/ext/2.2}ViewerOptions": readViewerOptions }, options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}longitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}latitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}altitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tilt", scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}roll", scalarElement(orAbsent(scalarNumber)), options);
-  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { horizFov: v2 }),
-    ...(v3.length === 0 ? {} : { AbstractViewObjectExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { longitude: v4 }),
-    ...(v5 === undefined ? {} : { latitude: v5 }),
-    ...(v6 === undefined ? {} : { altitude: v6 }),
-    ...(v7 === undefined ? {} : { heading: v7 }),
-    ...(v8 === undefined ? {} : { tilt: v8 }),
-    ...(v9 === undefined ? {} : { roll: v9 }),
-    ...(v10 === undefined ? {} : { altitudeModeGroup: v10 }),
+  const v2 = present(many(children, path, N45, scalarElement(orAbsent(scalarNumber)), options));
+  const v3 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(children, path, { [N46]: readTimeStampElement, [N47]: readTimeSpanElement, [N48]: readViewerOptions }, options);
+  const v4 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    horizFov: filled(v2),
+    AbstractViewObjectExtensionGroup: filled(v3),
+    longitude: v4,
+    latitude: v5,
+    altitude: v6,
+    heading: v7,
+    tilt: v8,
+    roll: v9,
+    altitudeModeGroup: v10,
     kind: "Camera",
-  };
+  });
 }
 
 function writeCamera(value: $kml22_gx.Camera, name: string): XmlElement {
@@ -2952,14 +3299,15 @@ function readChange(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Change {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}SchemaData","{http://www.opengis.net/kml/2.2}Data","{http://www.opengis.net/kml/2.2}Document","{http://www.opengis.net/kml/2.2}Folder","{http://www.opengis.net/kml/2.2}Placemark","{http://www.opengis.net/kml/2.2}NetworkLink","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}LatLonAltBox","{http://www.opengis.net/kml/2.2}Lod","{http://www.opengis.net/kml/2.2}Icon","{http://www.opengis.net/kml/2.2}Link","{http://www.opengis.net/kml/2.2}Url","{http://www.opengis.net/kml/2.2}MultiGeometry","{http://www.opengis.net/kml/2.2}Point","{http://www.opengis.net/kml/2.2}LineString","{http://www.opengis.net/kml/2.2}LinearRing","{http://www.opengis.net/kml/2.2}Polygon","{http://www.opengis.net/kml/2.2}Model","{http://www.opengis.net/kml/2.2}Location","{http://www.opengis.net/kml/2.2}Orientation","{http://www.opengis.net/kml/2.2}Scale","{http://www.opengis.net/kml/2.2}ResourceMap","{http://www.opengis.net/kml/2.2}Alias","{http://www.opengis.net/kml/2.2}GroundOverlay","{http://www.opengis.net/kml/2.2}LatLonBox","{http://www.opengis.net/kml/2.2}ScreenOverlay","{http://www.opengis.net/kml/2.2}PhotoOverlay","{http://www.opengis.net/kml/2.2}ViewVolume","{http://www.opengis.net/kml/2.2}ImagePyramid","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Pair","{http://www.opengis.net/kml/2.2}IconStyle","{http://www.opengis.net/kml/2.2}LabelStyle","{http://www.opengis.net/kml/2.2}LineStyle","{http://www.opengis.net/kml/2.2}PolyStyle","{http://www.opengis.net/kml/2.2}BalloonStyle","{http://www.opengis.net/kml/2.2}ListStyle","{http://www.opengis.net/kml/2.2}ItemIcon","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.google.com/kml/ext/2.2}AnimatedUpdate","{http://www.google.com/kml/ext/2.2}FlyTo","{http://www.google.com/kml/ext/2.2}Playlist","{http://www.google.com/kml/ext/2.2}SoundCue","{http://www.google.com/kml/ext/2.2}Tour","{http://www.google.com/kml/ext/2.2}TimeStamp","{http://www.google.com/kml/ext/2.2}TimeSpan","{http://www.google.com/kml/ext/2.2}TourControl","{http://www.google.com/kml/ext/2.2}Wait","{http://www.google.com/kml/ext/2.2}LatLonQuad","{http://www.google.com/kml/ext/2.2}Track","{http://www.google.com/kml/ext/2.2}MultiTrack","{http://www.google.com/kml/ext/2.2}ViewerOptions"], [], false, options);
+    reportUnread(element, children, path, scope, [N57, N58, N59, N60, N61, N62, N63, N64, N65, N66, N67, N68, N69, N70, N71, N72, N73, N44, N74, N75, N76, N77, N78, N79, N80, N81, N82, N83, N84, N85, N86, N87, N88, N89, N90, N91, N92, N93, N94, N95, N96, N97, N98, N99, N100, N101, N102, N103, N46, N47, N104, N105, N106, N107, N108, N48], [], false, options);
   }
-  const v0 = choice<$kml22_gx.LookAt | $kml22_gx.Camera | $kml22_gx.SchemaData | $kml22_gx.Data | $kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.Region | $kml22_gx.LatLonAltBox | $kml22_gx.Lod | $kml22_gx.Icon | $kml22_gx.LinkElement | $kml22_gx.Url | $kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Location | $kml22_gx.Orientation | $kml22_gx.ScaleElement | $kml22_gx.ResourceMap | $kml22_gx.Alias | $kml22_gx.GroundOverlay | $kml22_gx.LatLonBox | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.ViewVolume | $kml22_gx.ImagePyramid | $kml22_gx.Style | $kml22_gx.StyleMap | $kml22_gx.Pair | $kml22_gx.IconStyle | $kml22_gx.LabelStyle | $kml22_gx.LineStyle | $kml22_gx.PolyStyle | $kml22_gx.BalloonStyle | $kml22_gx.ListStyle | $kml22_gx.ItemIcon | $kml22_gx.TimeStamp | $kml22_gx.TimeSpan | $kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.Playlist | $kml22_gx.SoundCue | $kml22_gx.Tour | $kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.TourControl | $kml22_gx.Wait | $kml22_gx.LatLonQuad | $kml22_gx.Track | $kml22_gx.MultiTrack | $kml22_gx.ViewerOptions>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera, "{http://www.opengis.net/kml/2.2}SchemaData": readSchemaData, "{http://www.opengis.net/kml/2.2}Data": readData, "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder, "{http://www.opengis.net/kml/2.2}Placemark": readPlacemark, "{http://www.opengis.net/kml/2.2}NetworkLink": readNetworkLink, "{http://www.opengis.net/kml/2.2}Region": readRegion, "{http://www.opengis.net/kml/2.2}LatLonAltBox": readLatLonAltBox, "{http://www.opengis.net/kml/2.2}Lod": readLod, "{http://www.opengis.net/kml/2.2}Icon": readIcon, "{http://www.opengis.net/kml/2.2}Link": readLinkElement, "{http://www.opengis.net/kml/2.2}Url": readUrl, "{http://www.opengis.net/kml/2.2}MultiGeometry": readMultiGeometry, "{http://www.opengis.net/kml/2.2}Point": readPoint, "{http://www.opengis.net/kml/2.2}LineString": readLineString, "{http://www.opengis.net/kml/2.2}LinearRing": readLinearRing, "{http://www.opengis.net/kml/2.2}Polygon": readPolygon, "{http://www.opengis.net/kml/2.2}Model": readModel, "{http://www.opengis.net/kml/2.2}Location": readLocation, "{http://www.opengis.net/kml/2.2}Orientation": readOrientation, "{http://www.opengis.net/kml/2.2}Scale": readScaleElement, "{http://www.opengis.net/kml/2.2}ResourceMap": readResourceMap, "{http://www.opengis.net/kml/2.2}Alias": readAlias, "{http://www.opengis.net/kml/2.2}GroundOverlay": readGroundOverlay, "{http://www.opengis.net/kml/2.2}LatLonBox": readLatLonBox, "{http://www.opengis.net/kml/2.2}ScreenOverlay": readScreenOverlay, "{http://www.opengis.net/kml/2.2}PhotoOverlay": readPhotoOverlay, "{http://www.opengis.net/kml/2.2}ViewVolume": readViewVolume, "{http://www.opengis.net/kml/2.2}ImagePyramid": readImagePyramid, "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap, "{http://www.opengis.net/kml/2.2}Pair": readPair, "{http://www.opengis.net/kml/2.2}IconStyle": readIconStyle, "{http://www.opengis.net/kml/2.2}LabelStyle": readLabelStyle, "{http://www.opengis.net/kml/2.2}LineStyle": readLineStyle, "{http://www.opengis.net/kml/2.2}PolyStyle": readPolyStyle, "{http://www.opengis.net/kml/2.2}BalloonStyle": readBalloonStyle, "{http://www.opengis.net/kml/2.2}ListStyle": readListStyle, "{http://www.opengis.net/kml/2.2}ItemIcon": readItemIcon, "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan, "{http://www.google.com/kml/ext/2.2}AnimatedUpdate": readAnimatedUpdate, "{http://www.google.com/kml/ext/2.2}FlyTo": readFlyTo, "{http://www.google.com/kml/ext/2.2}Playlist": readPlaylist, "{http://www.google.com/kml/ext/2.2}SoundCue": readSoundCue, "{http://www.google.com/kml/ext/2.2}Tour": readTour, "{http://www.google.com/kml/ext/2.2}TimeStamp": readTimeStampElement, "{http://www.google.com/kml/ext/2.2}TimeSpan": readTimeSpanElement, "{http://www.google.com/kml/ext/2.2}TourControl": readTourControl, "{http://www.google.com/kml/ext/2.2}Wait": readWait, "{http://www.google.com/kml/ext/2.2}LatLonQuad": readLatLonQuad, "{http://www.google.com/kml/ext/2.2}Track": readTrack, "{http://www.google.com/kml/ext/2.2}MultiTrack": readMultiTrack, "{http://www.google.com/kml/ext/2.2}ViewerOptions": readViewerOptions }, options);
-  return {
-    ...(v0.length === 0 ? {} : { AbstractObjectGroup: v0 }),
+  const v0 = choice<$kml22_gx.LookAt | $kml22_gx.Camera | $kml22_gx.SchemaData | $kml22_gx.Data | $kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.Region | $kml22_gx.LatLonAltBox | $kml22_gx.Lod | $kml22_gx.Icon | $kml22_gx.LinkElement | $kml22_gx.Url | $kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Location | $kml22_gx.Orientation | $kml22_gx.ScaleElement | $kml22_gx.ResourceMap | $kml22_gx.Alias | $kml22_gx.GroundOverlay | $kml22_gx.LatLonBox | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.ViewVolume | $kml22_gx.ImagePyramid | $kml22_gx.Style | $kml22_gx.StyleMap | $kml22_gx.Pair | $kml22_gx.IconStyle | $kml22_gx.LabelStyle | $kml22_gx.LineStyle | $kml22_gx.PolyStyle | $kml22_gx.BalloonStyle | $kml22_gx.ListStyle | $kml22_gx.ItemIcon | $kml22_gx.TimeStamp | $kml22_gx.TimeSpan | $kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.Playlist | $kml22_gx.SoundCue | $kml22_gx.Tour | $kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.TourControl | $kml22_gx.Wait | $kml22_gx.LatLonQuad | $kml22_gx.Track | $kml22_gx.MultiTrack | $kml22_gx.ViewerOptions>(children, path, { [N57]: readLookAt, [N58]: readCamera, [N59]: readSchemaData, [N60]: readData, [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N65]: readRegion, [N66]: readLatLonAltBox, [N67]: readLod, [N68]: readIcon, [N69]: readLinkElement, [N70]: readUrl, [N71]: readMultiGeometry, [N72]: readPoint, [N73]: readLineString, [N44]: readLinearRing, [N74]: readPolygon, [N75]: readModel, [N76]: readLocation, [N77]: readOrientation, [N78]: readScaleElement, [N79]: readResourceMap, [N80]: readAlias, [N81]: readGroundOverlay, [N82]: readLatLonBox, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N85]: readViewVolume, [N86]: readImagePyramid, [N87]: readStyle, [N88]: readStyleMap, [N89]: readPair, [N90]: readIconStyle, [N91]: readLabelStyle, [N92]: readLineStyle, [N93]: readPolyStyle, [N94]: readBalloonStyle, [N95]: readListStyle, [N96]: readItemIcon, [N97]: readTimeStamp, [N98]: readTimeSpan, [N99]: readAnimatedUpdate, [N100]: readFlyTo, [N101]: readPlaylist, [N102]: readSoundCue, [N103]: readTour, [N46]: readTimeStampElement, [N47]: readTimeSpanElement, [N104]: readTourControl, [N105]: readWait, [N106]: readLatLonQuad, [N107]: readTrack, [N108]: readMultiTrack, [N48]: readViewerOptions }, options);
+  return defined({
+    AbstractObjectGroup: filled(v0),
     kind: "Change",
-  };
+  });
 }
 
 function writeChange(value: $kml22_gx.Change, name: string): XmlElement {
@@ -3148,20 +3496,20 @@ function readCountryName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.CountryName {
+  const v4 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Type","Code"]);
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
+  return defined({
     kind: "CountryName",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+    Type: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeCountryName(value: $kml22_gx.CountryName, name: string): XmlElement {
@@ -3188,14 +3536,15 @@ function readCreate(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Create {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}Document","{http://www.opengis.net/kml/2.2}Folder"], [], false, options);
+    reportUnread(element, children, path, scope, [N61, N62], [], false, options);
   }
-  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder }, options);
-  return {
-    ...(v0.length === 0 ? {} : { AbstractContainerGroup: v0 }),
+  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder>(children, path, { [N61]: readDocument, [N62]: readFolder }, options);
+  return defined({
+    AbstractContainerGroup: filled(v0),
     kind: "Create",
-  };
+  });
 }
 
 function writeCreate(value: $kml22_gx.Create, name: string): XmlElement {
@@ -3222,22 +3571,23 @@ function readData(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Data {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}displayName","{http://www.opengis.net/kml/2.2}value"], ["id","targetId","name"], false, options);
+    reportUnread(element, children, path, scope, [N109, N110], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayName", scalarElement(scalarString), options);
-  const v4 = required(one(element, path, scope, "{http://www.opengis.net/kml/2.2}value", scalarElement(scalarString), options, true), path + "/value");
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { displayName: v3 }),
+  const v3 = one(children, path, N109, scalarElement(scalarString), options);
+  const v4 = required(one(children, path, N110, scalarElement(scalarString), options, true), path + "/value");
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    displayName: v3,
     value: v4,
     kind: "Data",
-  };
+  });
 }
 
 function writeData(value: $kml22_gx.Data, name: string): XmlElement {
@@ -3265,21 +3615,22 @@ function readDataType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.DataType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}displayName","{http://www.opengis.net/kml/2.2}value"], ["id","targetId","name"], false, options);
+    reportUnread(element, children, path, scope, [N109, N110], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayName", scalarElement(scalarString), options);
-  const v4 = required(one(element, path, scope, "{http://www.opengis.net/kml/2.2}value", scalarElement(scalarString), options, true), path + "/value");
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { displayName: v3 }),
+  const v3 = one(children, path, N109, scalarElement(scalarString), options);
+  const v4 = required(one(children, path, N110, scalarElement(scalarString), options, true), path + "/value");
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    displayName: v3,
     value: v4,
-  };
+  });
 }
 
 function writeDataType(value: $kml22_gx.DataType, name: string): XmlElement {
@@ -3307,14 +3658,15 @@ function readDelete(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Delete {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}Document","{http://www.opengis.net/kml/2.2}Folder","{http://www.opengis.net/kml/2.2}Placemark","{http://www.opengis.net/kml/2.2}NetworkLink","{http://www.opengis.net/kml/2.2}GroundOverlay","{http://www.opengis.net/kml/2.2}ScreenOverlay","{http://www.opengis.net/kml/2.2}PhotoOverlay","{http://www.google.com/kml/ext/2.2}Tour"], [], false, options);
+    reportUnread(element, children, path, scope, [N61, N62, N63, N64, N81, N83, N84, N103], [], false, options);
   }
-  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder, "{http://www.opengis.net/kml/2.2}Placemark": readPlacemark, "{http://www.opengis.net/kml/2.2}NetworkLink": readNetworkLink, "{http://www.opengis.net/kml/2.2}GroundOverlay": readGroundOverlay, "{http://www.opengis.net/kml/2.2}ScreenOverlay": readScreenOverlay, "{http://www.opengis.net/kml/2.2}PhotoOverlay": readPhotoOverlay, "{http://www.google.com/kml/ext/2.2}Tour": readTour }, options);
-  return {
-    ...(v0.length === 0 ? {} : { AbstractFeatureGroup: v0 }),
+  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  return defined({
+    AbstractFeatureGroup: filled(v0),
     kind: "Delete",
-  };
+  });
 }
 
 function writeDelete(value: $kml22_gx.Delete, name: string): XmlElement {
@@ -3359,27 +3711,28 @@ function readDepartment(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Department {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v7 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v7, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v3 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DepartmentName", readDepartmentDepartmentName, options);
-  const v4 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop", readMailStopType, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v6 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DepartmentName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
+  const v2 = many(children, path, N7, readAddressLine, options);
+  const v3 = many(children, path, N111, readDepartmentDepartmentName, options);
+  const v4 = one(children, path, N112, readMailStopType, options);
+  const v5 = one(children, path, N23, readPostalCode, options);
+  const v6 = rawChildren(element, children, scope, [N7, N111, N112, N23], true);
+  return defined({
     kind: "Department",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2.length === 0 ? {} : { AddressLine: v2 }),
-    ...(v3.length === 0 ? {} : { DepartmentName: v3 }),
-    ...(v4 === undefined ? {} : { MailStop: v4 }),
-    ...(v5 === undefined ? {} : { PostalCode: v5 }),
-    ...(v6.length === 0 ? {} : { content: v6 }),
-    ...(Object.keys(v7).length === 0 ? {} : { otherAttributes: v7 }),
-  };
+    Type: v1,
+    AddressLine: filled(v2),
+    DepartmentName: filled(v3),
+    MailStop: v4,
+    PostalCode: v5,
+    content: filled(v6),
+    otherAttributes: Object.keys(v7).length === 0 ? undefined : v7,
+  });
 }
 
 function writeDepartment(value: $kml22_gx.Department, name: string): XmlElement {
@@ -3419,19 +3772,19 @@ function readDepartmentDepartmentName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.DepartmentDepartmentName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeDepartmentDepartmentName(value: $kml22_gx.DepartmentDepartmentName, name: string): XmlElement {
@@ -3458,46 +3811,47 @@ function readDependentLocalityType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.DependentLocalityType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v16 = otherAttributes(element, scope, ["Type","UsageType","Connector","Indicator"]);
+  const v16 = otherAttributes(element, scope, ["Type", "UsageType", "Connector", "Indicator"]);
   const keptScope = keeping(v16, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "UsageType", path, scalarString, options);
   const v2 = attribute(element, "Connector", path, scalarString, options);
   const v3 = attribute(element, "Indicator", path, scalarString, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v5 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityName", readDependentLocalityTypeDependentLocalityName, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityNumber", readDependentLocalityTypeDependentLocalityNumber, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox", readPostBox, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUser", readLargeMailUserType, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice", readPostOffice, options);
-  const v10 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute", readPostalRouteType, options);
-  const v11 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare", readThoroughfare, options);
-  const v12 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise", readPremise, options);
-  const v13 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality", readDependentLocalityType, options);
-  const v14 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v15 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUser","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { UsageType: v1 }),
-    ...(v2 === undefined ? {} : { Connector: v2 }),
-    ...(v3 === undefined ? {} : { Indicator: v3 }),
-    ...(v4.length === 0 ? {} : { AddressLine: v4 }),
-    ...(v5.length === 0 ? {} : { DependentLocalityName: v5 }),
-    ...(v6 === undefined ? {} : { DependentLocalityNumber: v6 }),
-    ...(v7 === undefined ? {} : { PostBox: v7 }),
-    ...(v8 === undefined ? {} : { LargeMailUser: v8 }),
-    ...(v9 === undefined ? {} : { PostOffice: v9 }),
-    ...(v10 === undefined ? {} : { PostalRoute: v10 }),
-    ...(v11 === undefined ? {} : { Thoroughfare: v11 }),
-    ...(v12 === undefined ? {} : { Premise: v12 }),
-    ...(v13 === undefined ? {} : { DependentLocality: v13 }),
-    ...(v14 === undefined ? {} : { PostalCode: v14 }),
-    ...(v15.length === 0 ? {} : { content: v15 }),
-    ...(Object.keys(v16).length === 0 ? {} : { otherAttributes: v16 }),
-  };
+  const v4 = many(children, path, N7, readAddressLine, options);
+  const v5 = many(children, path, N113, readDependentLocalityTypeDependentLocalityName, options);
+  const v6 = one(children, path, N114, readDependentLocalityTypeDependentLocalityNumber, options);
+  const v7 = one(children, path, N115, readPostBox, options);
+  const v8 = one(children, path, N116, readLargeMailUserType, options);
+  const v9 = one(children, path, N22, readPostOffice, options);
+  const v10 = one(children, path, N117, readPostalRouteType, options);
+  const v11 = one(children, path, N6, readThoroughfare, options);
+  const v12 = one(children, path, N118, readPremise, options);
+  const v13 = one(children, path, N119, readDependentLocalityType, options);
+  const v14 = one(children, path, N23, readPostalCode, options);
+  const v15 = rawChildren(element, children, scope, [N7, N113, N114, N115, N116, N22, N117, N6, N118, N119, N23], true);
+  return defined({
+    Type: v0,
+    UsageType: v1,
+    Connector: v2,
+    Indicator: v3,
+    AddressLine: filled(v4),
+    DependentLocalityName: filled(v5),
+    DependentLocalityNumber: v6,
+    PostBox: v7,
+    LargeMailUser: v8,
+    PostOffice: v9,
+    PostalRoute: v10,
+    Thoroughfare: v11,
+    Premise: v12,
+    DependentLocality: v13,
+    PostalCode: v14,
+    content: filled(v15),
+    otherAttributes: Object.keys(v16).length === 0 ? undefined : v16,
+  });
 }
 
 function writeDependentLocalityType(value: $kml22_gx.DependentLocalityType, name: string): XmlElement {
@@ -3567,19 +3921,19 @@ function readDependentLocalityTypeDependentLocalityName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.DependentLocalityTypeDependentLocalityName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeDependentLocalityTypeDependentLocalityName(value: $kml22_gx.DependentLocalityTypeDependentLocalityName, name: string): XmlElement {
@@ -3606,19 +3960,19 @@ function readDependentLocalityTypeDependentLocalityNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.DependentLocalityTypeDependentLocalityNumber {
+  const v3 = otherAttributes(element, scope, ["NameNumberOccurrence", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["NameNumberOccurrence","Code"]);
   const v0 = attribute(element, "NameNumberOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { NameNumberOccurrence: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    NameNumberOccurrence: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeDependentLocalityTypeDependentLocalityNumber(value: $kml22_gx.DependentLocalityTypeDependentLocalityNumber, name: string): XmlElement {
@@ -3645,58 +3999,59 @@ function readDocument(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Document {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.opengis.net/kml/2.2}Schema","{http://www.opengis.net/kml/2.2}Document","{http://www.opengis.net/kml/2.2}Folder","{http://www.opengis.net/kml/2.2}Placemark","{http://www.opengis.net/kml/2.2}NetworkLink","{http://www.opengis.net/kml/2.2}GroundOverlay","{http://www.opengis.net/kml/2.2}ScreenOverlay","{http://www.opengis.net/kml/2.2}PhotoOverlay","{http://www.google.com/kml/ext/2.2}Tour"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N136, N61, N62, N63, N64, N81, N83, N84, N103], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}Schema", readSchemaType, options);
-  const v22 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder, "{http://www.opengis.net/kml/2.2}Placemark": readPlacemark, "{http://www.opengis.net/kml/2.2}NetworkLink": readNetworkLink, "{http://www.opengis.net/kml/2.2}GroundOverlay": readGroundOverlay, "{http://www.opengis.net/kml/2.2}ScreenOverlay": readScreenOverlay, "{http://www.opengis.net/kml/2.2}PhotoOverlay": readPhotoOverlay, "{http://www.google.com/kml/ext/2.2}Tour": readTour }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21.length === 0 ? {} : { Schema: v21 }),
-    ...(v22.length === 0 ? {} : { AbstractFeatureGroup: v22 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = many(children, path, N136, readSchemaType, options);
+  const v22 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    Schema: filled(v21),
+    AbstractFeatureGroup: filled(v22),
     kind: "Document",
-  };
+  });
 }
 
 function writeDocument(value: $kml22_gx.Document, name: string): XmlElement {
@@ -3848,7 +4203,7 @@ function readDrawOrderElement(
   options: XmlReadOptions,
 ): $kml22_gx.DrawOrderElement {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(exactly(scalarNumber))(textOf(element), path, options), path);
   return {
@@ -3871,7 +4226,7 @@ function readEmail(
   options: XmlReadOptions,
 ): $kml22_gx.Email {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = scalarString(textOf(element), path, options);
   return {
@@ -3893,18 +4248,19 @@ function readExtendedData(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ExtendedData {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", [], true, options);
+    reportUnread(element, children, path, scope, "any", [], true, options);
   }
-  const v0 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}Data", readDataType, options);
-  const v1 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}SchemaData", readSchemaDataType, options);
-  const v2 = rawChildren(element, scope, ["{http://www.opengis.net/kml/2.2}Data","{http://www.opengis.net/kml/2.2}SchemaData"], true, options);
-  return {
-    ...(v0.length === 0 ? {} : { Data: v0 }),
-    ...(v1.length === 0 ? {} : { SchemaData: v1 }),
-    ...(v2.length === 0 ? {} : { content: v2 }),
+  const v0 = many(children, path, N60, readDataType, options);
+  const v1 = many(children, path, N59, readSchemaDataType, options);
+  const v2 = rawChildren(element, children, scope, [N60, N59], true);
+  return defined({
+    Data: filled(v0),
+    SchemaData: filled(v1),
+    content: filled(v2),
     kind: "ExtendedData",
-  };
+  });
 }
 
 function writeExtendedData(value: $kml22_gx.ExtendedData, name: string): XmlElement {
@@ -3932,17 +4288,18 @@ function readExtendedDataType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ExtendedDataType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", [], true, options);
+    reportUnread(element, children, path, scope, "any", [], true, options);
   }
-  const v0 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}Data", readDataType, options);
-  const v1 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}SchemaData", readSchemaDataType, options);
-  const v2 = rawChildren(element, scope, ["{http://www.opengis.net/kml/2.2}Data","{http://www.opengis.net/kml/2.2}SchemaData"], true, options);
-  return {
-    ...(v0.length === 0 ? {} : { Data: v0 }),
-    ...(v1.length === 0 ? {} : { SchemaData: v1 }),
-    ...(v2.length === 0 ? {} : { content: v2 }),
-  };
+  const v0 = many(children, path, N60, readDataType, options);
+  const v1 = many(children, path, N59, readSchemaDataType, options);
+  const v2 = rawChildren(element, children, scope, [N60, N59], true);
+  return defined({
+    Data: filled(v0),
+    SchemaData: filled(v1),
+    content: filled(v2),
+  });
 }
 
 function writeExtendedDataType(value: $kml22_gx.ExtendedDataType, name: string): XmlElement {
@@ -3970,28 +4327,29 @@ function readFirmType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.FirmType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v7 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v7, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}FirmName", readFirmTypeFirmName, options);
-  const v3 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department", readDepartment, options);
-  const v4 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop", readMailStopType, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v6 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}FirmName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressLine: v1 }),
-    ...(v2.length === 0 ? {} : { FirmName: v2 }),
-    ...(v3.length === 0 ? {} : { Department: v3 }),
-    ...(v4 === undefined ? {} : { MailStop: v4 }),
-    ...(v5 === undefined ? {} : { PostalCode: v5 }),
-    ...(v6.length === 0 ? {} : { content: v6 }),
-    ...(Object.keys(v7).length === 0 ? {} : { otherAttributes: v7 }),
-  };
+  const v1 = many(children, path, N7, readAddressLine, options);
+  const v2 = many(children, path, N137, readFirmTypeFirmName, options);
+  const v3 = many(children, path, N138, readDepartment, options);
+  const v4 = one(children, path, N112, readMailStopType, options);
+  const v5 = one(children, path, N23, readPostalCode, options);
+  const v6 = rawChildren(element, children, scope, [N7, N137, N138, N112, N23], true);
+  return defined({
+    Type: v0,
+    AddressLine: filled(v1),
+    FirmName: filled(v2),
+    Department: filled(v3),
+    MailStop: v4,
+    PostalCode: v5,
+    content: filled(v6),
+    otherAttributes: Object.keys(v7).length === 0 ? undefined : v7,
+  });
 }
 
 function writeFirmType(value: $kml22_gx.FirmType, name: string): XmlElement {
@@ -4036,19 +4394,19 @@ function readFirmTypeFirmName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.FirmTypeFirmName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeFirmTypeFirmName(value: $kml22_gx.FirmTypeFirmName, name: string): XmlElement {
@@ -4075,22 +4433,23 @@ function readFlyTo(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.FlyTo {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}duration","{http://www.google.com/kml/ext/2.2}flyToMode","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N27, N139, N57, N58], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}duration", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}flyToMode", scalarElement(orAbsent(scalarEnum(["bounce","smooth"]))), options);
-  const v4 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { duration: v2 }),
-    ...(v3 === undefined ? {} : { flyToMode: v3 }),
-    ...(v4 === undefined ? {} : { AbstractViewGroup: v4 }),
+  const v2 = one(children, path, N27, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N139, scalarElement(orAbsent(scalarEnum(["bounce","smooth"]))), options);
+  const v4 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    duration: v2,
+    flyToMode: v3,
+    AbstractViewGroup: v4,
     kind: "gx:FlyTo",
-  };
+  });
 }
 
 function writeFlyTo(value: $kml22_gx.FlyTo, name: string): XmlElement {
@@ -4130,56 +4489,57 @@ function readFolder(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Folder {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.opengis.net/kml/2.2}Document","{http://www.opengis.net/kml/2.2}Folder","{http://www.opengis.net/kml/2.2}Placemark","{http://www.opengis.net/kml/2.2}NetworkLink","{http://www.opengis.net/kml/2.2}GroundOverlay","{http://www.opengis.net/kml/2.2}ScreenOverlay","{http://www.opengis.net/kml/2.2}PhotoOverlay","{http://www.google.com/kml/ext/2.2}Tour"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N61, N62, N63, N64, N81, N83, N84, N103], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder, "{http://www.opengis.net/kml/2.2}Placemark": readPlacemark, "{http://www.opengis.net/kml/2.2}NetworkLink": readNetworkLink, "{http://www.opengis.net/kml/2.2}GroundOverlay": readGroundOverlay, "{http://www.opengis.net/kml/2.2}ScreenOverlay": readScreenOverlay, "{http://www.opengis.net/kml/2.2}PhotoOverlay": readPhotoOverlay, "{http://www.google.com/kml/ext/2.2}Tour": readTour }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21.length === 0 ? {} : { AbstractFeatureGroup: v21 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    AbstractFeatureGroup: filled(v21),
     kind: "Folder",
-  };
+  });
 }
 
 function writeFolder(value: $kml22_gx.Folder, name: string): XmlElement {
@@ -4325,68 +4685,69 @@ function readGroundOverlay(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.GroundOverlay {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}drawOrder","{http://www.opengis.net/kml/2.2}Icon","{http://www.opengis.net/kml/2.2}altitude","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}LatLonBox","{http://www.google.com/kml/ext/2.2}LatLonQuad"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N33, N140, N68, N51, N55, N56, N82, N106], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}drawOrder", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", readLinkType, options);
-  const v24 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}altitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v25 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v26 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LatLonBox", readLatLonBoxType, options);
-  const v27 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}LatLonQuad", readLatLonQuadType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21 === undefined ? {} : { color: v21 }),
-    ...(v22 === undefined ? {} : { drawOrder: v22 }),
-    ...(v23 === undefined ? {} : { Icon: v23 }),
-    ...(v24 === undefined ? {} : { altitude: v24 }),
-    ...(v25 === undefined ? {} : { altitudeModeGroup: v25 }),
-    ...(v26 === undefined ? {} : { LatLonBox: v26 }),
-    ...(v27.length === 0 ? {} : { LatLonQuad: v27 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = one(children, path, N33, scalarElement(scalarString), options);
+  const v22 = one(children, path, N140, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v23 = one(children, path, N68, readLinkType, options);
+  const v24 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  const v25 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v26 = one(children, path, N82, readLatLonBoxType, options);
+  const v27 = many(children, path, N106, readLatLonQuadType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    color: v21,
+    drawOrder: v22,
+    Icon: v23,
+    altitude: v24,
+    altitudeModeGroup: v25,
+    LatLonBox: v26,
+    LatLonQuad: filled(v27),
     kind: "GroundOverlay",
-  };
+  });
 }
 
 function writeGroundOverlay(value: $kml22_gx.GroundOverlay, name: string): XmlElement {
@@ -4536,7 +4897,7 @@ function readH(
   options: XmlReadOptions,
 ): $kml22_gx.H {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(exactly(scalarNumber))(textOf(element), path, options), path);
   return {
@@ -4559,19 +4920,19 @@ function readHotSpot(
   options: XmlReadOptions,
 ): $kml22_gx.HotSpot {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["x","y","xunits","yunits"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["x", "y", "xunits", "yunits"], false, options);
   }
   const v0 = attribute(element, "x", path, orAbsent(scalarNumber), options);
   const v1 = attribute(element, "y", path, orAbsent(scalarNumber), options);
   const v2 = attribute(element, "xunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
   const v3 = attribute(element, "yunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
-  return {
-    ...(v0 === undefined ? {} : { x: v0 }),
-    ...(v1 === undefined ? {} : { y: v1 }),
-    ...(v2 === undefined ? {} : { xunits: v2 }),
-    ...(v3 === undefined ? {} : { yunits: v3 }),
+  return defined({
+    x: v0,
+    y: v1,
+    xunits: v2,
+    yunits: v3,
     kind: "hotSpot",
-  };
+  });
 }
 
 function writeHotSpot(value: $kml22_gx.HotSpot, name: string): XmlElement {
@@ -4598,34 +4959,35 @@ function readIcon(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Icon {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}href","{http://www.google.com/kml/ext/2.2}x","{http://www.google.com/kml/ext/2.2}y","{http://www.google.com/kml/ext/2.2}w","{http://www.google.com/kml/ext/2.2}h","{http://www.opengis.net/kml/2.2}refreshMode","{http://www.opengis.net/kml/2.2}refreshInterval","{http://www.opengis.net/kml/2.2}viewRefreshMode","{http://www.opengis.net/kml/2.2}viewRefreshTime","{http://www.opengis.net/kml/2.2}viewBoundScale","{http://www.opengis.net/kml/2.2}viewFormat","{http://www.opengis.net/kml/2.2}httpQuery"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshTime", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewBoundScale", scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewFormat", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}httpQuery", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { href: v2 }),
-    ...(v3.length === 0 ? {} : { BasicLinkSimpleExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { refreshMode: v4 }),
-    ...(v5 === undefined ? {} : { refreshInterval: v5 }),
-    ...(v6 === undefined ? {} : { viewRefreshMode: v6 }),
-    ...(v7 === undefined ? {} : { viewRefreshTime: v7 }),
-    ...(v8 === undefined ? {} : { viewBoundScale: v8 }),
-    ...(v9 === undefined ? {} : { viewFormat: v9 }),
-    ...(v10 === undefined ? {} : { httpQuery: v10 }),
+  const v2 = one(children, path, N38, scalarElement(scalarString), options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
+  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N146, scalarElement(scalarString), options);
+  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    href: v2,
+    BasicLinkSimpleExtensionGroup: filled(v3),
+    refreshMode: v4,
+    refreshInterval: v5,
+    viewRefreshMode: v6,
+    viewRefreshTime: v7,
+    viewBoundScale: v8,
+    viewFormat: v9,
+    httpQuery: v10,
     kind: "Icon",
-  };
+  });
 }
 
 function writeIcon(value: $kml22_gx.Icon, name: string): XmlElement {
@@ -4688,30 +5050,31 @@ function readIconStyle(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.IconStyle {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}scale","{http://www.opengis.net/kml/2.2}heading","{http://www.opengis.net/kml/2.2}Icon","{http://www.opengis.net/kml/2.2}hotSpot"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N150, N52, N68, N152], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}scale", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { "{http://www.opengis.net/kml/2.2}BasicLinkType": readBasicLinkTypeDefault, "{http://www.opengis.net/kml/2.2}LinkType": readLinkTypeTyped }), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}hotSpot", readVec2Type, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { scale: v5 }),
-    ...(v6 === undefined ? {} : { heading: v6 }),
-    ...(v7 === undefined ? {} : { Icon: v7 }),
-    ...(v8 === undefined ? {} : { hotSpot: v8 }),
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N68, byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { [N43]: readBasicLinkTypeDefault, [N151]: readLinkTypeTyped }), options);
+  const v8 = one(children, path, N152, readVec2Type, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    scale: v5,
+    heading: v6,
+    Icon: v7,
+    hotSpot: v8,
     kind: "IconStyle",
-  };
+  });
 }
 
 function writeIconStyle(value: $kml22_gx.IconStyle, name: string): XmlElement {
@@ -4766,29 +5129,30 @@ function readIconStyleType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.IconStyleType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}scale","{http://www.opengis.net/kml/2.2}heading","{http://www.opengis.net/kml/2.2}Icon","{http://www.opengis.net/kml/2.2}hotSpot"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N150, N52, N68, N152], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}scale", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { "{http://www.opengis.net/kml/2.2}BasicLinkType": readBasicLinkTypeDefault, "{http://www.opengis.net/kml/2.2}LinkType": readLinkTypeTyped }), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}hotSpot", readVec2Type, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { scale: v5 }),
-    ...(v6 === undefined ? {} : { heading: v6 }),
-    ...(v7 === undefined ? {} : { Icon: v7 }),
-    ...(v8 === undefined ? {} : { hotSpot: v8 }),
-  };
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N68, byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { [N43]: readBasicLinkTypeDefault, [N151]: readLinkTypeTyped }), options);
+  const v8 = one(children, path, N152, readVec2Type, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    scale: v5,
+    heading: v6,
+    Icon: v7,
+    hotSpot: v8,
+  });
 }
 
 function writeIconStyleType(value: $kml22_gx.IconStyleType, name: string): XmlElement {
@@ -4843,24 +5207,25 @@ function readImagePyramid(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ImagePyramid {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}tileSize","{http://www.opengis.net/kml/2.2}maxWidth","{http://www.opengis.net/kml/2.2}maxHeight","{http://www.opengis.net/kml/2.2}gridOrigin"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N153, N154, N155, N156], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tileSize", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxWidth", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxHeight", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}gridOrigin", scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { tileSize: v2 }),
-    ...(v3 === undefined ? {} : { maxWidth: v3 }),
-    ...(v4 === undefined ? {} : { maxHeight: v4 }),
-    ...(v5 === undefined ? {} : { gridOrigin: v5 }),
+  const v2 = one(children, path, N153, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v3 = one(children, path, N154, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v4 = one(children, path, N155, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v5 = one(children, path, N156, scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    tileSize: v2,
+    maxWidth: v3,
+    maxHeight: v4,
+    gridOrigin: v5,
     kind: "ImagePyramid",
-  };
+  });
 }
 
 function writeImagePyramid(value: $kml22_gx.ImagePyramid, name: string): XmlElement {
@@ -4893,23 +5258,24 @@ function readImagePyramidType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ImagePyramidType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}tileSize","{http://www.opengis.net/kml/2.2}maxWidth","{http://www.opengis.net/kml/2.2}maxHeight","{http://www.opengis.net/kml/2.2}gridOrigin"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N153, N154, N155, N156], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tileSize", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxWidth", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxHeight", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}gridOrigin", scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { tileSize: v2 }),
-    ...(v3 === undefined ? {} : { maxWidth: v3 }),
-    ...(v4 === undefined ? {} : { maxHeight: v4 }),
-    ...(v5 === undefined ? {} : { gridOrigin: v5 }),
-  };
+  const v2 = one(children, path, N153, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v3 = one(children, path, N154, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v4 = one(children, path, N155, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v5 = one(children, path, N156, scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    tileSize: v2,
+    maxWidth: v3,
+    maxHeight: v4,
+    gridOrigin: v5,
+  });
 }
 
 function writeImagePyramidType(value: $kml22_gx.ImagePyramidType, name: string): XmlElement {
@@ -4942,14 +5308,15 @@ function readInnerBoundaryIs(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.InnerBoundaryIs {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}LinearRing"], [], false, options);
+    reportUnread(element, children, path, scope, [N44], [], false, options);
   }
-  const v0 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LinearRing", readLinearRingType, options);
-  return {
-    ...(v0 === undefined ? {} : { LinearRing: v0 }),
+  const v0 = one(children, path, N44, readLinearRingType, options);
+  return defined({
+    LinearRing: v0,
     kind: "innerBoundaryIs",
-  };
+  });
 }
 
 function writeInnerBoundaryIs(value: $kml22_gx.InnerBoundaryIs, name: string): XmlElement {
@@ -4967,20 +5334,21 @@ function readItemIcon(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ItemIcon {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}state","{http://www.opengis.net/kml/2.2}href"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N157, N38], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}state", scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { state: v2 }),
-    ...(v3 === undefined ? {} : { href: v3 }),
+  const v2 = one(children, path, N157, scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
+  const v3 = one(children, path, N38, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    state: v2,
+    href: v3,
     kind: "ItemIcon",
-  };
+  });
 }
 
 function writeItemIcon(value: $kml22_gx.ItemIcon, name: string): XmlElement {
@@ -5007,19 +5375,20 @@ function readItemIconType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ItemIconType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}state","{http://www.opengis.net/kml/2.2}href"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N157, N38], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}state", scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { state: v2 }),
-    ...(v3 === undefined ? {} : { href: v3 }),
-  };
+  const v2 = one(children, path, N157, scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
+  const v3 = one(children, path, N38, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    state: v2,
+    href: v3,
+  });
 }
 
 function writeItemIconType(value: $kml22_gx.ItemIconType, name: string): XmlElement {
@@ -5046,18 +5415,19 @@ function readKml(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Kml {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}NetworkLinkControl","{http://www.opengis.net/kml/2.2}Document","{http://www.opengis.net/kml/2.2}Folder","{http://www.opengis.net/kml/2.2}Placemark","{http://www.opengis.net/kml/2.2}NetworkLink","{http://www.opengis.net/kml/2.2}GroundOverlay","{http://www.opengis.net/kml/2.2}ScreenOverlay","{http://www.opengis.net/kml/2.2}PhotoOverlay","{http://www.google.com/kml/ext/2.2}Tour"], ["hint"], false, options);
+    reportUnread(element, children, path, scope, [N158, N61, N62, N63, N64, N81, N83, N84, N103], ["hint"], false, options);
   }
   const v0 = attribute(element, "hint", path, scalarString, options);
-  const v1 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}NetworkLinkControl", readNetworkLinkControlType, options);
-  const v2 = oneOf<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Document": readDocument, "{http://www.opengis.net/kml/2.2}Folder": readFolder, "{http://www.opengis.net/kml/2.2}Placemark": readPlacemark, "{http://www.opengis.net/kml/2.2}NetworkLink": readNetworkLink, "{http://www.opengis.net/kml/2.2}GroundOverlay": readGroundOverlay, "{http://www.opengis.net/kml/2.2}ScreenOverlay": readScreenOverlay, "{http://www.opengis.net/kml/2.2}PhotoOverlay": readPhotoOverlay, "{http://www.google.com/kml/ext/2.2}Tour": readTour }, options);
-  return {
-    ...(v0 === undefined ? {} : { hint: v0 }),
-    ...(v1 === undefined ? {} : { NetworkLinkControl: v1 }),
-    ...(v2 === undefined ? {} : { AbstractFeatureGroup: v2 }),
+  const v1 = one(children, path, N158, readNetworkLinkControlType, options);
+  const v2 = oneOf<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  return defined({
+    hint: v0,
+    NetworkLinkControl: v1,
+    AbstractFeatureGroup: v2,
     kind: "kml",
-  };
+  });
 }
 
 function writeKml(value: $kml22_gx.Kml, name: string): XmlElement {
@@ -5109,24 +5479,25 @@ function readLabelStyle(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LabelStyle {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}scale"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N150], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}scale", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { scale: v5 }),
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    scale: v5,
     kind: "LabelStyle",
-  };
+  });
 }
 
 function writeLabelStyle(value: $kml22_gx.LabelStyle, name: string): XmlElement {
@@ -5161,23 +5532,24 @@ function readLabelStyleType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LabelStyleType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}scale"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N150], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}scale", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { scale: v5 }),
-  };
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    scale: v5,
+  });
 }
 
 function writeLabelStyleType(value: $kml22_gx.LabelStyleType, name: string): XmlElement {
@@ -5212,34 +5584,35 @@ function readLargeMailUserType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LargeMailUserType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v10 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v10, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserName", readLargeMailUserTypeLargeMailUserName, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserIdentifier", readLargeMailUserTypeLargeMailUserIdentifier, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName", readBuildingNameType, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department", readDepartment, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox", readPostBox, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare", readThoroughfare, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v9 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserIdentifier","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressLine: v1 }),
-    ...(v2.length === 0 ? {} : { LargeMailUserName: v2 }),
-    ...(v3 === undefined ? {} : { LargeMailUserIdentifier: v3 }),
-    ...(v4.length === 0 ? {} : { BuildingName: v4 }),
-    ...(v5 === undefined ? {} : { Department: v5 }),
-    ...(v6 === undefined ? {} : { PostBox: v6 }),
-    ...(v7 === undefined ? {} : { Thoroughfare: v7 }),
-    ...(v8 === undefined ? {} : { PostalCode: v8 }),
-    ...(v9.length === 0 ? {} : { content: v9 }),
-    ...(Object.keys(v10).length === 0 ? {} : { otherAttributes: v10 }),
-  };
+  const v1 = many(children, path, N7, readAddressLine, options);
+  const v2 = many(children, path, N159, readLargeMailUserTypeLargeMailUserName, options);
+  const v3 = one(children, path, N160, readLargeMailUserTypeLargeMailUserIdentifier, options);
+  const v4 = many(children, path, N161, readBuildingNameType, options);
+  const v5 = one(children, path, N138, readDepartment, options);
+  const v6 = one(children, path, N115, readPostBox, options);
+  const v7 = one(children, path, N6, readThoroughfare, options);
+  const v8 = one(children, path, N23, readPostalCode, options);
+  const v9 = rawChildren(element, children, scope, [N7, N159, N160, N161, N138, N115, N6, N23], true);
+  return defined({
+    Type: v0,
+    AddressLine: filled(v1),
+    LargeMailUserName: filled(v2),
+    LargeMailUserIdentifier: v3,
+    BuildingName: filled(v4),
+    Department: v5,
+    PostBox: v6,
+    Thoroughfare: v7,
+    PostalCode: v8,
+    content: filled(v9),
+    otherAttributes: Object.keys(v10).length === 0 ? undefined : v10,
+  });
 }
 
 function writeLargeMailUserType(value: $kml22_gx.LargeMailUserType, name: string): XmlElement {
@@ -5293,21 +5666,21 @@ function readLargeMailUserTypeLargeMailUserIdentifier(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LargeMailUserTypeLargeMailUserIdentifier {
+  const v4 = otherAttributes(element, scope, ["Type", "Indicator", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Type","Indicator","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Indicator", path, scalarString, options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Indicator: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    Type: v0,
+    Indicator: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeLargeMailUserTypeLargeMailUserIdentifier(value: $kml22_gx.LargeMailUserTypeLargeMailUserIdentifier, name: string): XmlElement {
@@ -5337,19 +5710,19 @@ function readLargeMailUserTypeLargeMailUserName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LargeMailUserTypeLargeMailUserName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeLargeMailUserTypeLargeMailUserName(value: $kml22_gx.LargeMailUserTypeLargeMailUserName, name: string): XmlElement {
@@ -5376,30 +5749,31 @@ function readLatLonAltBox(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LatLonAltBox {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}north","{http://www.opengis.net/kml/2.2}south","{http://www.opengis.net/kml/2.2}east","{http://www.opengis.net/kml/2.2}west","{http://www.opengis.net/kml/2.2}minAltitude","{http://www.opengis.net/kml/2.2}maxAltitude","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N166, N167, N55, N56], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}north", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}south", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}east", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}west", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minAltitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxAltitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { north: v2 }),
-    ...(v3 === undefined ? {} : { south: v3 }),
-    ...(v4 === undefined ? {} : { east: v4 }),
-    ...(v5 === undefined ? {} : { west: v5 }),
-    ...(v6 === undefined ? {} : { minAltitude: v6 }),
-    ...(v7 === undefined ? {} : { maxAltitude: v7 }),
-    ...(v8 === undefined ? {} : { altitudeModeGroup: v8 }),
+  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N167, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    north: v2,
+    south: v3,
+    east: v4,
+    west: v5,
+    minAltitude: v6,
+    maxAltitude: v7,
+    altitudeModeGroup: v8,
     kind: "LatLonAltBox",
-  };
+  });
 }
 
 function writeLatLonAltBox(value: $kml22_gx.LatLonAltBox, name: string): XmlElement {
@@ -5451,29 +5825,30 @@ function readLatLonAltBoxType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LatLonAltBoxType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}north","{http://www.opengis.net/kml/2.2}south","{http://www.opengis.net/kml/2.2}east","{http://www.opengis.net/kml/2.2}west","{http://www.opengis.net/kml/2.2}minAltitude","{http://www.opengis.net/kml/2.2}maxAltitude","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N166, N167, N55, N56], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}north", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}south", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}east", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}west", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minAltitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxAltitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { north: v2 }),
-    ...(v3 === undefined ? {} : { south: v3 }),
-    ...(v4 === undefined ? {} : { east: v4 }),
-    ...(v5 === undefined ? {} : { west: v5 }),
-    ...(v6 === undefined ? {} : { minAltitude: v6 }),
-    ...(v7 === undefined ? {} : { maxAltitude: v7 }),
-    ...(v8 === undefined ? {} : { altitudeModeGroup: v8 }),
-  };
+  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N167, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    north: v2,
+    south: v3,
+    east: v4,
+    west: v5,
+    minAltitude: v6,
+    maxAltitude: v7,
+    altitudeModeGroup: v8,
+  });
 }
 
 function writeLatLonAltBoxType(value: $kml22_gx.LatLonAltBoxType, name: string): XmlElement {
@@ -5525,26 +5900,27 @@ function readLatLonBox(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LatLonBox {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}north","{http://www.opengis.net/kml/2.2}south","{http://www.opengis.net/kml/2.2}east","{http://www.opengis.net/kml/2.2}west","{http://www.opengis.net/kml/2.2}rotation"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N168], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}north", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}south", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}east", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}west", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}rotation", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { north: v2 }),
-    ...(v3 === undefined ? {} : { south: v3 }),
-    ...(v4 === undefined ? {} : { east: v4 }),
-    ...(v5 === undefined ? {} : { west: v5 }),
-    ...(v6 === undefined ? {} : { rotation: v6 }),
+  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    north: v2,
+    south: v3,
+    east: v4,
+    west: v5,
+    rotation: v6,
     kind: "LatLonBox",
-  };
+  });
 }
 
 function writeLatLonBox(value: $kml22_gx.LatLonBox, name: string): XmlElement {
@@ -5580,25 +5956,26 @@ function readLatLonBoxType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LatLonBoxType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}north","{http://www.opengis.net/kml/2.2}south","{http://www.opengis.net/kml/2.2}east","{http://www.opengis.net/kml/2.2}west","{http://www.opengis.net/kml/2.2}rotation"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N168], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}north", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}south", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}east", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}west", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}rotation", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { north: v2 }),
-    ...(v3 === undefined ? {} : { south: v3 }),
-    ...(v4 === undefined ? {} : { east: v4 }),
-    ...(v5 === undefined ? {} : { west: v5 }),
-    ...(v6 === undefined ? {} : { rotation: v6 }),
-  };
+  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    north: v2,
+    south: v3,
+    east: v4,
+    west: v5,
+    rotation: v6,
+  });
 }
 
 function writeLatLonBoxType(value: $kml22_gx.LatLonBoxType, name: string): XmlElement {
@@ -5634,18 +6011,19 @@ function readLatLonQuad(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LatLonQuad {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}coordinates"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { coordinates: v2 }),
+  const v2 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    coordinates: v2,
     kind: "gx:LatLonQuad",
-  };
+  });
 }
 
 function writeLatLonQuad(value: $kml22_gx.LatLonQuad, name: string): XmlElement {
@@ -5669,17 +6047,18 @@ function readLatLonQuadType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LatLonQuadType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}coordinates"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { coordinates: v2 }),
-  };
+  const v2 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    coordinates: v2,
+  });
 }
 
 function writeLatLonQuadType(value: $kml22_gx.LatLonQuadType, name: string): XmlElement {
@@ -5703,26 +6082,27 @@ function readLinearRing(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LinearRing {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}tessellate","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}coordinates"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { tessellate: v4 }),
-    ...(v5 === undefined ? {} : { altitudeModeGroup: v5 }),
-    ...(v6 === undefined ? {} : { coordinates: v6 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    tessellate: v4,
+    altitudeModeGroup: v5,
+    coordinates: v6,
     kind: "LinearRing",
-  };
+  });
 }
 
 function writeLinearRing(value: $kml22_gx.LinearRing, name: string): XmlElement {
@@ -5777,25 +6157,26 @@ function readLinearRingType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LinearRingType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}tessellate","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}coordinates"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { tessellate: v4 }),
-    ...(v5 === undefined ? {} : { altitudeModeGroup: v5 }),
-    ...(v6 === undefined ? {} : { coordinates: v6 }),
-  };
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    tessellate: v4,
+    altitudeModeGroup: v5,
+    coordinates: v6,
+  });
 }
 
 function writeLinearRingType(value: $kml22_gx.LinearRingType, name: string): XmlElement {
@@ -5850,26 +6231,27 @@ function readLineString(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LineString {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}tessellate","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}coordinates"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { tessellate: v4 }),
-    ...(v5 === undefined ? {} : { altitudeModeGroup: v5 }),
-    ...(v6 === undefined ? {} : { coordinates: v6 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    tessellate: v4,
+    altitudeModeGroup: v5,
+    coordinates: v6,
     kind: "LineString",
-  };
+  });
 }
 
 function writeLineString(value: $kml22_gx.LineString, name: string): XmlElement {
@@ -5924,26 +6306,27 @@ function readLineStyle(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LineStyle {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}width","{http://www.google.com/kml/ext/2.2}outerColor","{http://www.google.com/kml/ext/2.2}outerWidth","{http://www.google.com/kml/ext/2.2}physicalWidth"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N174, N175, N176, N177], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}width", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}outerColor": readOuterColor, "{http://www.google.com/kml/ext/2.2}outerWidth": unlessEmpty(readOuterWidth, []), "{http://www.google.com/kml/ext/2.2}physicalWidth": unlessEmpty(readPhysicalWidth, []) }, options));
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { width: v5 }),
-    ...(v6.length === 0 ? {} : { LineStyleSimpleExtensionGroup: v6 }),
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N174, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(children, path, { [N175]: readOuterColor, [N176]: unlessEmpty(readOuterWidth, []), [N177]: unlessEmpty(readPhysicalWidth, []) }, options));
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    width: v5,
+    LineStyleSimpleExtensionGroup: filled(v6),
     kind: "LineStyle",
-  };
+  });
 }
 
 function writeLineStyle(value: $kml22_gx.LineStyle, name: string): XmlElement {
@@ -5993,25 +6376,26 @@ function readLineStyleType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LineStyleType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}width","{http://www.google.com/kml/ext/2.2}outerColor","{http://www.google.com/kml/ext/2.2}outerWidth","{http://www.google.com/kml/ext/2.2}physicalWidth"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N174, N175, N176, N177], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}width", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}outerColor": readOuterColor, "{http://www.google.com/kml/ext/2.2}outerWidth": unlessEmpty(readOuterWidth, []), "{http://www.google.com/kml/ext/2.2}physicalWidth": unlessEmpty(readPhysicalWidth, []) }, options));
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { width: v5 }),
-    ...(v6.length === 0 ? {} : { LineStyleSimpleExtensionGroup: v6 }),
-  };
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N174, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(children, path, { [N175]: readOuterColor, [N176]: unlessEmpty(readOuterWidth, []), [N177]: unlessEmpty(readPhysicalWidth, []) }, options));
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    width: v5,
+    LineStyleSimpleExtensionGroup: filled(v6),
+  });
 }
 
 function writeLineStyleType(value: $kml22_gx.LineStyleType, name: string): XmlElement {
@@ -6062,7 +6446,7 @@ function readLink(
   options: XmlReadOptions,
 ): $kml22_gx.Link {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["href","rel","type","hreflang","title","length"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["href", "rel", "type", "hreflang", "title", "length"], false, options);
   }
   const v1 = required(attribute(element, "href", path, scalarString, options, true), path + "/@href");
   const v2 = attribute(element, "rel", path, scalarString, options);
@@ -6070,15 +6454,15 @@ function readLink(
   const v4 = attribute(element, "hreflang", path, scalarString, options);
   const v5 = attribute(element, "title", path, scalarString, options);
   const v6 = attribute(element, "length", path, scalarString, options);
-  return {
+  return defined({
     kind: "link",
     href: v1,
-    ...(v2 === undefined ? {} : { rel: v2 }),
-    ...(v3 === undefined ? {} : { type: v3 }),
-    ...(v4 === undefined ? {} : { hreflang: v4 }),
-    ...(v5 === undefined ? {} : { title: v5 }),
-    ...(v6 === undefined ? {} : { length: v6 }),
-  };
+    rel: v2,
+    type: v3,
+    hreflang: v4,
+    title: v5,
+    length: v6,
+  });
 }
 
 function writeLink(value: $kml22_gx.Link, name: string): XmlElement {
@@ -6109,34 +6493,35 @@ function readLinkElement(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LinkElement {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}href","{http://www.google.com/kml/ext/2.2}x","{http://www.google.com/kml/ext/2.2}y","{http://www.google.com/kml/ext/2.2}w","{http://www.google.com/kml/ext/2.2}h","{http://www.opengis.net/kml/2.2}refreshMode","{http://www.opengis.net/kml/2.2}refreshInterval","{http://www.opengis.net/kml/2.2}viewRefreshMode","{http://www.opengis.net/kml/2.2}viewRefreshTime","{http://www.opengis.net/kml/2.2}viewBoundScale","{http://www.opengis.net/kml/2.2}viewFormat","{http://www.opengis.net/kml/2.2}httpQuery"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshTime", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewBoundScale", scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewFormat", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}httpQuery", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { href: v2 }),
-    ...(v3.length === 0 ? {} : { BasicLinkSimpleExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { refreshMode: v4 }),
-    ...(v5 === undefined ? {} : { refreshInterval: v5 }),
-    ...(v6 === undefined ? {} : { viewRefreshMode: v6 }),
-    ...(v7 === undefined ? {} : { viewRefreshTime: v7 }),
-    ...(v8 === undefined ? {} : { viewBoundScale: v8 }),
-    ...(v9 === undefined ? {} : { viewFormat: v9 }),
-    ...(v10 === undefined ? {} : { httpQuery: v10 }),
+  const v2 = one(children, path, N38, scalarElement(scalarString), options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
+  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N146, scalarElement(scalarString), options);
+  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    href: v2,
+    BasicLinkSimpleExtensionGroup: filled(v3),
+    refreshMode: v4,
+    refreshInterval: v5,
+    viewRefreshMode: v6,
+    viewRefreshTime: v7,
+    viewBoundScale: v8,
+    viewFormat: v9,
+    httpQuery: v10,
     kind: "Link",
-  };
+  });
 }
 
 function writeLinkElement(value: $kml22_gx.LinkElement, name: string): XmlElement {
@@ -6200,15 +6585,15 @@ function readLinkSnippet(
   options: XmlReadOptions,
 ): $kml22_gx.LinkSnippet {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["maxLines"], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["maxLines"], true, options);
   }
   const v0 = attribute(element, "maxLines", path, orAbsent(exactly(scalarNumber)), options);
   const v1 = scalarString(textOf(element), path, options);
-  return {
-    ...(v0 === undefined ? {} : { maxLines: v0 }),
+  return defined({
+    maxLines: v0,
     value: v1,
     kind: "linkSnippet",
-  };
+  });
 }
 
 function writeLinkSnippet(value: $kml22_gx.LinkSnippet, name: string): XmlElement {
@@ -6227,33 +6612,34 @@ function readLinkType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LinkType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}href","{http://www.google.com/kml/ext/2.2}x","{http://www.google.com/kml/ext/2.2}y","{http://www.google.com/kml/ext/2.2}w","{http://www.google.com/kml/ext/2.2}h","{http://www.opengis.net/kml/2.2}refreshMode","{http://www.opengis.net/kml/2.2}refreshInterval","{http://www.opengis.net/kml/2.2}viewRefreshMode","{http://www.opengis.net/kml/2.2}viewRefreshTime","{http://www.opengis.net/kml/2.2}viewBoundScale","{http://www.opengis.net/kml/2.2}viewFormat","{http://www.opengis.net/kml/2.2}httpQuery"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshTime", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewBoundScale", scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewFormat", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}httpQuery", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { href: v2 }),
-    ...(v3.length === 0 ? {} : { BasicLinkSimpleExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { refreshMode: v4 }),
-    ...(v5 === undefined ? {} : { refreshInterval: v5 }),
-    ...(v6 === undefined ? {} : { viewRefreshMode: v6 }),
-    ...(v7 === undefined ? {} : { viewRefreshTime: v7 }),
-    ...(v8 === undefined ? {} : { viewBoundScale: v8 }),
-    ...(v9 === undefined ? {} : { viewFormat: v9 }),
-    ...(v10 === undefined ? {} : { httpQuery: v10 }),
-  };
+  const v2 = one(children, path, N38, scalarElement(scalarString), options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
+  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N146, scalarElement(scalarString), options);
+  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    href: v2,
+    BasicLinkSimpleExtensionGroup: filled(v3),
+    refreshMode: v4,
+    refreshInterval: v5,
+    viewRefreshMode: v6,
+    viewRefreshTime: v7,
+    viewBoundScale: v8,
+    viewFormat: v9,
+    httpQuery: v10,
+  });
 }
 
 function writeLinkType(value: $kml22_gx.LinkType, name: string): XmlElement {
@@ -6316,34 +6702,35 @@ function readLinkTypeTyped(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LinkTypeTyped {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}href","{http://www.google.com/kml/ext/2.2}x","{http://www.google.com/kml/ext/2.2}y","{http://www.google.com/kml/ext/2.2}w","{http://www.google.com/kml/ext/2.2}h","{http://www.opengis.net/kml/2.2}refreshMode","{http://www.opengis.net/kml/2.2}refreshInterval","{http://www.opengis.net/kml/2.2}viewRefreshMode","{http://www.opengis.net/kml/2.2}viewRefreshTime","{http://www.opengis.net/kml/2.2}viewBoundScale","{http://www.opengis.net/kml/2.2}viewFormat","{http://www.opengis.net/kml/2.2}httpQuery"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshTime", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewBoundScale", scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewFormat", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}httpQuery", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { href: v2 }),
-    ...(v3.length === 0 ? {} : { BasicLinkSimpleExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { refreshMode: v4 }),
-    ...(v5 === undefined ? {} : { refreshInterval: v5 }),
-    ...(v6 === undefined ? {} : { viewRefreshMode: v6 }),
-    ...(v7 === undefined ? {} : { viewRefreshTime: v7 }),
-    ...(v8 === undefined ? {} : { viewBoundScale: v8 }),
-    ...(v9 === undefined ? {} : { viewFormat: v9 }),
-    ...(v10 === undefined ? {} : { httpQuery: v10 }),
+  const v2 = one(children, path, N38, scalarElement(scalarString), options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
+  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N146, scalarElement(scalarString), options);
+  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    href: v2,
+    BasicLinkSimpleExtensionGroup: filled(v3),
+    refreshMode: v4,
+    refreshInterval: v5,
+    viewRefreshMode: v6,
+    viewRefreshTime: v7,
+    viewBoundScale: v8,
+    viewFormat: v9,
+    httpQuery: v10,
     xsiType: "LinkType",
-  };
+  });
 }
 
 function writeLinkTypeTyped(value: $kml22_gx.LinkTypeTyped, name: string): XmlElement {
@@ -6407,24 +6794,25 @@ function readListStyle(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ListStyle {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}listItemType","{http://www.opengis.net/kml/2.2}bgColor","{http://www.opengis.net/kml/2.2}ItemIcon","{http://www.opengis.net/kml/2.2}maxSnippetLines"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N178, N34, N96, N179], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}listItemType", scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}bgColor", scalarElement(scalarString), options);
-  const v4 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}ItemIcon", readItemIconType, options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxSnippetLines", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { listItemType: v2 }),
-    ...(v3 === undefined ? {} : { bgColor: v3 }),
-    ...(v4.length === 0 ? {} : { ItemIcon: v4 }),
-    ...(v5 === undefined ? {} : { maxSnippetLines: v5 }),
+  const v2 = one(children, path, N178, scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
+  const v3 = one(children, path, N34, scalarElement(scalarString), options);
+  const v4 = many(children, path, N96, readItemIconType, options);
+  const v5 = one(children, path, N179, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    listItemType: v2,
+    bgColor: v3,
+    ItemIcon: filled(v4),
+    maxSnippetLines: v5,
     kind: "ListStyle",
-  };
+  });
 }
 
 function writeListStyle(value: $kml22_gx.ListStyle, name: string): XmlElement {
@@ -6459,23 +6847,24 @@ function readListStyleType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ListStyleType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}listItemType","{http://www.opengis.net/kml/2.2}bgColor","{http://www.opengis.net/kml/2.2}ItemIcon","{http://www.opengis.net/kml/2.2}maxSnippetLines"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N178, N34, N96, N179], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}listItemType", scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}bgColor", scalarElement(scalarString), options);
-  const v4 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}ItemIcon", readItemIconType, options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxSnippetLines", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { listItemType: v2 }),
-    ...(v3 === undefined ? {} : { bgColor: v3 }),
-    ...(v4.length === 0 ? {} : { ItemIcon: v4 }),
-    ...(v5 === undefined ? {} : { maxSnippetLines: v5 }),
-  };
+  const v2 = one(children, path, N178, scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
+  const v3 = one(children, path, N34, scalarElement(scalarString), options);
+  const v4 = many(children, path, N96, readItemIconType, options);
+  const v5 = one(children, path, N179, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    listItemType: v2,
+    bgColor: v3,
+    ItemIcon: filled(v4),
+    maxSnippetLines: v5,
+  });
 }
 
 function writeListStyleType(value: $kml22_gx.ListStyleType, name: string): XmlElement {
@@ -6510,43 +6899,44 @@ function readLocality(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Locality {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v15 = otherAttributes(element, scope, ["Type","UsageType","Indicator"]);
+  const v15 = otherAttributes(element, scope, ["Type", "UsageType", "Indicator"]);
   const keptScope = keeping(v15, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "UsageType", path, scalarString, options);
   const v3 = attribute(element, "Indicator", path, scalarString, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v5 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LocalityName", readLocalityLocalityName, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox", readPostBox, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUser", readLargeMailUserType, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice", readPostOffice, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute", readPostalRouteType, options);
-  const v10 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare", readThoroughfare, options);
-  const v11 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise", readPremise, options);
-  const v12 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality", readDependentLocalityType, options);
-  const v13 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v14 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LocalityName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUser","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
+  const v4 = many(children, path, N7, readAddressLine, options);
+  const v5 = many(children, path, N180, readLocalityLocalityName, options);
+  const v6 = one(children, path, N115, readPostBox, options);
+  const v7 = one(children, path, N116, readLargeMailUserType, options);
+  const v8 = one(children, path, N22, readPostOffice, options);
+  const v9 = one(children, path, N117, readPostalRouteType, options);
+  const v10 = one(children, path, N6, readThoroughfare, options);
+  const v11 = one(children, path, N118, readPremise, options);
+  const v12 = one(children, path, N119, readDependentLocalityType, options);
+  const v13 = one(children, path, N23, readPostalCode, options);
+  const v14 = rawChildren(element, children, scope, [N7, N180, N115, N116, N22, N117, N6, N118, N119, N23], true);
+  return defined({
     kind: "Locality",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { UsageType: v2 }),
-    ...(v3 === undefined ? {} : { Indicator: v3 }),
-    ...(v4.length === 0 ? {} : { AddressLine: v4 }),
-    ...(v5.length === 0 ? {} : { LocalityName: v5 }),
-    ...(v6 === undefined ? {} : { PostBox: v6 }),
-    ...(v7 === undefined ? {} : { LargeMailUser: v7 }),
-    ...(v8 === undefined ? {} : { PostOffice: v8 }),
-    ...(v9 === undefined ? {} : { PostalRoute: v9 }),
-    ...(v10 === undefined ? {} : { Thoroughfare: v10 }),
-    ...(v11 === undefined ? {} : { Premise: v11 }),
-    ...(v12 === undefined ? {} : { DependentLocality: v12 }),
-    ...(v13 === undefined ? {} : { PostalCode: v13 }),
-    ...(v14.length === 0 ? {} : { content: v14 }),
-    ...(Object.keys(v15).length === 0 ? {} : { otherAttributes: v15 }),
-  };
+    Type: v1,
+    UsageType: v2,
+    Indicator: v3,
+    AddressLine: filled(v4),
+    LocalityName: filled(v5),
+    PostBox: v6,
+    LargeMailUser: v7,
+    PostOffice: v8,
+    PostalRoute: v9,
+    Thoroughfare: v10,
+    Premise: v11,
+    DependentLocality: v12,
+    PostalCode: v13,
+    content: filled(v14),
+    otherAttributes: Object.keys(v15).length === 0 ? undefined : v15,
+  });
 }
 
 function writeLocality(value: $kml22_gx.Locality, name: string): XmlElement {
@@ -6610,19 +7000,19 @@ function readLocalityLocalityName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LocalityLocalityName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeLocalityLocalityName(value: $kml22_gx.LocalityLocalityName, name: string): XmlElement {
@@ -6649,22 +7039,23 @@ function readLocation(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Location {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}longitude","{http://www.opengis.net/kml/2.2}latitude","{http://www.opengis.net/kml/2.2}altitude"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N49, N50, N51], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}longitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}latitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}altitude", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { longitude: v2 }),
-    ...(v3 === undefined ? {} : { latitude: v3 }),
-    ...(v4 === undefined ? {} : { altitude: v4 }),
+  const v2 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    longitude: v2,
+    latitude: v3,
+    altitude: v4,
     kind: "Location",
-  };
+  });
 }
 
 function writeLocation(value: $kml22_gx.Location, name: string): XmlElement {
@@ -6694,21 +7085,22 @@ function readLocationType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LocationType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}longitude","{http://www.opengis.net/kml/2.2}latitude","{http://www.opengis.net/kml/2.2}altitude"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N49, N50, N51], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}longitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}latitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}altitude", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { longitude: v2 }),
-    ...(v3 === undefined ? {} : { latitude: v3 }),
-    ...(v4 === undefined ? {} : { altitude: v4 }),
-  };
+  const v2 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    longitude: v2,
+    latitude: v3,
+    altitude: v4,
+  });
 }
 
 function writeLocationType(value: $kml22_gx.LocationType, name: string): XmlElement {
@@ -6738,24 +7130,25 @@ function readLod(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Lod {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}minLodPixels","{http://www.opengis.net/kml/2.2}maxLodPixels","{http://www.opengis.net/kml/2.2}minFadeExtent","{http://www.opengis.net/kml/2.2}maxFadeExtent"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N181, N182, N183, N184], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minLodPixels", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxLodPixels", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minFadeExtent", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxFadeExtent", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { minLodPixels: v2 }),
-    ...(v3 === undefined ? {} : { maxLodPixels: v3 }),
-    ...(v4 === undefined ? {} : { minFadeExtent: v4 }),
-    ...(v5 === undefined ? {} : { maxFadeExtent: v5 }),
+  const v2 = one(children, path, N181, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N182, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N183, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N184, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    minLodPixels: v2,
+    maxLodPixels: v3,
+    minFadeExtent: v4,
+    maxFadeExtent: v5,
     kind: "Lod",
-  };
+  });
 }
 
 function writeLod(value: $kml22_gx.Lod, name: string): XmlElement {
@@ -6788,23 +7181,24 @@ function readLodType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LodType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}minLodPixels","{http://www.opengis.net/kml/2.2}maxLodPixels","{http://www.opengis.net/kml/2.2}minFadeExtent","{http://www.opengis.net/kml/2.2}maxFadeExtent"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N181, N182, N183, N184], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minLodPixels", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxLodPixels", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minFadeExtent", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxFadeExtent", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { minLodPixels: v2 }),
-    ...(v3 === undefined ? {} : { maxLodPixels: v3 }),
-    ...(v4 === undefined ? {} : { minFadeExtent: v4 }),
-    ...(v5 === undefined ? {} : { maxFadeExtent: v5 }),
-  };
+  const v2 = one(children, path, N181, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N182, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N183, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N184, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    minLodPixels: v2,
+    maxLodPixels: v3,
+    minFadeExtent: v4,
+    maxFadeExtent: v5,
+  });
 }
 
 function writeLodType(value: $kml22_gx.LodType, name: string): XmlElement {
@@ -6837,34 +7231,35 @@ function readLookAt(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.LookAt {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}horizFov","{http://www.google.com/kml/ext/2.2}TimeStamp","{http://www.google.com/kml/ext/2.2}TimeSpan","{http://www.google.com/kml/ext/2.2}ViewerOptions","{http://www.opengis.net/kml/2.2}longitude","{http://www.opengis.net/kml/2.2}latitude","{http://www.opengis.net/kml/2.2}altitude","{http://www.opengis.net/kml/2.2}heading","{http://www.opengis.net/kml/2.2}tilt","{http://www.opengis.net/kml/2.2}range","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N45, N46, N47, N48, N49, N50, N51, N52, N53, N185, N55, N56], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}horizFov", scalarElement(orAbsent(scalarNumber)), options));
-  const v3 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}TimeStamp": readTimeStampElement, "{http://www.google.com/kml/ext/2.2}TimeSpan": readTimeSpanElement, "{http://www.google.com/kml/ext/2.2}ViewerOptions": readViewerOptions }, options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}longitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}latitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}altitude", scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tilt", scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}range", scalarElement(orAbsent(scalarNumber)), options);
-  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { horizFov: v2 }),
-    ...(v3.length === 0 ? {} : { AbstractViewObjectExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { longitude: v4 }),
-    ...(v5 === undefined ? {} : { latitude: v5 }),
-    ...(v6 === undefined ? {} : { altitude: v6 }),
-    ...(v7 === undefined ? {} : { heading: v7 }),
-    ...(v8 === undefined ? {} : { tilt: v8 }),
-    ...(v9 === undefined ? {} : { range: v9 }),
-    ...(v10 === undefined ? {} : { altitudeModeGroup: v10 }),
+  const v2 = present(many(children, path, N45, scalarElement(orAbsent(scalarNumber)), options));
+  const v3 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(children, path, { [N46]: readTimeStampElement, [N47]: readTimeSpanElement, [N48]: readViewerOptions }, options);
+  const v4 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N185, scalarElement(orAbsent(scalarNumber)), options);
+  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    horizFov: filled(v2),
+    AbstractViewObjectExtensionGroup: filled(v3),
+    longitude: v4,
+    latitude: v5,
+    altitude: v6,
+    heading: v7,
+    tilt: v8,
+    range: v9,
+    altitudeModeGroup: v10,
     kind: "LookAt",
-  };
+  });
 }
 
 function writeLookAt(value: $kml22_gx.LookAt, name: string): XmlElement {
@@ -6936,24 +7331,25 @@ function readMailStopType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.MailStopType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v5 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v5, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v2 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopName", readMailStopTypeMailStopName, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopNumber", readMailStopTypeMailStopNumber, options);
-  const v4 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopNumber"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressLine: v1 }),
-    ...(v2 === undefined ? {} : { MailStopName: v2 }),
-    ...(v3 === undefined ? {} : { MailStopNumber: v3 }),
-    ...(v4.length === 0 ? {} : { content: v4 }),
-    ...(Object.keys(v5).length === 0 ? {} : { otherAttributes: v5 }),
-  };
+  const v1 = many(children, path, N7, readAddressLine, options);
+  const v2 = one(children, path, N186, readMailStopTypeMailStopName, options);
+  const v3 = one(children, path, N187, readMailStopTypeMailStopNumber, options);
+  const v4 = rawChildren(element, children, scope, [N7, N186, N187], true);
+  return defined({
+    Type: v0,
+    AddressLine: filled(v1),
+    MailStopName: v2,
+    MailStopNumber: v3,
+    content: filled(v4),
+    otherAttributes: Object.keys(v5).length === 0 ? undefined : v5,
+  });
 }
 
 function writeMailStopType(value: $kml22_gx.MailStopType, name: string): XmlElement {
@@ -6988,19 +7384,19 @@ function readMailStopTypeMailStopName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.MailStopTypeMailStopName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeMailStopTypeMailStopName(value: $kml22_gx.MailStopTypeMailStopName, name: string): XmlElement {
@@ -7027,19 +7423,19 @@ function readMailStopTypeMailStopNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.MailStopTypeMailStopNumber {
+  const v3 = otherAttributes(element, scope, ["NameNumberSeparator", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["NameNumberSeparator","Code"]);
   const v0 = attribute(element, "NameNumberSeparator", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { NameNumberSeparator: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    NameNumberSeparator: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeMailStopTypeMailStopNumber(value: $kml22_gx.MailStopTypeMailStopNumber, name: string): XmlElement {
@@ -7066,14 +7462,15 @@ function readMetadata(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Metadata {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", [], true, options);
+    reportUnread(element, children, path, scope, "any", [], true, options);
   }
-  const v0 = rawChildren(element, scope, [], true, options);
-  return {
-    ...(v0.length === 0 ? {} : { content: v0 }),
+  const v0 = rawChildren(element, children, scope, [], true);
+  return defined({
+    content: filled(v0),
     kind: "Metadata",
-  };
+  });
 }
 
 function writeMetadata(value: $kml22_gx.Metadata, name: string): XmlElement {
@@ -7091,13 +7488,14 @@ function readMetadataType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.MetadataType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", [], true, options);
+    reportUnread(element, children, path, scope, "any", [], true, options);
   }
-  const v0 = rawChildren(element, scope, [], true, options);
-  return {
-    ...(v0.length === 0 ? {} : { content: v0 }),
-  };
+  const v0 = rawChildren(element, children, scope, [], true);
+  return defined({
+    content: filled(v0),
+  });
 }
 
 function writeMetadataType(value: $kml22_gx.MetadataType, name: string): XmlElement {
@@ -7115,30 +7513,31 @@ function readModel(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Model {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}Location","{http://www.opengis.net/kml/2.2}Orientation","{http://www.opengis.net/kml/2.2}Scale","{http://www.opengis.net/kml/2.2}Link","{http://www.opengis.net/kml/2.2}ResourceMap"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N55, N56, N76, N77, N78, N69, N79], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Location", readLocationType, options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Orientation", readOrientationType, options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Scale", readScaleType, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Link", readLinkType, options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ResourceMap", readResourceMapType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { altitudeModeGroup: v3 }),
-    ...(v4 === undefined ? {} : { Location: v4 }),
-    ...(v5 === undefined ? {} : { Orientation: v5 }),
-    ...(v6 === undefined ? {} : { Scale: v6 }),
-    ...(v7 === undefined ? {} : { Link: v7 }),
-    ...(v8 === undefined ? {} : { ResourceMap: v8 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v4 = one(children, path, N76, readLocationType, options);
+  const v5 = one(children, path, N77, readOrientationType, options);
+  const v6 = one(children, path, N78, readScaleType, options);
+  const v7 = one(children, path, N69, readLinkType, options);
+  const v8 = one(children, path, N79, readResourceMapType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    altitudeModeGroup: v3,
+    Location: v4,
+    Orientation: v5,
+    Scale: v6,
+    Link: v7,
+    ResourceMap: v8,
     kind: "Model",
-  };
+  });
 }
 
 function writeModel(value: $kml22_gx.Model, name: string): XmlElement {
@@ -7199,29 +7598,30 @@ function readModelType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ModelType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}Location","{http://www.opengis.net/kml/2.2}Orientation","{http://www.opengis.net/kml/2.2}Scale","{http://www.opengis.net/kml/2.2}Link","{http://www.opengis.net/kml/2.2}ResourceMap"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N55, N56, N76, N77, N78, N69, N79], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Location", readLocationType, options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Orientation", readOrientationType, options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Scale", readScaleType, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Link", readLinkType, options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ResourceMap", readResourceMapType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { altitudeModeGroup: v3 }),
-    ...(v4 === undefined ? {} : { Location: v4 }),
-    ...(v5 === undefined ? {} : { Orientation: v5 }),
-    ...(v6 === undefined ? {} : { Scale: v6 }),
-    ...(v7 === undefined ? {} : { Link: v7 }),
-    ...(v8 === undefined ? {} : { ResourceMap: v8 }),
-  };
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v4 = one(children, path, N76, readLocationType, options);
+  const v5 = one(children, path, N77, readOrientationType, options);
+  const v6 = one(children, path, N78, readScaleType, options);
+  const v7 = one(children, path, N69, readLinkType, options);
+  const v8 = one(children, path, N79, readResourceMapType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    altitudeModeGroup: v3,
+    Location: v4,
+    Orientation: v5,
+    Scale: v6,
+    Link: v7,
+    ResourceMap: v8,
+  });
 }
 
 function writeModelType(value: $kml22_gx.ModelType, name: string): XmlElement {
@@ -7282,20 +7682,21 @@ function readMultiGeometry(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.MultiGeometry {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}MultiGeometry","{http://www.opengis.net/kml/2.2}Point","{http://www.opengis.net/kml/2.2}LineString","{http://www.opengis.net/kml/2.2}LinearRing","{http://www.opengis.net/kml/2.2}Polygon","{http://www.opengis.net/kml/2.2}Model","{http://www.google.com/kml/ext/2.2}Track","{http://www.google.com/kml/ext/2.2}MultiTrack"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N71, N72, N73, N44, N74, N75, N107, N108], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = choice<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(element, path, scope, { "{http://www.opengis.net/kml/2.2}MultiGeometry": readMultiGeometry, "{http://www.opengis.net/kml/2.2}Point": readPoint, "{http://www.opengis.net/kml/2.2}LineString": readLineString, "{http://www.opengis.net/kml/2.2}LinearRing": readLinearRing, "{http://www.opengis.net/kml/2.2}Polygon": readPolygon, "{http://www.opengis.net/kml/2.2}Model": readModel, "{http://www.google.com/kml/ext/2.2}Track": readTrack, "{http://www.google.com/kml/ext/2.2}MultiTrack": readMultiTrack }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3.length === 0 ? {} : { AbstractGeometryGroup: v3 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = choice<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(children, path, { [N71]: readMultiGeometry, [N72]: readPoint, [N73]: readLineString, [N44]: readLinearRing, [N74]: readPolygon, [N75]: readModel, [N107]: readTrack, [N108]: readMultiTrack }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    AbstractGeometryGroup: filled(v3),
     kind: "MultiGeometry",
-  };
+  });
 }
 
 function writeMultiGeometry(value: $kml22_gx.MultiGeometry, name: string): XmlElement {
@@ -7358,24 +7759,25 @@ function readMultiTrack(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.MultiTrack {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}interpolate","{http://www.google.com/kml/ext/2.2}Track"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N55, N56, N188, N107], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v4 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}interpolate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}Track", readTrackType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { altitudeModeGroup: v3 }),
-    ...(v4 === undefined ? {} : { interpolate: v4 }),
-    ...(v5.length === 0 ? {} : { Track: v5 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v4 = one(children, path, N188, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = many(children, path, N107, readTrackType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    altitudeModeGroup: v3,
+    interpolate: v4,
+    Track: filled(v5),
     kind: "gx:MultiTrack",
-  };
+  });
 }
 
 function writeMultiTrack(value: $kml22_gx.MultiTrack, name: string): XmlElement {
@@ -7430,7 +7832,7 @@ function readName(
   options: XmlReadOptions,
 ): $kml22_gx.Name {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = scalarString(textOf(element), path, options);
   return {
@@ -7452,62 +7854,63 @@ function readNetworkLink(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.NetworkLink {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.opengis.net/kml/2.2}refreshVisibility","{http://www.opengis.net/kml/2.2}flyToView","{http://www.opengis.net/kml/2.2}Url","{http://www.opengis.net/kml/2.2}Link"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N189, N190, N70, N69], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshVisibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}flyToView", scalarElement(orAbsent(scalarBoolean)), options);
-  const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Url", readLinkType, options);
-  const v24 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Link", readLinkType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21 === undefined ? {} : { refreshVisibility: v21 }),
-    ...(v22 === undefined ? {} : { flyToView: v22 }),
-    ...(v23 === undefined ? {} : { Url: v23 }),
-    ...(v24 === undefined ? {} : { Link: v24 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = one(children, path, N189, scalarElement(orAbsent(scalarBoolean)), options);
+  const v22 = one(children, path, N190, scalarElement(orAbsent(scalarBoolean)), options);
+  const v23 = one(children, path, N70, readLinkType, options);
+  const v24 = one(children, path, N69, readLinkType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    refreshVisibility: v21,
+    flyToView: v22,
+    Url: v23,
+    Link: v24,
     kind: "NetworkLink",
-  };
+  });
 }
 
 function writeNetworkLink(value: $kml22_gx.NetworkLink, name: string): XmlElement {
@@ -7635,32 +8038,33 @@ function readNetworkLinkControl(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.NetworkLinkControl {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}minRefreshPeriod","{http://www.opengis.net/kml/2.2}maxSessionLength","{http://www.opengis.net/kml/2.2}cookie","{http://www.opengis.net/kml/2.2}message","{http://www.opengis.net/kml/2.2}linkName","{http://www.opengis.net/kml/2.2}linkDescription","{http://www.opengis.net/kml/2.2}linkSnippet","{http://www.opengis.net/kml/2.2}expires","{http://www.opengis.net/kml/2.2}Update","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera"], [], false, options);
+    reportUnread(element, children, path, scope, [N191, N192, N193, N194, N195, N196, N197, N198, N28, N57, N58], [], false, options);
   }
-  const v0 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minRefreshPeriod", scalarElement(orAbsent(scalarNumber)), options);
-  const v1 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxSessionLength", scalarElement(orAbsent(scalarNumber)), options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}cookie", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}message", scalarElement(scalarString), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}linkName", scalarElement(scalarString), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}linkDescription", scalarElement(scalarString), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}linkSnippet", readSnippetType, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}expires", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Update", readUpdateType, options);
-  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  return {
-    ...(v0 === undefined ? {} : { minRefreshPeriod: v0 }),
-    ...(v1 === undefined ? {} : { maxSessionLength: v1 }),
-    ...(v2 === undefined ? {} : { cookie: v2 }),
-    ...(v3 === undefined ? {} : { message: v3 }),
-    ...(v4 === undefined ? {} : { linkName: v4 }),
-    ...(v5 === undefined ? {} : { linkDescription: v5 }),
-    ...(v6 === undefined ? {} : { linkSnippet: v6 }),
-    ...(v7 === undefined ? {} : { expires: v7 }),
-    ...(v8 === undefined ? {} : { Update: v8 }),
-    ...(v9 === undefined ? {} : { AbstractViewGroup: v9 }),
+  const v0 = one(children, path, N191, scalarElement(orAbsent(scalarNumber)), options);
+  const v1 = one(children, path, N192, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N193, scalarElement(scalarString), options);
+  const v3 = one(children, path, N194, scalarElement(scalarString), options);
+  const v4 = one(children, path, N195, scalarElement(scalarString), options);
+  const v5 = one(children, path, N196, scalarElement(scalarString), options);
+  const v6 = one(children, path, N197, readSnippetType, options);
+  const v7 = one(children, path, N198, scalarElement(scalarString), options);
+  const v8 = one(children, path, N28, readUpdateType, options);
+  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  return defined({
+    minRefreshPeriod: v0,
+    maxSessionLength: v1,
+    cookie: v2,
+    message: v3,
+    linkName: v4,
+    linkDescription: v5,
+    linkSnippet: v6,
+    expires: v7,
+    Update: v8,
+    AbstractViewGroup: v9,
     kind: "NetworkLinkControl",
-  };
+  });
 }
 
 function writeNetworkLinkControl(value: $kml22_gx.NetworkLinkControl, name: string): XmlElement {
@@ -7715,31 +8119,32 @@ function readNetworkLinkControlType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.NetworkLinkControlType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}minRefreshPeriod","{http://www.opengis.net/kml/2.2}maxSessionLength","{http://www.opengis.net/kml/2.2}cookie","{http://www.opengis.net/kml/2.2}message","{http://www.opengis.net/kml/2.2}linkName","{http://www.opengis.net/kml/2.2}linkDescription","{http://www.opengis.net/kml/2.2}linkSnippet","{http://www.opengis.net/kml/2.2}expires","{http://www.opengis.net/kml/2.2}Update","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera"], [], false, options);
+    reportUnread(element, children, path, scope, [N191, N192, N193, N194, N195, N196, N197, N198, N28, N57, N58], [], false, options);
   }
-  const v0 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}minRefreshPeriod", scalarElement(orAbsent(scalarNumber)), options);
-  const v1 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}maxSessionLength", scalarElement(orAbsent(scalarNumber)), options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}cookie", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}message", scalarElement(scalarString), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}linkName", scalarElement(scalarString), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}linkDescription", scalarElement(scalarString), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}linkSnippet", readSnippetType, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}expires", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Update", readUpdateType, options);
-  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  return {
-    ...(v0 === undefined ? {} : { minRefreshPeriod: v0 }),
-    ...(v1 === undefined ? {} : { maxSessionLength: v1 }),
-    ...(v2 === undefined ? {} : { cookie: v2 }),
-    ...(v3 === undefined ? {} : { message: v3 }),
-    ...(v4 === undefined ? {} : { linkName: v4 }),
-    ...(v5 === undefined ? {} : { linkDescription: v5 }),
-    ...(v6 === undefined ? {} : { linkSnippet: v6 }),
-    ...(v7 === undefined ? {} : { expires: v7 }),
-    ...(v8 === undefined ? {} : { Update: v8 }),
-    ...(v9 === undefined ? {} : { AbstractViewGroup: v9 }),
-  };
+  const v0 = one(children, path, N191, scalarElement(orAbsent(scalarNumber)), options);
+  const v1 = one(children, path, N192, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N193, scalarElement(scalarString), options);
+  const v3 = one(children, path, N194, scalarElement(scalarString), options);
+  const v4 = one(children, path, N195, scalarElement(scalarString), options);
+  const v5 = one(children, path, N196, scalarElement(scalarString), options);
+  const v6 = one(children, path, N197, readSnippetType, options);
+  const v7 = one(children, path, N198, scalarElement(scalarString), options);
+  const v8 = one(children, path, N28, readUpdateType, options);
+  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  return defined({
+    minRefreshPeriod: v0,
+    maxSessionLength: v1,
+    cookie: v2,
+    message: v3,
+    linkName: v4,
+    linkDescription: v5,
+    linkSnippet: v6,
+    expires: v7,
+    Update: v8,
+    AbstractViewGroup: v9,
+  });
 }
 
 function writeNetworkLinkControlType(value: $kml22_gx.NetworkLinkControlType, name: string): XmlElement {
@@ -7795,15 +8200,15 @@ function readOption(
   options: XmlReadOptions,
 ): $kml22_gx.Option {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["name","enabled"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["name", "enabled"], false, options);
   }
   const v0 = attribute(element, "name", path, scalarString, options);
   const v1 = attribute(element, "enabled", path, orAbsent(scalarBoolean), options);
-  return {
-    ...(v0 === undefined ? {} : { name: v0 }),
-    ...(v1 === undefined ? {} : { enabled: v1 }),
+  return defined({
+    name: v0,
+    enabled: v1,
     kind: "gx:option",
-  };
+  });
 }
 
 function writeOption(value: $kml22_gx.Option, name: string): XmlElement {
@@ -7825,14 +8230,14 @@ function readOptionType(
   options: XmlReadOptions,
 ): $kml22_gx.OptionType {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["name","enabled"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["name", "enabled"], false, options);
   }
   const v0 = attribute(element, "name", path, scalarString, options);
   const v1 = attribute(element, "enabled", path, orAbsent(scalarBoolean), options);
-  return {
-    ...(v0 === undefined ? {} : { name: v0 }),
-    ...(v1 === undefined ? {} : { enabled: v1 }),
-  };
+  return defined({
+    name: v0,
+    enabled: v1,
+  });
 }
 
 function writeOptionType(value: $kml22_gx.OptionType, name: string): XmlElement {
@@ -7853,22 +8258,23 @@ function readOrientation(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Orientation {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}heading","{http://www.opengis.net/kml/2.2}tilt","{http://www.opengis.net/kml/2.2}roll"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N52, N53, N54], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tilt", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}roll", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { heading: v2 }),
-    ...(v3 === undefined ? {} : { tilt: v3 }),
-    ...(v4 === undefined ? {} : { roll: v4 }),
+  const v2 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    heading: v2,
+    tilt: v3,
+    roll: v4,
     kind: "Orientation",
-  };
+  });
 }
 
 function writeOrientation(value: $kml22_gx.Orientation, name: string): XmlElement {
@@ -7898,21 +8304,22 @@ function readOrientationType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.OrientationType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}heading","{http://www.opengis.net/kml/2.2}tilt","{http://www.opengis.net/kml/2.2}roll"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N52, N53, N54], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}heading", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tilt", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}roll", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { heading: v2 }),
-    ...(v3 === undefined ? {} : { tilt: v3 }),
-    ...(v4 === undefined ? {} : { roll: v4 }),
-  };
+  const v2 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    heading: v2,
+    tilt: v3,
+    roll: v4,
+  });
 }
 
 function writeOrientationType(value: $kml22_gx.OrientationType, name: string): XmlElement {
@@ -7942,14 +8349,15 @@ function readOuterBoundaryIs(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.OuterBoundaryIs {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}LinearRing"], [], false, options);
+    reportUnread(element, children, path, scope, [N44], [], false, options);
   }
-  const v0 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LinearRing", readLinearRingType, options);
-  return {
-    ...(v0 === undefined ? {} : { LinearRing: v0 }),
+  const v0 = one(children, path, N44, readLinearRingType, options);
+  return defined({
+    LinearRing: v0,
     kind: "outerBoundaryIs",
-  };
+  });
 }
 
 function writeOuterBoundaryIs(value: $kml22_gx.OuterBoundaryIs, name: string): XmlElement {
@@ -7968,7 +8376,7 @@ function readOuterColor(
   options: XmlReadOptions,
 ): $kml22_gx.OuterColor {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = scalarString(textOf(element), path, options);
   return {
@@ -7991,7 +8399,7 @@ function readOuterWidth(
   options: XmlReadOptions,
 ): $kml22_gx.OuterWidth {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(scalarNumber)(textOf(element), path, options), path);
   return {
@@ -8014,19 +8422,19 @@ function readOverlayXY(
   options: XmlReadOptions,
 ): $kml22_gx.OverlayXY {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["x","y","xunits","yunits"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["x", "y", "xunits", "yunits"], false, options);
   }
   const v0 = attribute(element, "x", path, orAbsent(scalarNumber), options);
   const v1 = attribute(element, "y", path, orAbsent(scalarNumber), options);
   const v2 = attribute(element, "xunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
   const v3 = attribute(element, "yunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
-  return {
-    ...(v0 === undefined ? {} : { x: v0 }),
-    ...(v1 === undefined ? {} : { y: v1 }),
-    ...(v2 === undefined ? {} : { xunits: v2 }),
-    ...(v3 === undefined ? {} : { yunits: v3 }),
+  return defined({
+    x: v0,
+    y: v1,
+    xunits: v2,
+    yunits: v3,
     kind: "overlayXY",
-  };
+  });
 }
 
 function writeOverlayXY(value: $kml22_gx.OverlayXY, name: string): XmlElement {
@@ -8053,22 +8461,23 @@ function readPair(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Pair {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}key","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N199, N131, N87, N88], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}key", scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { key: v2 }),
-    ...(v3 === undefined ? {} : { styleUrl: v3 }),
-    ...(v4 === undefined ? {} : { AbstractStyleSelectorGroup: v4 }),
+  const v2 = one(children, path, N199, scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
+  const v3 = one(children, path, N131, scalarElement(scalarString), options);
+  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    key: v2,
+    styleUrl: v3,
+    AbstractStyleSelectorGroup: v4,
     kind: "Pair",
-  };
+  });
 }
 
 function writePair(value: $kml22_gx.Pair, name: string): XmlElement {
@@ -8108,21 +8517,22 @@ function readPairType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PairType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}key","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N199, N131, N87, N88], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}key", scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { key: v2 }),
-    ...(v3 === undefined ? {} : { styleUrl: v3 }),
-    ...(v4 === undefined ? {} : { AbstractStyleSelectorGroup: v4 }),
-  };
+  const v2 = one(children, path, N199, scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
+  const v3 = one(children, path, N131, scalarElement(scalarString), options);
+  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    key: v2,
+    styleUrl: v3,
+    AbstractStyleSelectorGroup: v4,
+  });
 }
 
 function writePairType(value: $kml22_gx.PairType, name: string): XmlElement {
@@ -8162,70 +8572,71 @@ function readPhotoOverlay(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PhotoOverlay {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}drawOrder","{http://www.opengis.net/kml/2.2}Icon","{http://www.opengis.net/kml/2.2}rotation","{http://www.opengis.net/kml/2.2}ViewVolume","{http://www.opengis.net/kml/2.2}ImagePyramid","{http://www.opengis.net/kml/2.2}Point","{http://www.opengis.net/kml/2.2}shape"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N33, N140, N68, N168, N85, N86, N72, N200], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}drawOrder", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", readLinkType, options);
-  const v24 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}rotation", scalarElement(orAbsent(scalarNumber)), options);
-  const v25 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ViewVolume", readViewVolumeType, options);
-  const v26 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ImagePyramid", readImagePyramidType, options);
-  const v27 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Point", readPointType, options);
-  const v28 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}shape", scalarElement(orAbsent(scalarEnum(["rectangle","cylinder","sphere"]))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21 === undefined ? {} : { color: v21 }),
-    ...(v22 === undefined ? {} : { drawOrder: v22 }),
-    ...(v23 === undefined ? {} : { Icon: v23 }),
-    ...(v24 === undefined ? {} : { rotation: v24 }),
-    ...(v25 === undefined ? {} : { ViewVolume: v25 }),
-    ...(v26 === undefined ? {} : { ImagePyramid: v26 }),
-    ...(v27 === undefined ? {} : { Point: v27 }),
-    ...(v28 === undefined ? {} : { shape: v28 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = one(children, path, N33, scalarElement(scalarString), options);
+  const v22 = one(children, path, N140, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v23 = one(children, path, N68, readLinkType, options);
+  const v24 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  const v25 = one(children, path, N85, readViewVolumeType, options);
+  const v26 = one(children, path, N86, readImagePyramidType, options);
+  const v27 = one(children, path, N72, readPointType, options);
+  const v28 = one(children, path, N200, scalarElement(orAbsent(scalarEnum(["rectangle","cylinder","sphere"]))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    color: v21,
+    drawOrder: v22,
+    Icon: v23,
+    rotation: v24,
+    ViewVolume: v25,
+    ImagePyramid: v26,
+    Point: v27,
+    shape: v28,
     kind: "PhotoOverlay",
-  };
+  });
 }
 
 function writePhotoOverlay(value: $kml22_gx.PhotoOverlay, name: string): XmlElement {
@@ -8366,7 +8777,7 @@ function readPhysicalWidth(
   options: XmlReadOptions,
 ): $kml22_gx.PhysicalWidth {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(scalarNumber)(textOf(element), path, options), path);
   return {
@@ -8388,56 +8799,57 @@ function readPlacemark(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Placemark {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.opengis.net/kml/2.2}MultiGeometry","{http://www.opengis.net/kml/2.2}Point","{http://www.opengis.net/kml/2.2}LineString","{http://www.opengis.net/kml/2.2}LinearRing","{http://www.opengis.net/kml/2.2}Polygon","{http://www.opengis.net/kml/2.2}Model","{http://www.google.com/kml/ext/2.2}Track","{http://www.google.com/kml/ext/2.2}MultiTrack"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N71, N72, N73, N44, N74, N75, N107, N108], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = oneOf<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(element, path, scope, { "{http://www.opengis.net/kml/2.2}MultiGeometry": readMultiGeometry, "{http://www.opengis.net/kml/2.2}Point": readPoint, "{http://www.opengis.net/kml/2.2}LineString": readLineString, "{http://www.opengis.net/kml/2.2}LinearRing": readLinearRing, "{http://www.opengis.net/kml/2.2}Polygon": readPolygon, "{http://www.opengis.net/kml/2.2}Model": readModel, "{http://www.google.com/kml/ext/2.2}Track": readTrack, "{http://www.google.com/kml/ext/2.2}MultiTrack": readMultiTrack }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21 === undefined ? {} : { AbstractGeometryGroup: v21 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = oneOf<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(children, path, { [N71]: readMultiGeometry, [N72]: readPoint, [N73]: readLineString, [N44]: readLinearRing, [N74]: readPolygon, [N75]: readModel, [N107]: readTrack, [N108]: readMultiTrack }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    AbstractGeometryGroup: v21,
     kind: "Placemark",
-  };
+  });
 }
 
 function writePlacemark(value: $kml22_gx.Placemark, name: string): XmlElement {
@@ -8584,18 +8996,19 @@ function readPlaylist(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Playlist {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}AnimatedUpdate","{http://www.google.com/kml/ext/2.2}FlyTo","{http://www.google.com/kml/ext/2.2}SoundCue","{http://www.google.com/kml/ext/2.2}TourControl","{http://www.google.com/kml/ext/2.2}Wait"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N99, N100, N102, N104, N105], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}AnimatedUpdate": readAnimatedUpdate, "{http://www.google.com/kml/ext/2.2}FlyTo": readFlyTo, "{http://www.google.com/kml/ext/2.2}SoundCue": readSoundCue, "{http://www.google.com/kml/ext/2.2}TourControl": readTourControl, "{http://www.google.com/kml/ext/2.2}Wait": readWait }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractTourPrimitiveGroup: v2 }),
+  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(children, path, { [N99]: readAnimatedUpdate, [N100]: readFlyTo, [N102]: readSoundCue, [N104]: readTourControl, [N105]: readWait }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractTourPrimitiveGroup: filled(v2),
     kind: "gx:Playlist",
-  };
+  });
 }
 
 function writePlaylist(value: $kml22_gx.Playlist, name: string): XmlElement {
@@ -8637,17 +9050,18 @@ function readPlaylistType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PlaylistType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}AnimatedUpdate","{http://www.google.com/kml/ext/2.2}FlyTo","{http://www.google.com/kml/ext/2.2}SoundCue","{http://www.google.com/kml/ext/2.2}TourControl","{http://www.google.com/kml/ext/2.2}Wait"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N99, N100, N102, N104, N105], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}AnimatedUpdate": readAnimatedUpdate, "{http://www.google.com/kml/ext/2.2}FlyTo": readFlyTo, "{http://www.google.com/kml/ext/2.2}SoundCue": readSoundCue, "{http://www.google.com/kml/ext/2.2}TourControl": readTourControl, "{http://www.google.com/kml/ext/2.2}Wait": readWait }, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractTourPrimitiveGroup: v2 }),
-  };
+  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(children, path, { [N99]: readAnimatedUpdate, [N100]: readFlyTo, [N102]: readSoundCue, [N104]: readTourControl, [N105]: readWait }, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractTourPrimitiveGroup: filled(v2),
+  });
 }
 
 function writePlaylistType(value: $kml22_gx.PlaylistType, name: string): XmlElement {
@@ -8689,24 +9103,25 @@ function readPoint(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Point {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}coordinates"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N55, N56, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { altitudeModeGroup: v4 }),
-    ...(v5 === undefined ? {} : { coordinates: v5 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v5 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    altitudeModeGroup: v4,
+    coordinates: v5,
     kind: "Point",
-  };
+  });
 }
 
 function writePoint(value: $kml22_gx.Point, name: string): XmlElement {
@@ -8758,23 +9173,24 @@ function readPointType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PointType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}coordinates"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N55, N56, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}coordinates", scalarElement(tokens(scalarString)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { altitudeModeGroup: v4 }),
-    ...(v5 === undefined ? {} : { coordinates: v5 }),
-  };
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v5 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    altitudeModeGroup: v4,
+    coordinates: v5,
+  });
 }
 
 function writePointType(value: $kml22_gx.PointType, name: string): XmlElement {
@@ -8826,28 +9242,29 @@ function readPolygon(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Polygon {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}tessellate","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}outerBoundaryIs","{http://www.opengis.net/kml/2.2}innerBoundaryIs"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N201, N202], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}outerBoundaryIs", readBoundaryType, options);
-  const v7 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}innerBoundaryIs", readBoundaryType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { tessellate: v4 }),
-    ...(v5 === undefined ? {} : { altitudeModeGroup: v5 }),
-    ...(v6 === undefined ? {} : { outerBoundaryIs: v6 }),
-    ...(v7.length === 0 ? {} : { innerBoundaryIs: v7 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N201, readBoundaryType, options);
+  const v7 = many(children, path, N202, readBoundaryType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    tessellate: v4,
+    altitudeModeGroup: v5,
+    outerBoundaryIs: v6,
+    innerBoundaryIs: filled(v7),
     kind: "Polygon",
-  };
+  });
 }
 
 function writePolygon(value: $kml22_gx.Polygon, name: string): XmlElement {
@@ -8907,26 +9324,27 @@ function readPolyStyle(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PolyStyle {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}fill","{http://www.opengis.net/kml/2.2}outline"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N203, N204], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}fill", scalarElement(orAbsent(scalarBoolean)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}outline", scalarElement(orAbsent(scalarBoolean)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { fill: v5 }),
-    ...(v6 === undefined ? {} : { outline: v6 }),
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N203, scalarElement(orAbsent(scalarBoolean)), options);
+  const v6 = one(children, path, N204, scalarElement(orAbsent(scalarBoolean)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    fill: v5,
+    outline: v6,
     kind: "PolyStyle",
-  };
+  });
 }
 
 function writePolyStyle(value: $kml22_gx.PolyStyle, name: string): XmlElement {
@@ -8964,25 +9382,26 @@ function readPolyStyleType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PolyStyleType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}colorMode","{http://www.google.com/kml/ext/2.2}labelVisibility","{http://www.opengis.net/kml/2.2}fill","{http://www.opengis.net/kml/2.2}outline"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N148, N149, N203, N204], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}colorMode", scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(element, path, scope, "{http://www.google.com/kml/ext/2.2}labelVisibility", scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}fill", scalarElement(orAbsent(scalarBoolean)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}outline", scalarElement(orAbsent(scalarBoolean)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { color: v2 }),
-    ...(v3 === undefined ? {} : { colorMode: v3 }),
-    ...(v4.length === 0 ? {} : { labelVisibility: v4 }),
-    ...(v5 === undefined ? {} : { fill: v5 }),
-    ...(v6 === undefined ? {} : { outline: v6 }),
-  };
+  const v2 = one(children, path, N33, scalarElement(scalarString), options);
+  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N203, scalarElement(orAbsent(scalarBoolean)), options);
+  const v6 = one(children, path, N204, scalarElement(orAbsent(scalarBoolean)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    color: v2,
+    colorMode: v3,
+    labelVisibility: filled(v4),
+    fill: v5,
+    outline: v6,
+  });
 }
 
 function writePolyStyleType(value: $kml22_gx.PolyStyleType, name: string): XmlElement {
@@ -9020,27 +9439,28 @@ function readPostalCode(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalCode {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v7 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v7, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v3 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumber", readPostalCodePostalCodeNumber, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumberExtension", readPostalCodePostalCodeNumberExtension, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTown", readPostalCodePostTown, options);
-  const v6 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumberExtension","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTown"], true, options);
-  return {
+  const v2 = many(children, path, N7, readAddressLine, options);
+  const v3 = many(children, path, N205, readPostalCodePostalCodeNumber, options);
+  const v4 = many(children, path, N206, readPostalCodePostalCodeNumberExtension, options);
+  const v5 = one(children, path, N207, readPostalCodePostTown, options);
+  const v6 = rawChildren(element, children, scope, [N7, N205, N206, N207], true);
+  return defined({
     kind: "PostalCode",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2.length === 0 ? {} : { AddressLine: v2 }),
-    ...(v3.length === 0 ? {} : { PostalCodeNumber: v3 }),
-    ...(v4.length === 0 ? {} : { PostalCodeNumberExtension: v4 }),
-    ...(v5 === undefined ? {} : { PostTown: v5 }),
-    ...(v6.length === 0 ? {} : { content: v6 }),
-    ...(Object.keys(v7).length === 0 ? {} : { otherAttributes: v7 }),
-  };
+    Type: v1,
+    AddressLine: filled(v2),
+    PostalCodeNumber: filled(v3),
+    PostalCodeNumberExtension: filled(v4),
+    PostTown: v5,
+    content: filled(v6),
+    otherAttributes: Object.keys(v7).length === 0 ? undefined : v7,
+  });
 }
 
 function writePostalCode(value: $kml22_gx.PostalCode, name: string): XmlElement {
@@ -9082,19 +9502,19 @@ function readPostalCodePostalCodeNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalCodePostalCodeNumber {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writePostalCodePostalCodeNumber(value: $kml22_gx.PostalCodePostalCodeNumber, name: string): XmlElement {
@@ -9121,21 +9541,21 @@ function readPostalCodePostalCodeNumberExtension(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalCodePostalCodeNumberExtension {
+  const v4 = otherAttributes(element, scope, ["Type", "NumberExtensionSeparator", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Type","NumberExtensionSeparator","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "NumberExtensionSeparator", path, scalarString, options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { NumberExtensionSeparator: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    Type: v0,
+    NumberExtensionSeparator: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writePostalCodePostalCodeNumberExtension(value: $kml22_gx.PostalCodePostalCodeNumberExtension, name: string): XmlElement {
@@ -9165,22 +9585,23 @@ function readPostalCodePostTown(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalCodePostTown {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownSuffix"], "any", false, options);
-  }
   const v4 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v4, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, [N7, N208, N209], "any", false, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownName", readPostalCodePostTownPostTownName, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownSuffix", readPostalCodePostTownPostTownSuffix, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressLine: v1 }),
-    ...(v2.length === 0 ? {} : { PostTownName: v2 }),
-    ...(v3 === undefined ? {} : { PostTownSuffix: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  const v1 = many(children, path, N7, readAddressLine, options);
+  const v2 = many(children, path, N208, readPostalCodePostTownPostTownName, options);
+  const v3 = one(children, path, N209, readPostalCodePostTownPostTownSuffix, options);
+  return defined({
+    Type: v0,
+    AddressLine: filled(v1),
+    PostTownName: filled(v2),
+    PostTownSuffix: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writePostalCodePostTown(value: $kml22_gx.PostalCodePostTown, name: string): XmlElement {
@@ -9214,19 +9635,19 @@ function readPostalCodePostTownPostTownName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalCodePostTownPostTownName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writePostalCodePostTownPostTownName(value: $kml22_gx.PostalCodePostTownPostTownName, name: string): XmlElement {
@@ -9253,17 +9674,17 @@ function readPostalCodePostTownPostTownSuffix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalCodePostTownPostTownSuffix {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, ["Code"]);
+  if (options.onReport !== undefined) {
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
+  }
   const v0 = attribute(element, "Code", path, scalarString, options);
   const v1 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Code: v0 }),
-    ...(v1 === undefined ? {} : { value: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+  return defined({
+    Code: v0,
+    value: v1,
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writePostalCodePostTownPostTownSuffix(value: $kml22_gx.PostalCodePostTownPostTownSuffix, name: string): XmlElement {
@@ -9287,26 +9708,27 @@ function readPostalRouteType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalRouteType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v6 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v6, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteName", readPostalRouteTypePostalRouteName, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteNumber", readPostalRouteTypePostalRouteNumber, options);
-  const v4 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox", readPostBox, options);
-  const v5 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressLine: v1 }),
-    ...(v2.length === 0 ? {} : { PostalRouteName: v2 }),
-    ...(v3 === undefined ? {} : { PostalRouteNumber: v3 }),
-    ...(v4 === undefined ? {} : { PostBox: v4 }),
-    ...(v5.length === 0 ? {} : { content: v5 }),
-    ...(Object.keys(v6).length === 0 ? {} : { otherAttributes: v6 }),
-  };
+  const v1 = many(children, path, N7, readAddressLine, options);
+  const v2 = many(children, path, N210, readPostalRouteTypePostalRouteName, options);
+  const v3 = one(children, path, N211, readPostalRouteTypePostalRouteNumber, options);
+  const v4 = one(children, path, N115, readPostBox, options);
+  const v5 = rawChildren(element, children, scope, [N7, N210, N211, N115], true);
+  return defined({
+    Type: v0,
+    AddressLine: filled(v1),
+    PostalRouteName: filled(v2),
+    PostalRouteNumber: v3,
+    PostBox: v4,
+    content: filled(v5),
+    otherAttributes: Object.keys(v6).length === 0 ? undefined : v6,
+  });
 }
 
 function writePostalRouteType(value: $kml22_gx.PostalRouteType, name: string): XmlElement {
@@ -9346,19 +9768,19 @@ function readPostalRouteTypePostalRouteName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalRouteTypePostalRouteName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writePostalRouteTypePostalRouteName(value: $kml22_gx.PostalRouteTypePostalRouteName, name: string): XmlElement {
@@ -9385,17 +9807,17 @@ function readPostalRouteTypePostalRouteNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostalRouteTypePostalRouteNumber {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, ["Code"]);
+  if (options.onReport !== undefined) {
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
+  }
   const v0 = attribute(element, "Code", path, scalarString, options);
   const v1 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Code: v0 }),
-    ...(v1 === undefined ? {} : { value: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+  return defined({
+    Code: v0,
+    value: v1,
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writePostalRouteTypePostalRouteNumber(value: $kml22_gx.PostalRouteTypePostalRouteNumber, name: string): XmlElement {
@@ -9419,35 +9841,36 @@ function readPostBox(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostBox {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v11 = otherAttributes(element, scope, ["Type","Indicator"]);
+  const v11 = otherAttributes(element, scope, ["Type", "Indicator"]);
   const keptScope = keeping(v11, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Indicator", path, scalarString, options);
-  const v3 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v4 = required(one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumber", readPostBoxPostBoxNumber, options, true), path + "/PostBoxNumber");
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberPrefix", readPostBoxPostBoxNumberPrefix, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberSuffix", readPostBoxPostBoxNumberSuffix, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberExtension", readPostBoxPostBoxNumberExtension, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm", readFirmType, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v10 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberSuffix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberExtension","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
+  const v3 = many(children, path, N7, readAddressLine, options);
+  const v4 = required(one(children, path, N212, readPostBoxPostBoxNumber, options, true), path + "/PostBoxNumber");
+  const v5 = one(children, path, N213, readPostBoxPostBoxNumberPrefix, options);
+  const v6 = one(children, path, N214, readPostBoxPostBoxNumberSuffix, options);
+  const v7 = one(children, path, N215, readPostBoxPostBoxNumberExtension, options);
+  const v8 = one(children, path, N216, readFirmType, options);
+  const v9 = one(children, path, N23, readPostalCode, options);
+  const v10 = rawChildren(element, children, scope, [N7, N212, N213, N214, N215, N216, N23], true);
+  return defined({
     kind: "PostBox",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { Indicator: v2 }),
-    ...(v3.length === 0 ? {} : { AddressLine: v3 }),
+    Type: v1,
+    Indicator: v2,
+    AddressLine: filled(v3),
     PostBoxNumber: v4,
-    ...(v5 === undefined ? {} : { PostBoxNumberPrefix: v5 }),
-    ...(v6 === undefined ? {} : { PostBoxNumberSuffix: v6 }),
-    ...(v7 === undefined ? {} : { PostBoxNumberExtension: v7 }),
-    ...(v8 === undefined ? {} : { Firm: v8 }),
-    ...(v9 === undefined ? {} : { PostalCode: v9 }),
-    ...(v10.length === 0 ? {} : { content: v10 }),
-    ...(Object.keys(v11).length === 0 ? {} : { otherAttributes: v11 }),
-  };
+    PostBoxNumberPrefix: v5,
+    PostBoxNumberSuffix: v6,
+    PostBoxNumberExtension: v7,
+    Firm: v8,
+    PostalCode: v9,
+    content: filled(v10),
+    otherAttributes: Object.keys(v11).length === 0 ? undefined : v11,
+  });
 }
 
 function writePostBox(value: $kml22_gx.PostBox, name: string): XmlElement {
@@ -9495,17 +9918,17 @@ function readPostBoxPostBoxNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostBoxPostBoxNumber {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, ["Code"]);
+  if (options.onReport !== undefined) {
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
+  }
   const v0 = attribute(element, "Code", path, scalarString, options);
   const v1 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Code: v0 }),
-    ...(v1 === undefined ? {} : { value: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+  return defined({
+    Code: v0,
+    value: v1,
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writePostBoxPostBoxNumber(value: $kml22_gx.PostBoxPostBoxNumber, name: string): XmlElement {
@@ -9529,17 +9952,17 @@ function readPostBoxPostBoxNumberExtension(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostBoxPostBoxNumberExtension {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, ["NumberExtensionSeparator"]);
+  if (options.onReport !== undefined) {
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
+  }
   const v0 = attribute(element, "NumberExtensionSeparator", path, scalarString, options);
   const v1 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { NumberExtensionSeparator: v0 }),
-    ...(v1 === undefined ? {} : { value: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+  return defined({
+    NumberExtensionSeparator: v0,
+    value: v1,
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writePostBoxPostBoxNumberExtension(value: $kml22_gx.PostBoxPostBoxNumberExtension, name: string): XmlElement {
@@ -9563,19 +9986,19 @@ function readPostBoxPostBoxNumberPrefix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostBoxPostBoxNumberPrefix {
+  const v3 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["NumberPrefixSeparator","Code"]);
   const v0 = attribute(element, "NumberPrefixSeparator", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { NumberPrefixSeparator: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    NumberPrefixSeparator: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writePostBoxPostBoxNumberPrefix(value: $kml22_gx.PostBoxPostBoxNumberPrefix, name: string): XmlElement {
@@ -9602,19 +10025,19 @@ function readPostBoxPostBoxNumberSuffix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostBoxPostBoxNumberSuffix {
+  const v3 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["NumberSuffixSeparator","Code"]);
   const v0 = attribute(element, "NumberSuffixSeparator", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { NumberSuffixSeparator: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    NumberSuffixSeparator: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writePostBoxPostBoxNumberSuffix(value: $kml22_gx.PostBoxPostBoxNumberSuffix, name: string): XmlElement {
@@ -9641,33 +10064,34 @@ function readPostOffice(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostOffice {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v10 = otherAttributes(element, scope, ["Type","Indicator"]);
+  const v10 = otherAttributes(element, scope, ["Type", "Indicator"]);
   const keptScope = keeping(v10, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Indicator", path, scalarString, options);
-  const v3 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeName", readPostOfficePostOfficeName, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeNumber", readPostOfficePostOfficeNumber, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute", readPostalRouteType, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox", readPostBox, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v9 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
+  const v3 = many(children, path, N7, readAddressLine, options);
+  const v4 = many(children, path, N217, readPostOfficePostOfficeName, options);
+  const v5 = one(children, path, N218, readPostOfficePostOfficeNumber, options);
+  const v6 = one(children, path, N117, readPostalRouteType, options);
+  const v7 = one(children, path, N115, readPostBox, options);
+  const v8 = one(children, path, N23, readPostalCode, options);
+  const v9 = rawChildren(element, children, scope, [N7, N217, N218, N117, N115, N23], true);
+  return defined({
     kind: "PostOffice",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { Indicator: v2 }),
-    ...(v3.length === 0 ? {} : { AddressLine: v3 }),
-    ...(v4.length === 0 ? {} : { PostOfficeName: v4 }),
-    ...(v5 === undefined ? {} : { PostOfficeNumber: v5 }),
-    ...(v6 === undefined ? {} : { PostalRoute: v6 }),
-    ...(v7 === undefined ? {} : { PostBox: v7 }),
-    ...(v8 === undefined ? {} : { PostalCode: v8 }),
-    ...(v9.length === 0 ? {} : { content: v9 }),
-    ...(Object.keys(v10).length === 0 ? {} : { otherAttributes: v10 }),
-  };
+    Type: v1,
+    Indicator: v2,
+    AddressLine: filled(v3),
+    PostOfficeName: filled(v4),
+    PostOfficeNumber: v5,
+    PostalRoute: v6,
+    PostBox: v7,
+    PostalCode: v8,
+    content: filled(v9),
+    otherAttributes: Object.keys(v10).length === 0 ? undefined : v10,
+  });
 }
 
 function writePostOffice(value: $kml22_gx.PostOffice, name: string): XmlElement {
@@ -9716,19 +10140,19 @@ function readPostOfficePostOfficeName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostOfficePostOfficeName {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writePostOfficePostOfficeName(value: $kml22_gx.PostOfficePostOfficeName, name: string): XmlElement {
@@ -9755,21 +10179,21 @@ function readPostOfficePostOfficeNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PostOfficePostOfficeNumber {
+  const v4 = otherAttributes(element, scope, ["Indicator", "IndicatorOccurrence", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Indicator","IndicatorOccurrence","Code"]);
   const v0 = attribute(element, "Indicator", path, scalarString, options);
   const v1 = attribute(element, "IndicatorOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Indicator: v0 }),
-    ...(v1 === undefined ? {} : { IndicatorOccurrence: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    Indicator: v0,
+    IndicatorOccurrence: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writePostOfficePostOfficeNumber(value: $kml22_gx.PostOfficePostOfficeNumber, name: string): XmlElement {
@@ -9799,51 +10223,52 @@ function readPremise(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Premise {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v19 = otherAttributes(element, scope, ["Type","PremiseDependency","PremiseDependencyType","PremiseThoroughfareConnector"]);
+  const v19 = otherAttributes(element, scope, ["Type", "PremiseDependency", "PremiseDependencyType", "PremiseThoroughfareConnector"]);
   const keptScope = keeping(v19, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "PremiseDependency", path, scalarString, options);
   const v3 = attribute(element, "PremiseDependencyType", path, scalarString, options);
   const v4 = attribute(element, "PremiseThoroughfareConnector", path, scalarString, options);
-  const v5 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v6 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseName", readPremisePremiseName, options);
-  const v7 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseLocation", readPremisePremiseLocation, options);
-  const v8 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber", readPremiseNumber, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRange", readPremisePremiseNumberRange, options);
-  const v10 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix", readPremiseNumberPrefix, options);
-  const v11 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix", readPremiseNumberSuffix, options);
-  const v12 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName", readBuildingNameType, options);
-  const v13 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremise", readSubPremiseType, options);
-  const v14 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm", readFirmType, options);
-  const v15 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop", readMailStopType, options);
-  const v16 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v17 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise", readPremise, options);
-  const v18 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseLocation","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRange","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremise","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise"], true, options);
-  return {
+  const v5 = many(children, path, N7, readAddressLine, options);
+  const v6 = many(children, path, N219, readPremisePremiseName, options);
+  const v7 = one(children, path, N220, readPremisePremiseLocation, options);
+  const v8 = many(children, path, N221, readPremiseNumber, options);
+  const v9 = one(children, path, N222, readPremisePremiseNumberRange, options);
+  const v10 = many(children, path, N223, readPremiseNumberPrefix, options);
+  const v11 = many(children, path, N224, readPremiseNumberSuffix, options);
+  const v12 = many(children, path, N161, readBuildingNameType, options);
+  const v13 = many(children, path, N225, readSubPremiseType, options);
+  const v14 = one(children, path, N216, readFirmType, options);
+  const v15 = one(children, path, N112, readMailStopType, options);
+  const v16 = one(children, path, N23, readPostalCode, options);
+  const v17 = one(children, path, N118, readPremise, options);
+  const v18 = rawChildren(element, children, scope, [N7, N219, N220, N221, N222, N223, N224, N161, N225, N216, N112, N23, N118], true);
+  return defined({
     kind: "Premise",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { PremiseDependency: v2 }),
-    ...(v3 === undefined ? {} : { PremiseDependencyType: v3 }),
-    ...(v4 === undefined ? {} : { PremiseThoroughfareConnector: v4 }),
-    ...(v5.length === 0 ? {} : { AddressLine: v5 }),
-    ...(v6.length === 0 ? {} : { PremiseName: v6 }),
-    ...(v7 === undefined ? {} : { PremiseLocation: v7 }),
-    ...(v8.length === 0 ? {} : { PremiseNumber: v8 }),
-    ...(v9 === undefined ? {} : { PremiseNumberRange: v9 }),
-    ...(v10.length === 0 ? {} : { PremiseNumberPrefix: v10 }),
-    ...(v11.length === 0 ? {} : { PremiseNumberSuffix: v11 }),
-    ...(v12.length === 0 ? {} : { BuildingName: v12 }),
-    ...(v13.length === 0 ? {} : { SubPremise: v13 }),
-    ...(v14 === undefined ? {} : { Firm: v14 }),
-    ...(v15 === undefined ? {} : { MailStop: v15 }),
-    ...(v16 === undefined ? {} : { PostalCode: v16 }),
-    ...(v17 === undefined ? {} : { Premise: v17 }),
-    ...(v18.length === 0 ? {} : { content: v18 }),
-    ...(Object.keys(v19).length === 0 ? {} : { otherAttributes: v19 }),
-  };
+    Type: v1,
+    PremiseDependency: v2,
+    PremiseDependencyType: v3,
+    PremiseThoroughfareConnector: v4,
+    AddressLine: filled(v5),
+    PremiseName: filled(v6),
+    PremiseLocation: v7,
+    PremiseNumber: filled(v8),
+    PremiseNumberRange: v9,
+    PremiseNumberPrefix: filled(v10),
+    PremiseNumberSuffix: filled(v11),
+    BuildingName: filled(v12),
+    SubPremise: filled(v13),
+    Firm: v14,
+    MailStop: v15,
+    PostalCode: v16,
+    Premise: v17,
+    content: filled(v18),
+    otherAttributes: Object.keys(v19).length === 0 ? undefined : v19,
+  });
 }
 
 function writePremise(value: $kml22_gx.Premise, name: string): XmlElement {
@@ -9929,10 +10354,10 @@ function readPremiseNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremiseNumber {
+  const v8 = otherAttributes(element, scope, ["NumberType", "Type", "Indicator", "IndicatorOccurrence", "NumberTypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v8 = otherAttributes(element, scope, ["NumberType","Type","Indicator","IndicatorOccurrence","NumberTypeOccurrence","Code"]);
   const v1 = attribute(element, "NumberType", path, orAbsent(scalarEnum(["Single","Range"])), options);
   const v2 = attribute(element, "Type", path, scalarString, options);
   const v3 = attribute(element, "Indicator", path, scalarString, options);
@@ -9940,17 +10365,17 @@ function readPremiseNumber(
   const v5 = attribute(element, "NumberTypeOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v6 = attribute(element, "Code", path, scalarString, options);
   const v7 = optionalText(element, path, scalarString, options);
-  return {
+  return defined({
     kind: "PremiseNumber",
-    ...(v1 === undefined ? {} : { NumberType: v1 }),
-    ...(v2 === undefined ? {} : { Type: v2 }),
-    ...(v3 === undefined ? {} : { Indicator: v3 }),
-    ...(v4 === undefined ? {} : { IndicatorOccurrence: v4 }),
-    ...(v5 === undefined ? {} : { NumberTypeOccurrence: v5 }),
-    ...(v6 === undefined ? {} : { Code: v6 }),
-    ...(v7 === undefined ? {} : { value: v7 }),
-    ...(Object.keys(v8).length === 0 ? {} : { otherAttributes: v8 }),
-  };
+    NumberType: v1,
+    Type: v2,
+    Indicator: v3,
+    IndicatorOccurrence: v4,
+    NumberTypeOccurrence: v5,
+    Code: v6,
+    value: v7,
+    otherAttributes: Object.keys(v8).length === 0 ? undefined : v8,
+  });
 }
 
 function writePremiseNumber(value: $kml22_gx.PremiseNumber, name: string): XmlElement {
@@ -9989,22 +10414,22 @@ function readPremiseNumberPrefix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremiseNumberPrefix {
+  const v5 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v5 = otherAttributes(element, scope, ["NumberPrefixSeparator","Type","Code"]);
   const v1 = attribute(element, "NumberPrefixSeparator", path, scalarString, options);
   const v2 = attribute(element, "Type", path, scalarString, options);
   const v3 = attribute(element, "Code", path, scalarString, options);
   const v4 = scalarString(textOf(element), path, options);
-  return {
+  return defined({
     kind: "PremiseNumberPrefix",
-    ...(v1 === undefined ? {} : { NumberPrefixSeparator: v1 }),
-    ...(v2 === undefined ? {} : { Type: v2 }),
-    ...(v3 === undefined ? {} : { Code: v3 }),
+    NumberPrefixSeparator: v1,
+    Type: v2,
+    Code: v3,
     value: v4,
-    ...(Object.keys(v5).length === 0 ? {} : { otherAttributes: v5 }),
-  };
+    otherAttributes: Object.keys(v5).length === 0 ? undefined : v5,
+  });
 }
 
 function writePremiseNumberPrefix(value: $kml22_gx.PremiseNumberPrefix, name: string): XmlElement {
@@ -10032,22 +10457,22 @@ function readPremiseNumberSuffix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremiseNumberSuffix {
+  const v5 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v5 = otherAttributes(element, scope, ["NumberSuffixSeparator","Type","Code"]);
   const v1 = attribute(element, "NumberSuffixSeparator", path, scalarString, options);
   const v2 = attribute(element, "Type", path, scalarString, options);
   const v3 = attribute(element, "Code", path, scalarString, options);
   const v4 = optionalText(element, path, scalarString, options);
-  return {
+  return defined({
     kind: "PremiseNumberSuffix",
-    ...(v1 === undefined ? {} : { NumberSuffixSeparator: v1 }),
-    ...(v2 === undefined ? {} : { Type: v2 }),
-    ...(v3 === undefined ? {} : { Code: v3 }),
-    ...(v4 === undefined ? {} : { value: v4 }),
-    ...(Object.keys(v5).length === 0 ? {} : { otherAttributes: v5 }),
-  };
+    NumberSuffixSeparator: v1,
+    Type: v2,
+    Code: v3,
+    value: v4,
+    otherAttributes: Object.keys(v5).length === 0 ? undefined : v5,
+  });
 }
 
 function writePremiseNumberSuffix(value: $kml22_gx.PremiseNumberSuffix, name: string): XmlElement {
@@ -10077,17 +10502,17 @@ function readPremisePremiseLocation(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremisePremiseLocation {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, ["Code"]);
+  if (options.onReport !== undefined) {
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
+  }
   const v0 = attribute(element, "Code", path, scalarString, options);
   const v1 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Code: v0 }),
-    ...(v1 === undefined ? {} : { value: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+  return defined({
+    Code: v0,
+    value: v1,
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writePremisePremiseLocation(value: $kml22_gx.PremisePremiseLocation, name: string): XmlElement {
@@ -10111,21 +10536,21 @@ function readPremisePremiseName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremisePremiseName {
+  const v4 = otherAttributes(element, scope, ["Type", "TypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Type","TypeOccurrence","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "TypeOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { TypeOccurrence: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    Type: v0,
+    TypeOccurrence: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writePremisePremiseName(value: $kml22_gx.PremisePremiseName, name: string): XmlElement {
@@ -10155,8 +10580,9 @@ function readPremisePremiseNumberRange(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremisePremiseNumberRange {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeFrom","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeTo"], ["RangeType","Indicator","Separator","Type","IndicatorOccurence","NumberRangeOccurence"], false, options);
+    reportUnread(element, children, path, scope, [N226, N227], ["RangeType", "Indicator", "Separator", "Type", "IndicatorOccurence", "NumberRangeOccurence"], false, options);
   }
   const v0 = attribute(element, "RangeType", path, scalarString, options);
   const v1 = attribute(element, "Indicator", path, scalarString, options);
@@ -10164,18 +10590,18 @@ function readPremisePremiseNumberRange(
   const v3 = attribute(element, "Type", path, scalarString, options);
   const v4 = attribute(element, "IndicatorOccurence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v5 = attribute(element, "NumberRangeOccurence", path, orAbsent(scalarEnum(["BeforeName","AfterName","BeforeType","AfterType"])), options);
-  const v6 = required(one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeFrom", readPremisePremiseNumberRangePremiseNumberRangeFrom, options, true), path + "/PremiseNumberRangeFrom");
-  const v7 = required(one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeTo", readPremisePremiseNumberRangePremiseNumberRangeTo, options, true), path + "/PremiseNumberRangeTo");
-  return {
-    ...(v0 === undefined ? {} : { RangeType: v0 }),
-    ...(v1 === undefined ? {} : { Indicator: v1 }),
-    ...(v2 === undefined ? {} : { Separator: v2 }),
-    ...(v3 === undefined ? {} : { Type: v3 }),
-    ...(v4 === undefined ? {} : { IndicatorOccurence: v4 }),
-    ...(v5 === undefined ? {} : { NumberRangeOccurence: v5 }),
+  const v6 = required(one(children, path, N226, readPremisePremiseNumberRangePremiseNumberRangeFrom, options, true), path + "/PremiseNumberRangeFrom");
+  const v7 = required(one(children, path, N227, readPremisePremiseNumberRangePremiseNumberRangeTo, options, true), path + "/PremiseNumberRangeTo");
+  return defined({
+    RangeType: v0,
+    Indicator: v1,
+    Separator: v2,
+    Type: v3,
+    IndicatorOccurence: v4,
+    NumberRangeOccurence: v5,
     PremiseNumberRangeFrom: v6,
     PremiseNumberRangeTo: v7,
-  };
+  });
 }
 
 function writePremisePremiseNumberRange(value: $kml22_gx.PremisePremiseNumberRange, name: string): XmlElement {
@@ -10210,19 +10636,20 @@ function readPremisePremiseNumberRangePremiseNumberRangeFrom(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremisePremiseNumberRangePremiseNumberRangeFrom {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix"], [], false, options);
+    reportUnread(element, children, path, scope, [N7, N223, N221, N224], [], false, options);
   }
-  const v0 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v1 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix", readPremiseNumberPrefix, options);
-  const v2 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber", readPremiseNumber, options);
-  const v3 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix", readPremiseNumberSuffix, options);
-  return {
-    ...(v0.length === 0 ? {} : { AddressLine: v0 }),
-    ...(v1.length === 0 ? {} : { PremiseNumberPrefix: v1 }),
+  const v0 = many(children, path, N7, readAddressLine, options);
+  const v1 = many(children, path, N223, readPremiseNumberPrefix, options);
+  const v2 = many(children, path, N221, readPremiseNumber, options);
+  const v3 = many(children, path, N224, readPremiseNumberSuffix, options);
+  return defined({
+    AddressLine: filled(v0),
+    PremiseNumberPrefix: filled(v1),
     PremiseNumber: v2,
-    ...(v3.length === 0 ? {} : { PremiseNumberSuffix: v3 }),
-  };
+    PremiseNumberSuffix: filled(v3),
+  });
 }
 
 function writePremisePremiseNumberRangePremiseNumberRangeFrom(value: $kml22_gx.PremisePremiseNumberRangePremiseNumberRangeFrom, name: string): XmlElement {
@@ -10255,19 +10682,20 @@ function readPremisePremiseNumberRangePremiseNumberRangeTo(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.PremisePremiseNumberRangePremiseNumberRangeTo {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix"], [], false, options);
+    reportUnread(element, children, path, scope, [N7, N223, N221, N224], [], false, options);
   }
-  const v0 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v1 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix", readPremiseNumberPrefix, options);
-  const v2 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber", readPremiseNumber, options);
-  const v3 = many(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix", readPremiseNumberSuffix, options);
-  return {
-    ...(v0.length === 0 ? {} : { AddressLine: v0 }),
-    ...(v1.length === 0 ? {} : { PremiseNumberPrefix: v1 }),
+  const v0 = many(children, path, N7, readAddressLine, options);
+  const v1 = many(children, path, N223, readPremiseNumberPrefix, options);
+  const v2 = many(children, path, N221, readPremiseNumber, options);
+  const v3 = many(children, path, N224, readPremiseNumberSuffix, options);
+  return defined({
+    AddressLine: filled(v0),
+    PremiseNumberPrefix: filled(v1),
     PremiseNumber: v2,
-    ...(v3.length === 0 ? {} : { PremiseNumberSuffix: v3 }),
-  };
+    PremiseNumberSuffix: filled(v3),
+  });
 }
 
 function writePremisePremiseNumberRangePremiseNumberRangeTo(value: $kml22_gx.PremisePremiseNumberRangePremiseNumberRangeTo, name: string): XmlElement {
@@ -10301,7 +10729,7 @@ function readRank(
   options: XmlReadOptions,
 ): $kml22_gx.Rank {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(scalarNumber)(textOf(element), path, options), path);
   return {
@@ -10323,20 +10751,21 @@ function readRegion(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Region {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}LatLonAltBox","{http://www.opengis.net/kml/2.2}Lod"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N66, N67], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LatLonAltBox", readLatLonAltBoxType, options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Lod", readLodType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { LatLonAltBox: v2 }),
-    ...(v3 === undefined ? {} : { Lod: v3 }),
+  const v2 = one(children, path, N66, readLatLonAltBoxType, options);
+  const v3 = one(children, path, N67, readLodType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    LatLonAltBox: v2,
+    Lod: v3,
     kind: "Region",
-  };
+  });
 }
 
 function writeRegion(value: $kml22_gx.Region, name: string): XmlElement {
@@ -10363,19 +10792,20 @@ function readRegionType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.RegionType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}LatLonAltBox","{http://www.opengis.net/kml/2.2}Lod"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N66, N67], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LatLonAltBox", readLatLonAltBoxType, options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Lod", readLodType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { LatLonAltBox: v2 }),
-    ...(v3 === undefined ? {} : { Lod: v3 }),
-  };
+  const v2 = one(children, path, N66, readLatLonAltBoxType, options);
+  const v3 = one(children, path, N67, readLodType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    LatLonAltBox: v2,
+    Lod: v3,
+  });
 }
 
 function writeRegionType(value: $kml22_gx.RegionType, name: string): XmlElement {
@@ -10402,18 +10832,19 @@ function readResourceMap(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ResourceMap {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}Alias"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N80], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}Alias", readAliasType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { Alias: v2 }),
+  const v2 = many(children, path, N80, readAliasType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    Alias: filled(v2),
     kind: "ResourceMap",
-  };
+  });
 }
 
 function writeResourceMap(value: $kml22_gx.ResourceMap, name: string): XmlElement {
@@ -10439,17 +10870,18 @@ function readResourceMapType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ResourceMapType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}Alias"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N80], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}Alias", readAliasType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { Alias: v2 }),
-  };
+  const v2 = many(children, path, N80, readAliasType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    Alias: filled(v2),
+  });
 }
 
 function writeResourceMapType(value: $kml22_gx.ResourceMapType, name: string): XmlElement {
@@ -10476,19 +10908,19 @@ function readRotationXY(
   options: XmlReadOptions,
 ): $kml22_gx.RotationXY {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["x","y","xunits","yunits"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["x", "y", "xunits", "yunits"], false, options);
   }
   const v0 = attribute(element, "x", path, orAbsent(scalarNumber), options);
   const v1 = attribute(element, "y", path, orAbsent(scalarNumber), options);
   const v2 = attribute(element, "xunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
   const v3 = attribute(element, "yunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
-  return {
-    ...(v0 === undefined ? {} : { x: v0 }),
-    ...(v1 === undefined ? {} : { y: v1 }),
-    ...(v2 === undefined ? {} : { xunits: v2 }),
-    ...(v3 === undefined ? {} : { yunits: v3 }),
+  return defined({
+    x: v0,
+    y: v1,
+    xunits: v2,
+    yunits: v3,
     kind: "rotationXY",
-  };
+  });
 }
 
 function writeRotationXY(value: $kml22_gx.RotationXY, name: string): XmlElement {
@@ -10515,22 +10947,23 @@ function readScaleElement(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ScaleElement {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}x","{http://www.opengis.net/kml/2.2}y","{http://www.opengis.net/kml/2.2}z"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N228, N229, N230], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}x", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}y", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}z", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { x: v2 }),
-    ...(v3 === undefined ? {} : { y: v3 }),
-    ...(v4 === undefined ? {} : { z: v4 }),
+  const v2 = one(children, path, N228, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N229, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N230, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    x: v2,
+    y: v3,
+    z: v4,
     kind: "Scale",
-  };
+  });
 }
 
 function writeScaleElement(value: $kml22_gx.ScaleElement, name: string): XmlElement {
@@ -10560,21 +10993,22 @@ function readScaleType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ScaleType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}x","{http://www.opengis.net/kml/2.2}y","{http://www.opengis.net/kml/2.2}z"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N228, N229, N230], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}x", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}y", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}z", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { x: v2 }),
-    ...(v3 === undefined ? {} : { y: v3 }),
-    ...(v4 === undefined ? {} : { z: v4 }),
-  };
+  const v2 = one(children, path, N228, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N229, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N230, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    x: v2,
+    y: v3,
+    z: v4,
+  });
 }
 
 function writeScaleType(value: $kml22_gx.ScaleType, name: string): XmlElement {
@@ -10604,20 +11038,21 @@ function readSchema(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Schema {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}SimpleField","{http://www.google.com/kml/ext/2.2}SimpleArrayField"], ["name","id"], false, options);
+    reportUnread(element, children, path, scope, [N231, N232], ["name", "id"], false, options);
   }
   const v0 = attribute(element, "name", path, scalarString, options);
   const v1 = attribute(element, "id", path, scalarString, options);
-  const v2 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}SimpleField", readSimpleFieldType, options);
-  const v3 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}SimpleArrayField", readSimpleArrayFieldType, options);
-  return {
-    ...(v0 === undefined ? {} : { name: v0 }),
-    ...(v1 === undefined ? {} : { id: v1 }),
-    ...(v2.length === 0 ? {} : { SimpleField: v2 }),
-    ...(v3.length === 0 ? {} : { SimpleArrayField: v3 }),
+  const v2 = many(children, path, N231, readSimpleFieldType, options);
+  const v3 = many(children, path, N232, readSimpleArrayFieldType, options);
+  return defined({
+    name: v0,
+    id: v1,
+    SimpleField: filled(v2),
+    SimpleArrayField: filled(v3),
     kind: "Schema",
-  };
+  });
 }
 
 function writeSchema(value: $kml22_gx.Schema, name: string): XmlElement {
@@ -10648,22 +11083,23 @@ function readSchemaData(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SchemaData {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}SimpleData","{http://www.google.com/kml/ext/2.2}SimpleArrayData"], ["id","targetId","schemaUrl"], false, options);
+    reportUnread(element, children, path, scope, [N233, N234], ["id", "targetId", "schemaUrl"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "schemaUrl", path, scalarString, options);
-  const v3 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}SimpleData", readSimpleDataType, options);
-  const v4 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}SimpleArrayData", readSimpleArrayDataType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { schemaUrl: v2 }),
-    ...(v3.length === 0 ? {} : { SimpleData: v3 }),
-    ...(v4.length === 0 ? {} : { SimpleArrayData: v4 }),
+  const v3 = many(children, path, N233, readSimpleDataType, options);
+  const v4 = many(children, path, N234, readSimpleArrayDataType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    schemaUrl: v2,
+    SimpleData: filled(v3),
+    SimpleArrayData: filled(v4),
     kind: "SchemaData",
-  };
+  });
 }
 
 function writeSchemaData(value: $kml22_gx.SchemaData, name: string): XmlElement {
@@ -10697,21 +11133,22 @@ function readSchemaDataType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SchemaDataType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}SimpleData","{http://www.google.com/kml/ext/2.2}SimpleArrayData"], ["id","targetId","schemaUrl"], false, options);
+    reportUnread(element, children, path, scope, [N233, N234], ["id", "targetId", "schemaUrl"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "schemaUrl", path, scalarString, options);
-  const v3 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}SimpleData", readSimpleDataType, options);
-  const v4 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}SimpleArrayData", readSimpleArrayDataType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { schemaUrl: v2 }),
-    ...(v3.length === 0 ? {} : { SimpleData: v3 }),
-    ...(v4.length === 0 ? {} : { SimpleArrayData: v4 }),
-  };
+  const v3 = many(children, path, N233, readSimpleDataType, options);
+  const v4 = many(children, path, N234, readSimpleArrayDataType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    schemaUrl: v2,
+    SimpleData: filled(v3),
+    SimpleArrayData: filled(v4),
+  });
 }
 
 function writeSchemaDataType(value: $kml22_gx.SchemaDataType, name: string): XmlElement {
@@ -10745,19 +11182,20 @@ function readSchemaType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SchemaType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}SimpleField","{http://www.google.com/kml/ext/2.2}SimpleArrayField"], ["name","id"], false, options);
+    reportUnread(element, children, path, scope, [N231, N232], ["name", "id"], false, options);
   }
   const v0 = attribute(element, "name", path, scalarString, options);
   const v1 = attribute(element, "id", path, scalarString, options);
-  const v2 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}SimpleField", readSimpleFieldType, options);
-  const v3 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}SimpleArrayField", readSimpleArrayFieldType, options);
-  return {
-    ...(v0 === undefined ? {} : { name: v0 }),
-    ...(v1 === undefined ? {} : { id: v1 }),
-    ...(v2.length === 0 ? {} : { SimpleField: v2 }),
-    ...(v3.length === 0 ? {} : { SimpleArrayField: v3 }),
-  };
+  const v2 = many(children, path, N231, readSimpleFieldType, options);
+  const v3 = many(children, path, N232, readSimpleArrayFieldType, options);
+  return defined({
+    name: v0,
+    id: v1,
+    SimpleField: filled(v2),
+    SimpleArrayField: filled(v3),
+  });
 }
 
 function writeSchemaType(value: $kml22_gx.SchemaType, name: string): XmlElement {
@@ -10788,70 +11226,71 @@ function readScreenOverlay(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ScreenOverlay {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.opengis.net/kml/2.2}color","{http://www.opengis.net/kml/2.2}drawOrder","{http://www.opengis.net/kml/2.2}Icon","{http://www.opengis.net/kml/2.2}overlayXY","{http://www.opengis.net/kml/2.2}screenXY","{http://www.opengis.net/kml/2.2}rotationXY","{http://www.opengis.net/kml/2.2}size","{http://www.opengis.net/kml/2.2}rotation"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N33, N140, N68, N235, N236, N237, N238, N168], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}color", scalarElement(scalarString), options);
-  const v22 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}drawOrder", scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v23 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Icon", readLinkType, options);
-  const v24 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}overlayXY", readVec2Type, options);
-  const v25 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}screenXY", readVec2Type, options);
-  const v26 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}rotationXY", readVec2Type, options);
-  const v27 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}size", readVec2Type, options);
-  const v28 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}rotation", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21 === undefined ? {} : { color: v21 }),
-    ...(v22 === undefined ? {} : { drawOrder: v22 }),
-    ...(v23 === undefined ? {} : { Icon: v23 }),
-    ...(v24 === undefined ? {} : { overlayXY: v24 }),
-    ...(v25 === undefined ? {} : { screenXY: v25 }),
-    ...(v26 === undefined ? {} : { rotationXY: v26 }),
-    ...(v27 === undefined ? {} : { size: v27 }),
-    ...(v28 === undefined ? {} : { rotation: v28 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = one(children, path, N33, scalarElement(scalarString), options);
+  const v22 = one(children, path, N140, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v23 = one(children, path, N68, readLinkType, options);
+  const v24 = one(children, path, N235, readVec2Type, options);
+  const v25 = one(children, path, N236, readVec2Type, options);
+  const v26 = one(children, path, N237, readVec2Type, options);
+  const v27 = one(children, path, N238, readVec2Type, options);
+  const v28 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    color: v21,
+    drawOrder: v22,
+    Icon: v23,
+    overlayXY: v24,
+    screenXY: v25,
+    rotationXY: v26,
+    size: v27,
+    rotation: v28,
     kind: "ScreenOverlay",
-  };
+  });
 }
 
 function writeScreenOverlay(value: $kml22_gx.ScreenOverlay, name: string): XmlElement {
@@ -10992,19 +11431,19 @@ function readScreenXY(
   options: XmlReadOptions,
 ): $kml22_gx.ScreenXY {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["x","y","xunits","yunits"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["x", "y", "xunits", "yunits"], false, options);
   }
   const v0 = attribute(element, "x", path, orAbsent(scalarNumber), options);
   const v1 = attribute(element, "y", path, orAbsent(scalarNumber), options);
   const v2 = attribute(element, "xunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
   const v3 = attribute(element, "yunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
-  return {
-    ...(v0 === undefined ? {} : { x: v0 }),
-    ...(v1 === undefined ? {} : { y: v1 }),
-    ...(v2 === undefined ? {} : { xunits: v2 }),
-    ...(v3 === undefined ? {} : { yunits: v3 }),
+  return defined({
+    x: v0,
+    y: v1,
+    xunits: v2,
+    yunits: v3,
     kind: "screenXY",
-  };
+  });
 }
 
 function writeScreenXY(value: $kml22_gx.ScreenXY, name: string): XmlElement {
@@ -11031,20 +11470,21 @@ function readSimpleArrayData(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SimpleArrayData {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}value"], ["id","targetId","name"], false, options);
+    reportUnread(element, children, path, scope, [N239], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}value", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3.length === 0 ? {} : { value: v3 }),
+  const v3 = many(children, path, N239, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    value: filled(v3),
     kind: "gx:SimpleArrayData",
-  };
+  });
 }
 
 function writeSimpleArrayData(value: $kml22_gx.SimpleArrayData, name: string): XmlElement {
@@ -11073,19 +11513,20 @@ function readSimpleArrayDataType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SimpleArrayDataType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}value"], ["id","targetId","name"], false, options);
+    reportUnread(element, children, path, scope, [N239], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}value", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3.length === 0 ? {} : { value: v3 }),
-  };
+  const v3 = many(children, path, N239, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    value: filled(v3),
+  });
 }
 
 function writeSimpleArrayDataType(value: $kml22_gx.SimpleArrayDataType, name: string): XmlElement {
@@ -11114,18 +11555,19 @@ function readSimpleArrayField(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SimpleArrayField {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}displayName"], ["type","name"], false, options);
+    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayName", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { type: v0 }),
-    ...(v1 === undefined ? {} : { name: v1 }),
-    ...(v2 === undefined ? {} : { displayName: v2 }),
+  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  return defined({
+    type: v0,
+    name: v1,
+    displayName: v2,
     kind: "gx:SimpleArrayField",
-  };
+  });
 }
 
 function writeSimpleArrayField(value: $kml22_gx.SimpleArrayField, name: string): XmlElement {
@@ -11149,17 +11591,18 @@ function readSimpleArrayFieldType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SimpleArrayFieldType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}displayName"], ["type","name"], false, options);
+    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayName", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { type: v0 }),
-    ...(v1 === undefined ? {} : { name: v1 }),
-    ...(v2 === undefined ? {} : { displayName: v2 }),
-  };
+  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  return defined({
+    type: v0,
+    name: v1,
+    displayName: v2,
+  });
 }
 
 function writeSimpleArrayFieldType(value: $kml22_gx.SimpleArrayFieldType, name: string): XmlElement {
@@ -11184,7 +11627,7 @@ function readSimpleData(
   options: XmlReadOptions,
 ): $kml22_gx.SimpleData {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["name"], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["name"], true, options);
   }
   const v0 = required(attribute(element, "name", path, scalarString, options, true), path + "/@name");
   const v1 = scalarString(textOf(element), path, options);
@@ -11210,7 +11653,7 @@ function readSimpleDataType(
   options: XmlReadOptions,
 ): $kml22_gx.SimpleDataType {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["name"], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["name"], true, options);
   }
   const v0 = required(attribute(element, "name", path, scalarString, options, true), path + "/@name");
   const v1 = scalarString(textOf(element), path, options);
@@ -11234,18 +11677,19 @@ function readSimpleField(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SimpleField {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}displayName"], ["type","name"], false, options);
+    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayName", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { type: v0 }),
-    ...(v1 === undefined ? {} : { name: v1 }),
-    ...(v2 === undefined ? {} : { displayName: v2 }),
+  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  return defined({
+    type: v0,
+    name: v1,
+    displayName: v2,
     kind: "SimpleField",
-  };
+  });
 }
 
 function writeSimpleField(value: $kml22_gx.SimpleField, name: string): XmlElement {
@@ -11269,17 +11713,18 @@ function readSimpleFieldType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SimpleFieldType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}displayName"], ["type","name"], false, options);
+    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}displayName", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { type: v0 }),
-    ...(v1 === undefined ? {} : { name: v1 }),
-    ...(v2 === undefined ? {} : { displayName: v2 }),
-  };
+  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  return defined({
+    type: v0,
+    name: v1,
+    displayName: v2,
+  });
 }
 
 function writeSimpleFieldType(value: $kml22_gx.SimpleFieldType, name: string): XmlElement {
@@ -11304,19 +11749,19 @@ function readSize(
   options: XmlReadOptions,
 ): $kml22_gx.Size {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["x","y","xunits","yunits"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["x", "y", "xunits", "yunits"], false, options);
   }
   const v0 = attribute(element, "x", path, orAbsent(scalarNumber), options);
   const v1 = attribute(element, "y", path, orAbsent(scalarNumber), options);
   const v2 = attribute(element, "xunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
   const v3 = attribute(element, "yunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
-  return {
-    ...(v0 === undefined ? {} : { x: v0 }),
-    ...(v1 === undefined ? {} : { y: v1 }),
-    ...(v2 === undefined ? {} : { xunits: v2 }),
-    ...(v3 === undefined ? {} : { yunits: v3 }),
+  return defined({
+    x: v0,
+    y: v1,
+    xunits: v2,
+    yunits: v3,
     kind: "size",
-  };
+  });
 }
 
 function writeSize(value: $kml22_gx.Size, name: string): XmlElement {
@@ -11344,15 +11789,15 @@ function readSnippetElement(
   options: XmlReadOptions,
 ): $kml22_gx.SnippetElement {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["maxLines"], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["maxLines"], true, options);
   }
   const v0 = attribute(element, "maxLines", path, orAbsent(exactly(scalarNumber)), options);
   const v1 = scalarString(textOf(element), path, options);
-  return {
-    ...(v0 === undefined ? {} : { maxLines: v0 }),
+  return defined({
+    maxLines: v0,
     value: v1,
     kind: "Snippet",
-  };
+  });
 }
 
 function writeSnippetElement(value: $kml22_gx.SnippetElement, name: string): XmlElement {
@@ -11372,14 +11817,14 @@ function readSnippetType(
   options: XmlReadOptions,
 ): $kml22_gx.SnippetType {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["maxLines"], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["maxLines"], true, options);
   }
   const v0 = attribute(element, "maxLines", path, orAbsent(exactly(scalarNumber)), options);
   const v1 = scalarString(textOf(element), path, options);
-  return {
-    ...(v0 === undefined ? {} : { maxLines: v0 }),
+  return defined({
+    maxLines: v0,
     value: v1,
-  };
+  });
 }
 
 function writeSnippetType(value: $kml22_gx.SnippetType, name: string): XmlElement {
@@ -11398,20 +11843,21 @@ function readSoundCue(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SoundCue {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}href","{http://www.google.com/kml/ext/2.2}delayedStart"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N29], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}delayedStart", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { href: v2 }),
-    ...(v3 === undefined ? {} : { delayedStart: v3 }),
+  const v2 = one(children, path, N38, scalarElement(scalarString), options);
+  const v3 = one(children, path, N29, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    href: v2,
+    delayedStart: v3,
     kind: "gx:SoundCue",
-  };
+  });
 }
 
 function writeSoundCue(value: $kml22_gx.SoundCue, name: string): XmlElement {
@@ -11438,28 +11884,29 @@ function readStyle(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Style {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}IconStyle","{http://www.opengis.net/kml/2.2}LabelStyle","{http://www.opengis.net/kml/2.2}LineStyle","{http://www.opengis.net/kml/2.2}PolyStyle","{http://www.opengis.net/kml/2.2}BalloonStyle","{http://www.opengis.net/kml/2.2}ListStyle"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N90, N91, N92, N93, N94, N95], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}IconStyle", readIconStyleType, options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LabelStyle", readLabelStyleType, options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}LineStyle", readLineStyleType, options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}PolyStyle", readPolyStyleType, options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}BalloonStyle", readBalloonStyleType, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ListStyle", readListStyleType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { IconStyle: v2 }),
-    ...(v3 === undefined ? {} : { LabelStyle: v3 }),
-    ...(v4 === undefined ? {} : { LineStyle: v4 }),
-    ...(v5 === undefined ? {} : { PolyStyle: v5 }),
-    ...(v6 === undefined ? {} : { BalloonStyle: v6 }),
-    ...(v7 === undefined ? {} : { ListStyle: v7 }),
+  const v2 = one(children, path, N90, readIconStyleType, options);
+  const v3 = one(children, path, N91, readLabelStyleType, options);
+  const v4 = one(children, path, N92, readLineStyleType, options);
+  const v5 = one(children, path, N93, readPolyStyleType, options);
+  const v6 = one(children, path, N94, readBalloonStyleType, options);
+  const v7 = one(children, path, N95, readListStyleType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    IconStyle: v2,
+    LabelStyle: v3,
+    LineStyle: v4,
+    PolyStyle: v5,
+    BalloonStyle: v6,
+    ListStyle: v7,
     kind: "Style",
-  };
+  });
 }
 
 function writeStyle(value: $kml22_gx.Style, name: string): XmlElement {
@@ -11498,18 +11945,19 @@ function readStyleMap(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.StyleMap {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}Pair"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N89], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}Pair", readPairType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { Pair: v2 }),
+  const v2 = many(children, path, N89, readPairType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    Pair: filled(v2),
     kind: "StyleMap",
-  };
+  });
 }
 
 function writeStyleMap(value: $kml22_gx.StyleMap, name: string): XmlElement {
@@ -11535,40 +11983,41 @@ function readSubPremiseType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SubPremiseType {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v13 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v13, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseName", readSubPremiseTypeSubPremiseName, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseLocation", readSubPremiseTypeSubPremiseLocation, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumber", readSubPremiseTypeSubPremiseNumber, options);
-  const v5 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberPrefix", readSubPremiseTypeSubPremiseNumberPrefix, options);
-  const v6 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberSuffix", readSubPremiseTypeSubPremiseNumberSuffix, options);
-  const v7 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName", readBuildingNameType, options);
-  const v8 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm", readFirmType, options);
-  const v9 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop", readMailStopType, options);
-  const v10 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v11 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremise", readSubPremiseType, options);
-  const v12 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseLocation","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberSuffix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremise"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressLine: v1 }),
-    ...(v2.length === 0 ? {} : { SubPremiseName: v2 }),
-    ...(v3 === undefined ? {} : { SubPremiseLocation: v3 }),
-    ...(v4.length === 0 ? {} : { SubPremiseNumber: v4 }),
-    ...(v5.length === 0 ? {} : { SubPremiseNumberPrefix: v5 }),
-    ...(v6.length === 0 ? {} : { SubPremiseNumberSuffix: v6 }),
-    ...(v7.length === 0 ? {} : { BuildingName: v7 }),
-    ...(v8 === undefined ? {} : { Firm: v8 }),
-    ...(v9 === undefined ? {} : { MailStop: v9 }),
-    ...(v10 === undefined ? {} : { PostalCode: v10 }),
-    ...(v11 === undefined ? {} : { SubPremise: v11 }),
-    ...(v12.length === 0 ? {} : { content: v12 }),
-    ...(Object.keys(v13).length === 0 ? {} : { otherAttributes: v13 }),
-  };
+  const v1 = many(children, path, N7, readAddressLine, options);
+  const v2 = many(children, path, N240, readSubPremiseTypeSubPremiseName, options);
+  const v3 = one(children, path, N241, readSubPremiseTypeSubPremiseLocation, options);
+  const v4 = many(children, path, N242, readSubPremiseTypeSubPremiseNumber, options);
+  const v5 = many(children, path, N243, readSubPremiseTypeSubPremiseNumberPrefix, options);
+  const v6 = many(children, path, N244, readSubPremiseTypeSubPremiseNumberSuffix, options);
+  const v7 = many(children, path, N161, readBuildingNameType, options);
+  const v8 = one(children, path, N216, readFirmType, options);
+  const v9 = one(children, path, N112, readMailStopType, options);
+  const v10 = one(children, path, N23, readPostalCode, options);
+  const v11 = one(children, path, N225, readSubPremiseType, options);
+  const v12 = rawChildren(element, children, scope, [N7, N240, N241, N242, N243, N244, N161, N216, N112, N23, N225], true);
+  return defined({
+    Type: v0,
+    AddressLine: filled(v1),
+    SubPremiseName: filled(v2),
+    SubPremiseLocation: v3,
+    SubPremiseNumber: filled(v4),
+    SubPremiseNumberPrefix: filled(v5),
+    SubPremiseNumberSuffix: filled(v6),
+    BuildingName: filled(v7),
+    Firm: v8,
+    MailStop: v9,
+    PostalCode: v10,
+    SubPremise: v11,
+    content: filled(v12),
+    otherAttributes: Object.keys(v13).length === 0 ? undefined : v13,
+  });
 }
 
 function writeSubPremiseType(value: $kml22_gx.SubPremiseType, name: string): XmlElement {
@@ -11638,14 +12087,14 @@ function readSubPremiseTypeSubPremiseLocation(
   options: XmlReadOptions,
 ): $kml22_gx.SubPremiseTypeSubPremiseLocation {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["Code"], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["Code"], true, options);
   }
   const v0 = attribute(element, "Code", path, scalarString, options);
   const v1 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Code: v0 }),
-    ...(v1 === undefined ? {} : { value: v1 }),
-  };
+  return defined({
+    Code: v0,
+    value: v1,
+  });
 }
 
 function writeSubPremiseTypeSubPremiseLocation(value: $kml22_gx.SubPremiseTypeSubPremiseLocation, name: string): XmlElement {
@@ -11666,21 +12115,21 @@ function readSubPremiseTypeSubPremiseName(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SubPremiseTypeSubPremiseName {
+  const v4 = otherAttributes(element, scope, ["Type", "TypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["Type","TypeOccurrence","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "TypeOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { TypeOccurrence: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    Type: v0,
+    TypeOccurrence: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeSubPremiseTypeSubPremiseName(value: $kml22_gx.SubPremiseTypeSubPremiseName, name: string): XmlElement {
@@ -11710,10 +12159,10 @@ function readSubPremiseTypeSubPremiseNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SubPremiseTypeSubPremiseNumber {
+  const v7 = otherAttributes(element, scope, ["Indicator", "IndicatorOccurrence", "NumberTypeOccurrence", "PremiseNumberSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v7 = otherAttributes(element, scope, ["Indicator","IndicatorOccurrence","NumberTypeOccurrence","PremiseNumberSeparator","Type","Code"]);
   const v0 = attribute(element, "Indicator", path, scalarString, options);
   const v1 = attribute(element, "IndicatorOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v2 = attribute(element, "NumberTypeOccurrence", path, orAbsent(scalarEnum(["Before","After"])), options);
@@ -11721,16 +12170,16 @@ function readSubPremiseTypeSubPremiseNumber(
   const v4 = attribute(element, "Type", path, scalarString, options);
   const v5 = attribute(element, "Code", path, scalarString, options);
   const v6 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Indicator: v0 }),
-    ...(v1 === undefined ? {} : { IndicatorOccurrence: v1 }),
-    ...(v2 === undefined ? {} : { NumberTypeOccurrence: v2 }),
-    ...(v3 === undefined ? {} : { PremiseNumberSeparator: v3 }),
-    ...(v4 === undefined ? {} : { Type: v4 }),
-    ...(v5 === undefined ? {} : { Code: v5 }),
-    ...(v6 === undefined ? {} : { value: v6 }),
-    ...(Object.keys(v7).length === 0 ? {} : { otherAttributes: v7 }),
-  };
+  return defined({
+    Indicator: v0,
+    IndicatorOccurrence: v1,
+    NumberTypeOccurrence: v2,
+    PremiseNumberSeparator: v3,
+    Type: v4,
+    Code: v5,
+    value: v6,
+    otherAttributes: Object.keys(v7).length === 0 ? undefined : v7,
+  });
 }
 
 function writeSubPremiseTypeSubPremiseNumber(value: $kml22_gx.SubPremiseTypeSubPremiseNumber, name: string): XmlElement {
@@ -11769,21 +12218,21 @@ function readSubPremiseTypeSubPremiseNumberPrefix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SubPremiseTypeSubPremiseNumberPrefix {
+  const v4 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["NumberPrefixSeparator","Type","Code"]);
   const v0 = attribute(element, "NumberPrefixSeparator", path, scalarString, options);
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { NumberPrefixSeparator: v0 }),
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    NumberPrefixSeparator: v0,
+    Type: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeSubPremiseTypeSubPremiseNumberPrefix(value: $kml22_gx.SubPremiseTypeSubPremiseNumberPrefix, name: string): XmlElement {
@@ -11813,21 +12262,21 @@ function readSubPremiseTypeSubPremiseNumberSuffix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.SubPremiseTypeSubPremiseNumberSuffix {
+  const v4 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v4 = otherAttributes(element, scope, ["NumberSuffixSeparator","Type","Code"]);
   const v0 = attribute(element, "NumberSuffixSeparator", path, scalarString, options);
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Code", path, scalarString, options);
   const v3 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { NumberSuffixSeparator: v0 }),
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { Code: v2 }),
-    ...(v3 === undefined ? {} : { value: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+  return defined({
+    NumberSuffixSeparator: v0,
+    Type: v1,
+    Code: v2,
+    value: v3,
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeSubPremiseTypeSubPremiseNumberSuffix(value: $kml22_gx.SubPremiseTypeSubPremiseNumberSuffix, name: string): XmlElement {
@@ -11857,55 +12306,56 @@ function readThoroughfare(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Thoroughfare {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
-  const v21 = otherAttributes(element, scope, ["Type","DependentThoroughfares","DependentThoroughfaresIndicator","DependentThoroughfaresConnector","DependentThoroughfaresType"]);
+  const v21 = otherAttributes(element, scope, ["Type", "DependentThoroughfares", "DependentThoroughfaresIndicator", "DependentThoroughfaresConnector", "DependentThoroughfaresType"]);
   const keptScope = keeping(v21, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "DependentThoroughfares", path, orAbsent(scalarEnum(["Yes","No"])), options);
   const v3 = attribute(element, "DependentThoroughfaresIndicator", path, scalarString, options);
   const v4 = attribute(element, "DependentThoroughfaresConnector", path, scalarString, options);
   const v5 = attribute(element, "DependentThoroughfaresType", path, scalarString, options);
-  const v6 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v7 = choice<$kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareThoroughfareNumberRange>(element, path, keptScope, { "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber": readThoroughfareNumber, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberRange": readThoroughfareThoroughfareNumberRange }, options);
-  const v8 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix", readThoroughfareNumberPrefix, options);
-  const v9 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix", readThoroughfareNumberSuffix, options);
-  const v10 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePreDirection", readThoroughfarePreDirectionType, options);
-  const v11 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareLeadingType", readThoroughfareLeadingTypeType, options);
-  const v12 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareName", readThoroughfareNameType, options);
-  const v13 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareTrailingType", readThoroughfareTrailingTypeType, options);
-  const v14 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePostDirection", readThoroughfarePostDirectionType, options);
-  const v15 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentThoroughfare", readThoroughfareDependentThoroughfare, options);
-  const v16 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality", readDependentLocalityType, options);
-  const v17 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise", readPremise, options);
-  const v18 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm", readFirmType, options);
-  const v19 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
-  const v20 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberRange","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePreDirection","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareLeadingType","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareTrailingType","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePostDirection","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentThoroughfare","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode"], true, options);
-  return {
+  const v6 = many(children, path, N7, readAddressLine, options);
+  const v7 = choice<$kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareThoroughfareNumberRange>(children, path, { [N245]: readThoroughfareNumber, [N246]: readThoroughfareThoroughfareNumberRange }, options);
+  const v8 = many(children, path, N247, readThoroughfareNumberPrefix, options);
+  const v9 = many(children, path, N248, readThoroughfareNumberSuffix, options);
+  const v10 = one(children, path, N249, readThoroughfarePreDirectionType, options);
+  const v11 = one(children, path, N250, readThoroughfareLeadingTypeType, options);
+  const v12 = many(children, path, N251, readThoroughfareNameType, options);
+  const v13 = one(children, path, N252, readThoroughfareTrailingTypeType, options);
+  const v14 = one(children, path, N253, readThoroughfarePostDirectionType, options);
+  const v15 = one(children, path, N254, readThoroughfareDependentThoroughfare, options);
+  const v16 = one(children, path, N119, readDependentLocalityType, options);
+  const v17 = one(children, path, N118, readPremise, options);
+  const v18 = one(children, path, N216, readFirmType, options);
+  const v19 = one(children, path, N23, readPostalCode, options);
+  const v20 = rawChildren(element, children, scope, [N7, N245, N246, N247, N248, N249, N250, N251, N252, N253, N254, N119, N118, N216, N23], true);
+  return defined({
     kind: "Thoroughfare",
-    ...(v1 === undefined ? {} : { Type: v1 }),
-    ...(v2 === undefined ? {} : { DependentThoroughfares: v2 }),
-    ...(v3 === undefined ? {} : { DependentThoroughfaresIndicator: v3 }),
-    ...(v4 === undefined ? {} : { DependentThoroughfaresConnector: v4 }),
-    ...(v5 === undefined ? {} : { DependentThoroughfaresType: v5 }),
-    ...(v6.length === 0 ? {} : { AddressLine: v6 }),
-    ...(v7.length === 0 ? {} : { items: v7 }),
-    ...(v8.length === 0 ? {} : { ThoroughfareNumberPrefix: v8 }),
-    ...(v9.length === 0 ? {} : { ThoroughfareNumberSuffix: v9 }),
-    ...(v10 === undefined ? {} : { ThoroughfarePreDirection: v10 }),
-    ...(v11 === undefined ? {} : { ThoroughfareLeadingType: v11 }),
-    ...(v12.length === 0 ? {} : { ThoroughfareName: v12 }),
-    ...(v13 === undefined ? {} : { ThoroughfareTrailingType: v13 }),
-    ...(v14 === undefined ? {} : { ThoroughfarePostDirection: v14 }),
-    ...(v15 === undefined ? {} : { DependentThoroughfare: v15 }),
-    ...(v16 === undefined ? {} : { DependentLocality: v16 }),
-    ...(v17 === undefined ? {} : { Premise: v17 }),
-    ...(v18 === undefined ? {} : { Firm: v18 }),
-    ...(v19 === undefined ? {} : { PostalCode: v19 }),
-    ...(v20.length === 0 ? {} : { content: v20 }),
-    ...(Object.keys(v21).length === 0 ? {} : { otherAttributes: v21 }),
-  };
+    Type: v1,
+    DependentThoroughfares: v2,
+    DependentThoroughfaresIndicator: v3,
+    DependentThoroughfaresConnector: v4,
+    DependentThoroughfaresType: v5,
+    AddressLine: filled(v6),
+    items: filled(v7),
+    ThoroughfareNumberPrefix: filled(v8),
+    ThoroughfareNumberSuffix: filled(v9),
+    ThoroughfarePreDirection: v10,
+    ThoroughfareLeadingType: v11,
+    ThoroughfareName: filled(v12),
+    ThoroughfareTrailingType: v13,
+    ThoroughfarePostDirection: v14,
+    DependentThoroughfare: v15,
+    DependentLocality: v16,
+    Premise: v17,
+    Firm: v18,
+    PostalCode: v19,
+    content: filled(v20),
+    otherAttributes: Object.keys(v21).length === 0 ? undefined : v21,
+  });
 }
 
 function writeThoroughfare(value: $kml22_gx.Thoroughfare, name: string): XmlElement {
@@ -12000,30 +12450,31 @@ function readThoroughfareDependentThoroughfare(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareDependentThoroughfare {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v8 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v8, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v0 = attribute(element, "Type", path, scalarString, options);
-  const v1 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v2 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePreDirection", readThoroughfarePreDirectionType, options);
-  const v3 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareLeadingType", readThoroughfareLeadingTypeType, options);
-  const v4 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareName", readThoroughfareNameType, options);
-  const v5 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareTrailingType", readThoroughfareTrailingTypeType, options);
-  const v6 = one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePostDirection", readThoroughfarePostDirectionType, options);
-  const v7 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePreDirection","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareLeadingType","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareName","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareTrailingType","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePostDirection"], true, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1.length === 0 ? {} : { AddressLine: v1 }),
-    ...(v2 === undefined ? {} : { ThoroughfarePreDirection: v2 }),
-    ...(v3 === undefined ? {} : { ThoroughfareLeadingType: v3 }),
-    ...(v4.length === 0 ? {} : { ThoroughfareName: v4 }),
-    ...(v5 === undefined ? {} : { ThoroughfareTrailingType: v5 }),
-    ...(v6 === undefined ? {} : { ThoroughfarePostDirection: v6 }),
-    ...(v7.length === 0 ? {} : { content: v7 }),
-    ...(Object.keys(v8).length === 0 ? {} : { otherAttributes: v8 }),
-  };
+  const v1 = many(children, path, N7, readAddressLine, options);
+  const v2 = one(children, path, N249, readThoroughfarePreDirectionType, options);
+  const v3 = one(children, path, N250, readThoroughfareLeadingTypeType, options);
+  const v4 = many(children, path, N251, readThoroughfareNameType, options);
+  const v5 = one(children, path, N252, readThoroughfareTrailingTypeType, options);
+  const v6 = one(children, path, N253, readThoroughfarePostDirectionType, options);
+  const v7 = rawChildren(element, children, scope, [N7, N249, N250, N251, N252, N253], true);
+  return defined({
+    Type: v0,
+    AddressLine: filled(v1),
+    ThoroughfarePreDirection: v2,
+    ThoroughfareLeadingType: v3,
+    ThoroughfareName: filled(v4),
+    ThoroughfareTrailingType: v5,
+    ThoroughfarePostDirection: v6,
+    content: filled(v7),
+    otherAttributes: Object.keys(v8).length === 0 ? undefined : v8,
+  });
 }
 
 function writeThoroughfareDependentThoroughfare(value: $kml22_gx.ThoroughfareDependentThoroughfare, name: string): XmlElement {
@@ -12069,19 +12520,19 @@ function readThoroughfareLeadingTypeType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareLeadingTypeType {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeThoroughfareLeadingTypeType(value: $kml22_gx.ThoroughfareLeadingTypeType, name: string): XmlElement {
@@ -12108,19 +12559,19 @@ function readThoroughfareNameType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareNameType {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeThoroughfareNameType(value: $kml22_gx.ThoroughfareNameType, name: string): XmlElement {
@@ -12147,10 +12598,10 @@ function readThoroughfareNumber(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareNumber {
+  const v8 = otherAttributes(element, scope, ["NumberType", "Type", "Indicator", "IndicatorOccurrence", "NumberOccurrence", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v8 = otherAttributes(element, scope, ["NumberType","Type","Indicator","IndicatorOccurrence","NumberOccurrence","Code"]);
   const v1 = attribute(element, "NumberType", path, orAbsent(scalarEnum(["Single","Range"])), options);
   const v2 = attribute(element, "Type", path, scalarString, options);
   const v3 = attribute(element, "Indicator", path, scalarString, options);
@@ -12158,17 +12609,17 @@ function readThoroughfareNumber(
   const v5 = attribute(element, "NumberOccurrence", path, orAbsent(scalarEnum(["BeforeName","AfterName","BeforeType","AfterType"])), options);
   const v6 = attribute(element, "Code", path, scalarString, options);
   const v7 = optionalText(element, path, scalarString, options);
-  return {
+  return defined({
     kind: "ThoroughfareNumber",
-    ...(v1 === undefined ? {} : { NumberType: v1 }),
-    ...(v2 === undefined ? {} : { Type: v2 }),
-    ...(v3 === undefined ? {} : { Indicator: v3 }),
-    ...(v4 === undefined ? {} : { IndicatorOccurrence: v4 }),
-    ...(v5 === undefined ? {} : { NumberOccurrence: v5 }),
-    ...(v6 === undefined ? {} : { Code: v6 }),
-    ...(v7 === undefined ? {} : { value: v7 }),
-    ...(Object.keys(v8).length === 0 ? {} : { otherAttributes: v8 }),
-  };
+    NumberType: v1,
+    Type: v2,
+    Indicator: v3,
+    IndicatorOccurrence: v4,
+    NumberOccurrence: v5,
+    Code: v6,
+    value: v7,
+    otherAttributes: Object.keys(v8).length === 0 ? undefined : v8,
+  });
 }
 
 function writeThoroughfareNumber(value: $kml22_gx.ThoroughfareNumber, name: string): XmlElement {
@@ -12207,22 +12658,22 @@ function readThoroughfareNumberPrefix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareNumberPrefix {
+  const v5 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v5 = otherAttributes(element, scope, ["NumberPrefixSeparator","Type","Code"]);
   const v1 = attribute(element, "NumberPrefixSeparator", path, scalarString, options);
   const v2 = attribute(element, "Type", path, scalarString, options);
   const v3 = attribute(element, "Code", path, scalarString, options);
   const v4 = optionalText(element, path, scalarString, options);
-  return {
+  return defined({
     kind: "ThoroughfareNumberPrefix",
-    ...(v1 === undefined ? {} : { NumberPrefixSeparator: v1 }),
-    ...(v2 === undefined ? {} : { Type: v2 }),
-    ...(v3 === undefined ? {} : { Code: v3 }),
-    ...(v4 === undefined ? {} : { value: v4 }),
-    ...(Object.keys(v5).length === 0 ? {} : { otherAttributes: v5 }),
-  };
+    NumberPrefixSeparator: v1,
+    Type: v2,
+    Code: v3,
+    value: v4,
+    otherAttributes: Object.keys(v5).length === 0 ? undefined : v5,
+  });
 }
 
 function writeThoroughfareNumberPrefix(value: $kml22_gx.ThoroughfareNumberPrefix, name: string): XmlElement {
@@ -12252,22 +12703,22 @@ function readThoroughfareNumberSuffix(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareNumberSuffix {
+  const v5 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v5 = otherAttributes(element, scope, ["NumberSuffixSeparator","Type","Code"]);
   const v1 = attribute(element, "NumberSuffixSeparator", path, scalarString, options);
   const v2 = attribute(element, "Type", path, scalarString, options);
   const v3 = attribute(element, "Code", path, scalarString, options);
   const v4 = optionalText(element, path, scalarString, options);
-  return {
+  return defined({
     kind: "ThoroughfareNumberSuffix",
-    ...(v1 === undefined ? {} : { NumberSuffixSeparator: v1 }),
-    ...(v2 === undefined ? {} : { Type: v2 }),
-    ...(v3 === undefined ? {} : { Code: v3 }),
-    ...(v4 === undefined ? {} : { value: v4 }),
-    ...(Object.keys(v5).length === 0 ? {} : { otherAttributes: v5 }),
-  };
+    NumberSuffixSeparator: v1,
+    Type: v2,
+    Code: v3,
+    value: v4,
+    otherAttributes: Object.keys(v5).length === 0 ? undefined : v5,
+  });
 }
 
 function writeThoroughfareNumberSuffix(value: $kml22_gx.ThoroughfareNumberSuffix, name: string): XmlElement {
@@ -12297,19 +12748,19 @@ function readThoroughfarePostDirectionType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfarePostDirectionType {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeThoroughfarePostDirectionType(value: $kml22_gx.ThoroughfarePostDirectionType, name: string): XmlElement {
@@ -12336,19 +12787,19 @@ function readThoroughfarePreDirectionType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfarePreDirectionType {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeThoroughfarePreDirectionType(value: $kml22_gx.ThoroughfarePreDirectionType, name: string): XmlElement {
@@ -12375,11 +12826,12 @@ function readThoroughfareThoroughfareNumberRange(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareThoroughfareNumberRange {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberFrom","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberTo"], "any", false, options);
-  }
-  const v11 = otherAttributes(element, scope, ["RangeType","Indicator","Separator","IndicatorOccurrence","NumberRangeOccurrence","Type","Code"]);
+  const v11 = otherAttributes(element, scope, ["RangeType", "Indicator", "Separator", "IndicatorOccurrence", "NumberRangeOccurrence", "Type", "Code"]);
   const keptScope = keeping(v11, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, [N7, N255, N256], "any", false, options);
+  }
   const v1 = attribute(element, "RangeType", path, orAbsent(scalarEnum(["Odd","Even"])), options);
   const v2 = attribute(element, "Indicator", path, scalarString, options);
   const v3 = attribute(element, "Separator", path, scalarString, options);
@@ -12387,23 +12839,23 @@ function readThoroughfareThoroughfareNumberRange(
   const v5 = attribute(element, "NumberRangeOccurrence", path, orAbsent(scalarEnum(["BeforeName","AfterName","BeforeType","AfterType"])), options);
   const v6 = attribute(element, "Type", path, scalarString, options);
   const v7 = attribute(element, "Code", path, scalarString, options);
-  const v8 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
-  const v9 = required(one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberFrom", readThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom, options, true), path + "/ThoroughfareNumberFrom");
-  const v10 = required(one(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberTo", readThoroughfareThoroughfareNumberRangeThoroughfareNumberTo, options, true), path + "/ThoroughfareNumberTo");
-  return {
+  const v8 = many(children, path, N7, readAddressLine, options);
+  const v9 = required(one(children, path, N255, readThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom, options, true), path + "/ThoroughfareNumberFrom");
+  const v10 = required(one(children, path, N256, readThoroughfareThoroughfareNumberRangeThoroughfareNumberTo, options, true), path + "/ThoroughfareNumberTo");
+  return defined({
     kind: "ThoroughfareNumberRange",
-    ...(v1 === undefined ? {} : { RangeType: v1 }),
-    ...(v2 === undefined ? {} : { Indicator: v2 }),
-    ...(v3 === undefined ? {} : { Separator: v3 }),
-    ...(v4 === undefined ? {} : { IndicatorOccurrence: v4 }),
-    ...(v5 === undefined ? {} : { NumberRangeOccurrence: v5 }),
-    ...(v6 === undefined ? {} : { Type: v6 }),
-    ...(v7 === undefined ? {} : { Code: v7 }),
-    ...(v8.length === 0 ? {} : { AddressLine: v8 }),
+    RangeType: v1,
+    Indicator: v2,
+    Separator: v3,
+    IndicatorOccurrence: v4,
+    NumberRangeOccurrence: v5,
+    Type: v6,
+    Code: v7,
+    AddressLine: filled(v8),
     ThoroughfareNumberFrom: v9,
     ThoroughfareNumberTo: v10,
-    ...(Object.keys(v11).length === 0 ? {} : { otherAttributes: v11 }),
-  };
+    otherAttributes: Object.keys(v11).length === 0 ? undefined : v11,
+  });
 }
 
 function writeThoroughfareThoroughfareNumberRange(value: $kml22_gx.ThoroughfareThoroughfareNumberRange, name: string): XmlElement {
@@ -12449,18 +12901,19 @@ function readThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix"], "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, ["Code"]);
   const keptScope = keeping(v2, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, [N7, N247, N245, N248], "any", true, options);
+  }
   const v0 = attribute(element, "Code", path, scalarString, options);
-  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, path, keptScope, { "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine": readAddressLine, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix": readThoroughfareNumberPrefix, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber": readThoroughfareNumber, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix": readThoroughfareNumberSuffix }, options);
-  return {
-    ...(v0 === undefined ? {} : { Code: v0 }),
-    ...(v1.length === 0 ? {} : { content: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, children, path, { [N7]: readAddressLine, [N247]: readThoroughfareNumberPrefix, [N245]: readThoroughfareNumber, [N248]: readThoroughfareNumberSuffix }, options);
+  return defined({
+    Code: v0,
+    content: filled(v1),
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writeThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom(value: $kml22_gx.ThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom, name: string): XmlElement {
@@ -12503,18 +12956,19 @@ function readThoroughfareThoroughfareNumberRangeThoroughfareNumberTo(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareThoroughfareNumberRangeThoroughfareNumberTo {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix"], "any", true, options);
-  }
   const v2 = otherAttributes(element, scope, ["Code"]);
   const keptScope = keeping(v2, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, [N7, N247, N245, N248], "any", true, options);
+  }
   const v0 = attribute(element, "Code", path, scalarString, options);
-  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, path, keptScope, { "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine": readAddressLine, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix": readThoroughfareNumberPrefix, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber": readThoroughfareNumber, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix": readThoroughfareNumberSuffix }, options);
-  return {
-    ...(v0 === undefined ? {} : { Code: v0 }),
-    ...(v1.length === 0 ? {} : { content: v1 }),
-    ...(Object.keys(v2).length === 0 ? {} : { otherAttributes: v2 }),
-  };
+  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, children, path, { [N7]: readAddressLine, [N247]: readThoroughfareNumberPrefix, [N245]: readThoroughfareNumber, [N248]: readThoroughfareNumberSuffix }, options);
+  return defined({
+    Code: v0,
+    content: filled(v1),
+    otherAttributes: Object.keys(v2).length === 0 ? undefined : v2,
+  });
 }
 
 function writeThoroughfareThoroughfareNumberRangeThoroughfareNumberTo(value: $kml22_gx.ThoroughfareThoroughfareNumberRangeThoroughfareNumberTo, name: string): XmlElement {
@@ -12557,19 +13011,19 @@ function readThoroughfareTrailingTypeType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ThoroughfareTrailingTypeType {
+  const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], "any", true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], "any", true, options);
   }
-  const v3 = otherAttributes(element, scope, ["Type","Code"]);
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = attribute(element, "Code", path, scalarString, options);
   const v2 = optionalText(element, path, scalarString, options);
-  return {
-    ...(v0 === undefined ? {} : { Type: v0 }),
-    ...(v1 === undefined ? {} : { Code: v1 }),
-    ...(v2 === undefined ? {} : { value: v2 }),
-    ...(Object.keys(v3).length === 0 ? {} : { otherAttributes: v3 }),
-  };
+  return defined({
+    Type: v0,
+    Code: v1,
+    value: v2,
+    otherAttributes: Object.keys(v3).length === 0 ? undefined : v3,
+  });
 }
 
 function writeThoroughfareTrailingTypeType(value: $kml22_gx.ThoroughfareTrailingTypeType, name: string): XmlElement {
@@ -12596,20 +13050,21 @@ function readTimeSpan(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.TimeSpan {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}begin","{http://www.opengis.net/kml/2.2}end"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N257, N258], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}begin", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}end", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { begin: v2 }),
-    ...(v3 === undefined ? {} : { end: v3 }),
+  const v2 = one(children, path, N257, scalarElement(scalarString), options);
+  const v3 = one(children, path, N258, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    begin: v2,
+    end: v3,
     kind: "TimeSpan",
-  };
+  });
 }
 
 function writeTimeSpan(value: $kml22_gx.TimeSpan, name: string): XmlElement {
@@ -12636,20 +13091,21 @@ function readTimeSpanElement(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.TimeSpanElement {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}begin","{http://www.opengis.net/kml/2.2}end"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N257, N258], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}begin", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}end", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { begin: v2 }),
-    ...(v3 === undefined ? {} : { end: v3 }),
+  const v2 = one(children, path, N257, scalarElement(scalarString), options);
+  const v3 = one(children, path, N258, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    begin: v2,
+    end: v3,
     kind: "gx:TimeSpan",
-  };
+  });
 }
 
 function writeTimeSpanElement(value: $kml22_gx.TimeSpanElement, name: string): XmlElement {
@@ -12676,18 +13132,19 @@ function readTimeStamp(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.TimeStamp {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}when"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N259], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}when", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { when: v2 }),
+  const v2 = one(children, path, N259, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    when: v2,
     kind: "TimeStamp",
-  };
+  });
 }
 
 function writeTimeStamp(value: $kml22_gx.TimeStamp, name: string): XmlElement {
@@ -12711,18 +13168,19 @@ function readTimeStampElement(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.TimeStampElement {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}when"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N259], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}when", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { when: v2 }),
+  const v2 = one(children, path, N259, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    when: v2,
     kind: "gx:TimeStamp",
-  };
+  });
 }
 
 function writeTimeStampElement(value: $kml22_gx.TimeStampElement, name: string): XmlElement {
@@ -12746,56 +13204,57 @@ function readTour(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Tour {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}name","{http://www.opengis.net/kml/2.2}visibility","{http://www.opengis.net/kml/2.2}open","{http://www.w3.org/2005/Atom}author","{http://www.w3.org/2005/Atom}link","{http://www.opengis.net/kml/2.2}address","{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails","{http://www.opengis.net/kml/2.2}phoneNumber","{http://www.opengis.net/kml/2.2}Snippet","{http://www.opengis.net/kml/2.2}snippet","{http://www.opengis.net/kml/2.2}description","{http://www.opengis.net/kml/2.2}LookAt","{http://www.opengis.net/kml/2.2}Camera","{http://www.opengis.net/kml/2.2}TimeStamp","{http://www.opengis.net/kml/2.2}TimeSpan","{http://www.opengis.net/kml/2.2}styleUrl","{http://www.opengis.net/kml/2.2}Style","{http://www.opengis.net/kml/2.2}StyleMap","{http://www.opengis.net/kml/2.2}Region","{http://www.opengis.net/kml/2.2}Metadata","{http://www.opengis.net/kml/2.2}ExtendedData","{http://www.google.com/kml/ext/2.2}balloonVisibility","{http://www.google.com/kml/ext/2.2}rank","{http://www.google.com/kml/ext/2.2}Playlist"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N101], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}name", scalarElement(scalarString), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}visibility", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}open", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(element, path, scope, "{http://www.w3.org/2005/Atom}author", readAtomPersonConstruct, options);
-  const v6 = one(element, path, scope, "{http://www.w3.org/2005/Atom}link", readLink, options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}address", scalarElement(scalarString), options);
-  const v8 = one(element, path, scope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}phoneNumber", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetType, options);
-  const v11 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}snippet", scalarElement(scalarString), options);
-  const v12 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}description", scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(element, path, scope, { "{http://www.opengis.net/kml/2.2}LookAt": readLookAt, "{http://www.opengis.net/kml/2.2}Camera": readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(element, path, scope, { "{http://www.opengis.net/kml/2.2}TimeStamp": readTimeStamp, "{http://www.opengis.net/kml/2.2}TimeSpan": readTimeSpan }, options);
-  const v15 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}styleUrl", scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Style": readStyle, "{http://www.opengis.net/kml/2.2}StyleMap": readStyleMap }, options);
-  const v17 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Region", readRegionType, options);
-  const v18 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Metadata", readMetadataType, options);
-  const v19 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}balloonVisibility": unlessEmpty(readBalloonVisibility, []), "{http://www.google.com/kml/ext/2.2}rank": unlessEmpty(readRank, []) }, options));
-  const v21 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}Playlist", readPlaylistType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { name: v2 }),
-    ...(v3 === undefined ? {} : { visibility: v3 }),
-    ...(v4 === undefined ? {} : { open: v4 }),
-    ...(v5 === undefined ? {} : { author: v5 }),
-    ...(v6 === undefined ? {} : { link: v6 }),
-    ...(v7 === undefined ? {} : { address: v7 }),
-    ...(v8 === undefined ? {} : { AddressDetails: v8 }),
-    ...(v9 === undefined ? {} : { phoneNumber: v9 }),
-    ...(v10 === undefined ? {} : { Snippet: v10 }),
-    ...(v11 === undefined ? {} : { snippet: v11 }),
-    ...(v12 === undefined ? {} : { description: v12 }),
-    ...(v13 === undefined ? {} : { AbstractViewGroup: v13 }),
-    ...(v14 === undefined ? {} : { AbstractTimePrimitiveGroup: v14 }),
-    ...(v15 === undefined ? {} : { styleUrl: v15 }),
-    ...(v16.length === 0 ? {} : { AbstractStyleSelectorGroup: v16 }),
-    ...(v17 === undefined ? {} : { Region: v17 }),
-    ...(v18 === undefined ? {} : { Metadata: v18 }),
-    ...(v19 === undefined ? {} : { ExtendedData: v19 }),
-    ...(v20.length === 0 ? {} : { AbstractFeatureSimpleExtensionGroup: v20 }),
-    ...(v21 === undefined ? {} : { Playlist: v21 }),
+  const v2 = one(children, path, N120, scalarElement(scalarString), options);
+  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N124, readLink, options);
+  const v7 = one(children, path, N125, scalarElement(scalarString), options);
+  const v8 = one(children, path, N126, readAddressDetailsType, options);
+  const v9 = one(children, path, N127, scalarElement(scalarString), options);
+  const v10 = one(children, path, N128, readSnippetType, options);
+  const v11 = one(children, path, N129, scalarElement(scalarString), options);
+  const v12 = one(children, path, N130, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
+  const v15 = one(children, path, N131, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v17 = one(children, path, N65, readRegionType, options);
+  const v18 = one(children, path, N132, readMetadataType, options);
+  const v19 = one(children, path, N133, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v21 = one(children, path, N101, readPlaylistType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    name: v2,
+    visibility: v3,
+    open: v4,
+    author: v5,
+    link: v6,
+    address: v7,
+    AddressDetails: v8,
+    phoneNumber: v9,
+    Snippet: v10,
+    snippet: v11,
+    description: v12,
+    AbstractViewGroup: v13,
+    AbstractTimePrimitiveGroup: v14,
+    styleUrl: v15,
+    AbstractStyleSelectorGroup: filled(v16),
+    Region: v17,
+    Metadata: v18,
+    ExtendedData: v19,
+    AbstractFeatureSimpleExtensionGroup: filled(v20),
+    Playlist: v21,
     kind: "gx:Tour",
-  };
+  });
 }
 
 function writeTour(value: $kml22_gx.Tour, name: string): XmlElement {
@@ -12914,18 +13373,19 @@ function readTourControl(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.TourControl {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}playMode"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N260], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}playMode", scalarElement(orAbsent(scalarEnum(["pause"]))), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { playMode: v2 }),
+  const v2 = one(children, path, N260, scalarElement(orAbsent(scalarEnum(["pause"]))), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    playMode: v2,
     kind: "gx:TourControl",
-  };
+  });
 }
 
 function writeTourControl(value: $kml22_gx.TourControl, name: string): XmlElement {
@@ -12949,34 +13409,35 @@ function readTrack(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Track {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}tessellate","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}when","{http://www.google.com/kml/ext/2.2}coord","{http://www.google.com/kml/ext/2.2}angles","{http://www.opengis.net/kml/2.2}Model","{http://www.opengis.net/kml/2.2}ExtendedData"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N259, N261, N262, N75, N133], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}when", scalarElement(scalarString), options);
-  const v7 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}coord", scalarElement(scalarString), options);
-  const v8 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}angles", scalarElement(scalarString), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Model", readModelType, options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { tessellate: v4 }),
-    ...(v5 === undefined ? {} : { altitudeModeGroup: v5 }),
-    ...(v6.length === 0 ? {} : { when: v6 }),
-    ...(v7.length === 0 ? {} : { coord: v7 }),
-    ...(v8.length === 0 ? {} : { angles: v8 }),
-    ...(v9 === undefined ? {} : { Model: v9 }),
-    ...(v10 === undefined ? {} : { ExtendedData: v10 }),
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = many(children, path, N259, scalarElement(scalarString), options);
+  const v7 = many(children, path, N261, scalarElement(scalarString), options);
+  const v8 = many(children, path, N262, scalarElement(scalarString), options);
+  const v9 = one(children, path, N75, readModelType, options);
+  const v10 = one(children, path, N133, readExtendedDataType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    tessellate: v4,
+    altitudeModeGroup: v5,
+    when: filled(v6),
+    coord: filled(v7),
+    angles: filled(v8),
+    Model: v9,
+    ExtendedData: v10,
     kind: "gx:Track",
-  };
+  });
 }
 
 function writeTrack(value: $kml22_gx.Track, name: string): XmlElement {
@@ -13049,33 +13510,34 @@ function readTrackType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.TrackType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}altitudeOffset","{http://www.google.com/kml/ext/2.2}drawOrder","{http://www.opengis.net/kml/2.2}extrude","{http://www.opengis.net/kml/2.2}tessellate","{http://www.opengis.net/kml/2.2}altitudeMode","{http://www.google.com/kml/ext/2.2}altitudeMode","{http://www.opengis.net/kml/2.2}when","{http://www.google.com/kml/ext/2.2}coord","{http://www.google.com/kml/ext/2.2}angles","{http://www.opengis.net/kml/2.2}Model","{http://www.opengis.net/kml/2.2}ExtendedData"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N259, N261, N262, N75, N133], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}altitudeOffset": unlessEmpty(readAltitudeOffset, []), "{http://www.google.com/kml/ext/2.2}drawOrder": unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}extrude", scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}tessellate", scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(element, path, scope, { "{http://www.opengis.net/kml/2.2}altitudeMode": unlessEmpty(readAltitudeMode, []), "{http://www.google.com/kml/ext/2.2}altitudeMode": unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = many(element, path, scope, "{http://www.opengis.net/kml/2.2}when", scalarElement(scalarString), options);
-  const v7 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}coord", scalarElement(scalarString), options);
-  const v8 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}angles", scalarElement(scalarString), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}Model", readModelType, options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedDataType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2.length === 0 ? {} : { AbstractGeometrySimpleExtensionGroup: v2 }),
-    ...(v3 === undefined ? {} : { extrude: v3 }),
-    ...(v4 === undefined ? {} : { tessellate: v4 }),
-    ...(v5 === undefined ? {} : { altitudeModeGroup: v5 }),
-    ...(v6.length === 0 ? {} : { when: v6 }),
-    ...(v7.length === 0 ? {} : { coord: v7 }),
-    ...(v8.length === 0 ? {} : { angles: v8 }),
-    ...(v9 === undefined ? {} : { Model: v9 }),
-    ...(v10 === undefined ? {} : { ExtendedData: v10 }),
-  };
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = many(children, path, N259, scalarElement(scalarString), options);
+  const v7 = many(children, path, N261, scalarElement(scalarString), options);
+  const v8 = many(children, path, N262, scalarElement(scalarString), options);
+  const v9 = one(children, path, N75, readModelType, options);
+  const v10 = one(children, path, N133, readExtendedDataType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    AbstractGeometrySimpleExtensionGroup: filled(v2),
+    extrude: v3,
+    tessellate: v4,
+    altitudeModeGroup: v5,
+    when: filled(v6),
+    coord: filled(v7),
+    angles: filled(v8),
+    Model: v9,
+    ExtendedData: v10,
+  });
 }
 
 function writeTrackType(value: $kml22_gx.TrackType, name: string): XmlElement {
@@ -13148,11 +13610,12 @@ function readUpdate(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Update {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}targetHref","{http://www.opengis.net/kml/2.2}Create","{http://www.opengis.net/kml/2.2}Delete","{http://www.opengis.net/kml/2.2}Change"], [], false, options);
+    reportUnread(element, children, path, scope, [N25, N263, N264, N265], [], false, options);
   }
-  const v0 = required(one(element, path, scope, "{http://www.opengis.net/kml/2.2}targetHref", scalarElement(scalarString), options, true), path + "/targetHref");
-  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Create": readCreate, "{http://www.opengis.net/kml/2.2}Delete": readDelete, "{http://www.opengis.net/kml/2.2}Change": readChange }, options);
+  const v0 = required(one(children, path, N25, scalarElement(scalarString), options, true), path + "/targetHref");
+  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(children, path, { [N263]: readCreate, [N264]: readDelete, [N265]: readChange }, options);
   return {
     targetHref: v0,
     items: v1,
@@ -13186,11 +13649,12 @@ function readUpdateType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.UpdateType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}targetHref","{http://www.opengis.net/kml/2.2}Create","{http://www.opengis.net/kml/2.2}Delete","{http://www.opengis.net/kml/2.2}Change"], [], false, options);
+    reportUnread(element, children, path, scope, [N25, N263, N264, N265], [], false, options);
   }
-  const v0 = required(one(element, path, scope, "{http://www.opengis.net/kml/2.2}targetHref", scalarElement(scalarString), options, true), path + "/targetHref");
-  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(element, path, scope, { "{http://www.opengis.net/kml/2.2}Create": readCreate, "{http://www.opengis.net/kml/2.2}Delete": readDelete, "{http://www.opengis.net/kml/2.2}Change": readChange }, options);
+  const v0 = required(one(children, path, N25, scalarElement(scalarString), options, true), path + "/targetHref");
+  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(children, path, { [N263]: readCreate, [N264]: readDelete, [N265]: readChange }, options);
   return {
     targetHref: v0,
     items: v1,
@@ -13224,7 +13688,7 @@ function readUri(
   options: XmlReadOptions,
 ): $kml22_gx.Uri {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = scalarString(textOf(element), path, options);
   return {
@@ -13246,34 +13710,35 @@ function readUrl(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Url {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}href","{http://www.google.com/kml/ext/2.2}x","{http://www.google.com/kml/ext/2.2}y","{http://www.google.com/kml/ext/2.2}w","{http://www.google.com/kml/ext/2.2}h","{http://www.opengis.net/kml/2.2}refreshMode","{http://www.opengis.net/kml/2.2}refreshInterval","{http://www.opengis.net/kml/2.2}viewRefreshMode","{http://www.opengis.net/kml/2.2}viewRefreshTime","{http://www.opengis.net/kml/2.2}viewBoundScale","{http://www.opengis.net/kml/2.2}viewFormat","{http://www.opengis.net/kml/2.2}httpQuery"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}href", scalarElement(scalarString), options);
-  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(element, path, scope, { "{http://www.google.com/kml/ext/2.2}x": unlessEmpty(readXElement, []), "{http://www.google.com/kml/ext/2.2}y": unlessEmpty(readYElement, []), "{http://www.google.com/kml/ext/2.2}w": unlessEmpty(readW, []), "{http://www.google.com/kml/ext/2.2}h": unlessEmpty(readH, []) }, options));
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshMode", scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}refreshInterval", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshMode", scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewRefreshTime", scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewBoundScale", scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}viewFormat", scalarElement(scalarString), options);
-  const v10 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}httpQuery", scalarElement(scalarString), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { href: v2 }),
-    ...(v3.length === 0 ? {} : { BasicLinkSimpleExtensionGroup: v3 }),
-    ...(v4 === undefined ? {} : { refreshMode: v4 }),
-    ...(v5 === undefined ? {} : { refreshInterval: v5 }),
-    ...(v6 === undefined ? {} : { viewRefreshMode: v6 }),
-    ...(v7 === undefined ? {} : { viewRefreshTime: v7 }),
-    ...(v8 === undefined ? {} : { viewBoundScale: v8 }),
-    ...(v9 === undefined ? {} : { viewFormat: v9 }),
-    ...(v10 === undefined ? {} : { httpQuery: v10 }),
+  const v2 = one(children, path, N38, scalarElement(scalarString), options);
+  const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
+  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N146, scalarElement(scalarString), options);
+  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    href: v2,
+    BasicLinkSimpleExtensionGroup: filled(v3),
+    refreshMode: v4,
+    refreshInterval: v5,
+    viewRefreshMode: v6,
+    viewRefreshTime: v7,
+    viewBoundScale: v8,
+    viewFormat: v9,
+    httpQuery: v10,
     kind: "Url",
-  };
+  });
 }
 
 function writeUrl(value: $kml22_gx.Url, name: string): XmlElement {
@@ -13337,18 +13802,18 @@ function readVec2Type(
   options: XmlReadOptions,
 ): $kml22_gx.Vec2Type {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], ["x","y","xunits","yunits"], false, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], ["x", "y", "xunits", "yunits"], false, options);
   }
   const v0 = attribute(element, "x", path, orAbsent(scalarNumber), options);
   const v1 = attribute(element, "y", path, orAbsent(scalarNumber), options);
   const v2 = attribute(element, "xunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
   const v3 = attribute(element, "yunits", path, orAbsent(scalarEnum(["fraction","pixels","insetPixels"])), options);
-  return {
-    ...(v0 === undefined ? {} : { x: v0 }),
-    ...(v1 === undefined ? {} : { y: v1 }),
-    ...(v2 === undefined ? {} : { xunits: v2 }),
-    ...(v3 === undefined ? {} : { yunits: v3 }),
-  };
+  return defined({
+    x: v0,
+    y: v1,
+    xunits: v2,
+    yunits: v3,
+  });
 }
 
 function writeVec2Type(value: $kml22_gx.Vec2Type, name: string): XmlElement {
@@ -13375,18 +13840,19 @@ function readViewerOptions(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ViewerOptions {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}option"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N266], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(element, path, scope, "{http://www.google.com/kml/ext/2.2}option", readOptionType, options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
+  const v2 = many(children, path, N266, readOptionType, options);
+  return defined({
+    id: v0,
+    targetId: v1,
     option: v2,
     kind: "gx:ViewerOptions",
-  };
+  });
 }
 
 function writeViewerOptions(value: $kml22_gx.ViewerOptions, name: string): XmlElement {
@@ -13410,26 +13876,27 @@ function readViewVolume(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ViewVolume {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}leftFov","{http://www.opengis.net/kml/2.2}rightFov","{http://www.opengis.net/kml/2.2}bottomFov","{http://www.opengis.net/kml/2.2}topFov","{http://www.opengis.net/kml/2.2}near"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N267, N268, N269, N270, N271], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}leftFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}rightFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}bottomFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}topFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}near", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { leftFov: v2 }),
-    ...(v3 === undefined ? {} : { rightFov: v3 }),
-    ...(v4 === undefined ? {} : { bottomFov: v4 }),
-    ...(v5 === undefined ? {} : { topFov: v5 }),
-    ...(v6 === undefined ? {} : { near: v6 }),
+  const v2 = one(children, path, N267, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N268, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N269, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N270, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N271, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    leftFov: v2,
+    rightFov: v3,
+    bottomFov: v4,
+    topFov: v5,
+    near: v6,
     kind: "ViewVolume",
-  };
+  });
 }
 
 function writeViewVolume(value: $kml22_gx.ViewVolume, name: string): XmlElement {
@@ -13465,25 +13932,26 @@ function readViewVolumeType(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.ViewVolumeType {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.opengis.net/kml/2.2}leftFov","{http://www.opengis.net/kml/2.2}rightFov","{http://www.opengis.net/kml/2.2}bottomFov","{http://www.opengis.net/kml/2.2}topFov","{http://www.opengis.net/kml/2.2}near"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N267, N268, N269, N270, N271], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}leftFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}rightFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}bottomFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}topFov", scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(element, path, scope, "{http://www.opengis.net/kml/2.2}near", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { leftFov: v2 }),
-    ...(v3 === undefined ? {} : { rightFov: v3 }),
-    ...(v4 === undefined ? {} : { bottomFov: v4 }),
-    ...(v5 === undefined ? {} : { topFov: v5 }),
-    ...(v6 === undefined ? {} : { near: v6 }),
-  };
+  const v2 = one(children, path, N267, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N268, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N269, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N270, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N271, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    leftFov: v2,
+    rightFov: v3,
+    bottomFov: v4,
+    topFov: v5,
+    near: v6,
+  });
 }
 
 function writeViewVolumeType(value: $kml22_gx.ViewVolumeType, name: string): XmlElement {
@@ -13520,7 +13988,7 @@ function readW(
   options: XmlReadOptions,
 ): $kml22_gx.W {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(exactly(scalarNumber))(textOf(element), path, options), path);
   return {
@@ -13542,18 +14010,19 @@ function readWait(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.Wait {
+  const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, ["{http://www.google.com/kml/ext/2.2}duration"], ["id","targetId"], false, options);
+    reportUnread(element, children, path, scope, [N27], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(element, path, scope, "{http://www.google.com/kml/ext/2.2}duration", scalarElement(orAbsent(scalarNumber)), options);
-  return {
-    ...(v0 === undefined ? {} : { id: v0 }),
-    ...(v1 === undefined ? {} : { targetId: v1 }),
-    ...(v2 === undefined ? {} : { duration: v2 }),
+  const v2 = one(children, path, N27, scalarElement(orAbsent(scalarNumber)), options);
+  return defined({
+    id: v0,
+    targetId: v1,
+    duration: v2,
     kind: "gx:Wait",
-  };
+  });
 }
 
 function writeWait(value: $kml22_gx.Wait, name: string): XmlElement {
@@ -13577,21 +14046,22 @@ function readXAL(
   scope: Scope,
   options: XmlReadOptions,
 ): $kml22_gx.XAL {
-  if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, "any", "any", true, options);
-  }
   const v4 = otherAttributes(element, scope, ["Version"]);
   const keptScope = keeping(v4, scope);
+  const children = childElements(element, keptScope, options);
+  if (options.onReport !== undefined) {
+    reportUnread(element, children, path, scope, "any", "any", true, options);
+  }
   const v1 = attribute(element, "Version", path, scalarString, options);
-  const v2 = many(element, path, keptScope, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetailsType, options);
-  const v3 = rawChildren(element, scope, ["{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails"], true, options);
-  return {
+  const v2 = many(children, path, N126, readAddressDetailsType, options);
+  const v3 = rawChildren(element, children, scope, [N126], true);
+  return defined({
     kind: "xAL",
-    ...(v1 === undefined ? {} : { Version: v1 }),
+    Version: v1,
     AddressDetails: v2,
-    ...(v3.length === 0 ? {} : { content: v3 }),
-    ...(Object.keys(v4).length === 0 ? {} : { otherAttributes: v4 }),
-  };
+    content: filled(v3),
+    otherAttributes: Object.keys(v4).length === 0 ? undefined : v4,
+  });
 }
 
 function writeXAL(value: $kml22_gx.XAL, name: string): XmlElement {
@@ -13619,7 +14089,7 @@ function readXElement(
   options: XmlReadOptions,
 ): $kml22_gx.XElement {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(exactly(scalarNumber))(textOf(element), path, options), path);
   return {
@@ -13642,7 +14112,7 @@ function readYElement(
   options: XmlReadOptions,
 ): $kml22_gx.YElement {
   if (options.onReport !== undefined) {
-    reportUnread(element, path, scope, [], [], true, options);
+    reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
   }
   const v1 = required(orAbsent(exactly(scalarNumber))(textOf(element), path, options), path);
   return {
@@ -13664,7 +14134,7 @@ export function parseAbstractTourPrimitive(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AbstractTourPrimitive {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}AbstractTourPrimitive", readAbstractTourPrimitive, options);
+  return rootOf(xml, adapter, N272, readAbstractTourPrimitive, options);
 }
 
 /** Builds a `<gx:AbstractTourPrimitive>` document. */
@@ -13682,7 +14152,7 @@ export function parseAddressDetails(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AddressDetails {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails", readAddressDetails, options);
+  return rootOf(xml, adapter, N126, readAddressDetails, options);
 }
 
 /** Builds a `<xal:AddressDetails>` document. */
@@ -13700,7 +14170,7 @@ export function parseAddressLine(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AddressLine {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressLine", readAddressLine, options);
+  return rootOf(xml, adapter, N7, readAddressLine, options);
 }
 
 /** Builds a `<xal:AddressLine>` document. */
@@ -13718,7 +14188,7 @@ export function parseAdministrativeArea(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AdministrativeArea {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AdministrativeArea", readAdministrativeArea, options);
+  return rootOf(xml, adapter, N4, readAdministrativeArea, options);
 }
 
 /** Builds a `<xal:AdministrativeArea>` document. */
@@ -13736,7 +14206,7 @@ export function parseAlias(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Alias {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Alias", readAlias, options);
+  return rootOf(xml, adapter, N80, readAlias, options);
 }
 
 /** Builds a `<kml:Alias>` document. */
@@ -13754,7 +14224,7 @@ export function parseAltitudeMode(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AltitudeMode {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}altitudeMode", readAltitudeMode, options);
+  return rootOf(xml, adapter, N55, readAltitudeMode, options);
 }
 
 /** Builds a `<kml:altitudeMode>` document. */
@@ -13772,7 +14242,7 @@ export function parseAltitudeModeElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AltitudeModeElement {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}altitudeMode", readAltitudeModeElement, options);
+  return rootOf(xml, adapter, N56, readAltitudeModeElement, options);
 }
 
 /** Builds a `<gx:altitudeMode>` document. */
@@ -13790,7 +14260,7 @@ export function parseAltitudeOffset(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AltitudeOffset {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}altitudeOffset", readAltitudeOffset, options);
+  return rootOf(xml, adapter, N170, readAltitudeOffset, options);
 }
 
 /** Builds a `<gx:altitudeOffset>` document. */
@@ -13808,7 +14278,7 @@ export function parseAnimatedUpdate(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AnimatedUpdate {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}AnimatedUpdate", readAnimatedUpdate, options);
+  return rootOf(xml, adapter, N99, readAnimatedUpdate, options);
 }
 
 /** Builds a `<gx:AnimatedUpdate>` document. */
@@ -13826,7 +14296,7 @@ export function parseAuthor(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Author {
-  return rootOf(xml, adapter, "{http://www.w3.org/2005/Atom}author", readAuthor, options);
+  return rootOf(xml, adapter, N123, readAuthor, options);
 }
 
 /** Builds a `<atom:author>` document. */
@@ -13844,7 +14314,7 @@ export function parseBalloonStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.BalloonStyle {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}BalloonStyle", readBalloonStyle, options);
+  return rootOf(xml, adapter, N94, readBalloonStyle, options);
 }
 
 /** Builds a `<kml:BalloonStyle>` document. */
@@ -13862,7 +14332,7 @@ export function parseBalloonVisibility(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.BalloonVisibility {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}balloonVisibility", readBalloonVisibility, options);
+  return rootOf(xml, adapter, N134, readBalloonVisibility, options);
 }
 
 /** Builds a `<gx:balloonVisibility>` document. */
@@ -13880,7 +14350,7 @@ export function parseCamera(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Camera {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Camera", readCamera, options);
+  return rootOf(xml, adapter, N58, readCamera, options);
 }
 
 /** Builds a `<kml:Camera>` document. */
@@ -13898,7 +14368,7 @@ export function parseChange(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Change {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Change", readChange, options);
+  return rootOf(xml, adapter, N265, readChange, options);
 }
 
 /** Builds a `<kml:Change>` document. */
@@ -13916,7 +14386,7 @@ export function parseCountryName(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.CountryName {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}CountryName", readCountryName, options);
+  return rootOf(xml, adapter, N9, readCountryName, options);
 }
 
 /** Builds a `<xal:CountryName>` document. */
@@ -13934,7 +14404,7 @@ export function parseCreate(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Create {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Create", readCreate, options);
+  return rootOf(xml, adapter, N263, readCreate, options);
 }
 
 /** Builds a `<kml:Create>` document. */
@@ -13952,7 +14422,7 @@ export function parseData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Data {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Data", readData, options);
+  return rootOf(xml, adapter, N60, readData, options);
 }
 
 /** Builds a `<kml:Data>` document. */
@@ -13970,7 +14440,7 @@ export function parseDelete(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Delete {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Delete", readDelete, options);
+  return rootOf(xml, adapter, N264, readDelete, options);
 }
 
 /** Builds a `<kml:Delete>` document. */
@@ -13988,7 +14458,7 @@ export function parseDepartment(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Department {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department", readDepartment, options);
+  return rootOf(xml, adapter, N138, readDepartment, options);
 }
 
 /** Builds a `<xal:Department>` document. */
@@ -14006,7 +14476,7 @@ export function parseDocument(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Document {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Document", readDocument, options);
+  return rootOf(xml, adapter, N61, readDocument, options);
 }
 
 /** Builds a `<kml:Document>` document. */
@@ -14024,7 +14494,7 @@ export function parseDrawOrderElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.DrawOrderElement {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}drawOrder", readDrawOrderElement, options);
+  return rootOf(xml, adapter, N171, readDrawOrderElement, options);
 }
 
 /** Builds a `<gx:drawOrder>` document. */
@@ -14042,7 +14512,7 @@ export function parseEmail(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Email {
-  return rootOf(xml, adapter, "{http://www.w3.org/2005/Atom}email", readEmail, options);
+  return rootOf(xml, adapter, N32, readEmail, options);
 }
 
 /** Builds a `<atom:email>` document. */
@@ -14060,7 +14530,7 @@ export function parseExtendedData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ExtendedData {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}ExtendedData", readExtendedData, options);
+  return rootOf(xml, adapter, N133, readExtendedData, options);
 }
 
 /** Builds a `<kml:ExtendedData>` document. */
@@ -14078,7 +14548,7 @@ export function parseFlyTo(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.FlyTo {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}FlyTo", readFlyTo, options);
+  return rootOf(xml, adapter, N100, readFlyTo, options);
 }
 
 /** Builds a `<gx:FlyTo>` document. */
@@ -14096,7 +14566,7 @@ export function parseFolder(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Folder {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Folder", readFolder, options);
+  return rootOf(xml, adapter, N62, readFolder, options);
 }
 
 /** Builds a `<kml:Folder>` document. */
@@ -14114,7 +14584,7 @@ export function parseGroundOverlay(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.GroundOverlay {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}GroundOverlay", readGroundOverlay, options);
+  return rootOf(xml, adapter, N81, readGroundOverlay, options);
 }
 
 /** Builds a `<kml:GroundOverlay>` document. */
@@ -14132,7 +14602,7 @@ export function parseH(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.H {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}h", readH, options);
+  return rootOf(xml, adapter, N42, readH, options);
 }
 
 /** Builds a `<gx:h>` document. */
@@ -14150,7 +14620,7 @@ export function parseHotSpot(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.HotSpot {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}hotSpot", readHotSpot, options);
+  return rootOf(xml, adapter, N152, readHotSpot, options);
 }
 
 /** Builds a `<kml:hotSpot>` document. */
@@ -14168,7 +14638,7 @@ export function parseIcon(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Icon {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Icon", readIcon, options);
+  return rootOf(xml, adapter, N68, readIcon, options);
 }
 
 /** Builds a `<kml:Icon>` document. */
@@ -14186,7 +14656,7 @@ export function parseIconStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.IconStyle {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}IconStyle", readIconStyle, options);
+  return rootOf(xml, adapter, N90, readIconStyle, options);
 }
 
 /** Builds a `<kml:IconStyle>` document. */
@@ -14204,7 +14674,7 @@ export function parseImagePyramid(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ImagePyramid {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}ImagePyramid", readImagePyramid, options);
+  return rootOf(xml, adapter, N86, readImagePyramid, options);
 }
 
 /** Builds a `<kml:ImagePyramid>` document. */
@@ -14222,7 +14692,7 @@ export function parseInnerBoundaryIs(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.InnerBoundaryIs {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}innerBoundaryIs", readInnerBoundaryIs, options);
+  return rootOf(xml, adapter, N202, readInnerBoundaryIs, options);
 }
 
 /** Builds a `<kml:innerBoundaryIs>` document. */
@@ -14240,7 +14710,7 @@ export function parseItemIcon(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ItemIcon {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}ItemIcon", readItemIcon, options);
+  return rootOf(xml, adapter, N96, readItemIcon, options);
 }
 
 /** Builds a `<kml:ItemIcon>` document. */
@@ -14258,7 +14728,7 @@ export function parseKml(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Kml {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}kml", readKml, options);
+  return rootOf(xml, adapter, N273, readKml, options);
 }
 
 /** Builds a `<kml:kml>` document. */
@@ -14276,7 +14746,7 @@ export function parseLabelStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LabelStyle {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}LabelStyle", readLabelStyle, options);
+  return rootOf(xml, adapter, N91, readLabelStyle, options);
 }
 
 /** Builds a `<kml:LabelStyle>` document. */
@@ -14294,7 +14764,7 @@ export function parseLatLonAltBox(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LatLonAltBox {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}LatLonAltBox", readLatLonAltBox, options);
+  return rootOf(xml, adapter, N66, readLatLonAltBox, options);
 }
 
 /** Builds a `<kml:LatLonAltBox>` document. */
@@ -14312,7 +14782,7 @@ export function parseLatLonBox(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LatLonBox {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}LatLonBox", readLatLonBox, options);
+  return rootOf(xml, adapter, N82, readLatLonBox, options);
 }
 
 /** Builds a `<kml:LatLonBox>` document. */
@@ -14330,7 +14800,7 @@ export function parseLatLonQuad(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LatLonQuad {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}LatLonQuad", readLatLonQuad, options);
+  return rootOf(xml, adapter, N106, readLatLonQuad, options);
 }
 
 /** Builds a `<gx:LatLonQuad>` document. */
@@ -14348,7 +14818,7 @@ export function parseLinearRing(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LinearRing {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}LinearRing", readLinearRing, options);
+  return rootOf(xml, adapter, N44, readLinearRing, options);
 }
 
 /** Builds a `<kml:LinearRing>` document. */
@@ -14366,7 +14836,7 @@ export function parseLineString(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LineString {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}LineString", readLineString, options);
+  return rootOf(xml, adapter, N73, readLineString, options);
 }
 
 /** Builds a `<kml:LineString>` document. */
@@ -14384,7 +14854,7 @@ export function parseLineStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LineStyle {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}LineStyle", readLineStyle, options);
+  return rootOf(xml, adapter, N92, readLineStyle, options);
 }
 
 /** Builds a `<kml:LineStyle>` document. */
@@ -14402,7 +14872,7 @@ export function parseLink(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Link {
-  return rootOf(xml, adapter, "{http://www.w3.org/2005/Atom}link", readLink, options);
+  return rootOf(xml, adapter, N124, readLink, options);
 }
 
 /** Builds a `<atom:link>` document. */
@@ -14420,7 +14890,7 @@ export function parseLinkElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LinkElement {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Link", readLinkElement, options);
+  return rootOf(xml, adapter, N69, readLinkElement, options);
 }
 
 /** Builds a `<kml:Link>` document. */
@@ -14438,7 +14908,7 @@ export function parseLinkSnippet(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LinkSnippet {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}linkSnippet", readLinkSnippet, options);
+  return rootOf(xml, adapter, N197, readLinkSnippet, options);
 }
 
 /** Builds a `<kml:linkSnippet>` document. */
@@ -14456,7 +14926,7 @@ export function parseListStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ListStyle {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}ListStyle", readListStyle, options);
+  return rootOf(xml, adapter, N95, readListStyle, options);
 }
 
 /** Builds a `<kml:ListStyle>` document. */
@@ -14474,7 +14944,7 @@ export function parseLocality(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Locality {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Locality", readLocality, options);
+  return rootOf(xml, adapter, N5, readLocality, options);
 }
 
 /** Builds a `<xal:Locality>` document. */
@@ -14492,7 +14962,7 @@ export function parseLocation(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Location {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Location", readLocation, options);
+  return rootOf(xml, adapter, N76, readLocation, options);
 }
 
 /** Builds a `<kml:Location>` document. */
@@ -14510,7 +14980,7 @@ export function parseLod(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Lod {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Lod", readLod, options);
+  return rootOf(xml, adapter, N67, readLod, options);
 }
 
 /** Builds a `<kml:Lod>` document. */
@@ -14528,7 +14998,7 @@ export function parseLookAt(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LookAt {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}LookAt", readLookAt, options);
+  return rootOf(xml, adapter, N57, readLookAt, options);
 }
 
 /** Builds a `<kml:LookAt>` document. */
@@ -14546,7 +15016,7 @@ export function parseMetadata(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Metadata {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Metadata", readMetadata, options);
+  return rootOf(xml, adapter, N132, readMetadata, options);
 }
 
 /** Builds a `<kml:Metadata>` document. */
@@ -14564,7 +15034,7 @@ export function parseModel(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Model {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Model", readModel, options);
+  return rootOf(xml, adapter, N75, readModel, options);
 }
 
 /** Builds a `<kml:Model>` document. */
@@ -14582,7 +15052,7 @@ export function parseMultiGeometry(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.MultiGeometry {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}MultiGeometry", readMultiGeometry, options);
+  return rootOf(xml, adapter, N71, readMultiGeometry, options);
 }
 
 /** Builds a `<kml:MultiGeometry>` document. */
@@ -14600,7 +15070,7 @@ export function parseMultiTrack(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.MultiTrack {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}MultiTrack", readMultiTrack, options);
+  return rootOf(xml, adapter, N108, readMultiTrack, options);
 }
 
 /** Builds a `<gx:MultiTrack>` document. */
@@ -14618,7 +15088,7 @@ export function parseName(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Name {
-  return rootOf(xml, adapter, "{http://www.w3.org/2005/Atom}name", readName, options);
+  return rootOf(xml, adapter, N30, readName, options);
 }
 
 /** Builds a `<atom:name>` document. */
@@ -14636,7 +15106,7 @@ export function parseNetworkLink(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.NetworkLink {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}NetworkLink", readNetworkLink, options);
+  return rootOf(xml, adapter, N64, readNetworkLink, options);
 }
 
 /** Builds a `<kml:NetworkLink>` document. */
@@ -14654,7 +15124,7 @@ export function parseNetworkLinkControl(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.NetworkLinkControl {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}NetworkLinkControl", readNetworkLinkControl, options);
+  return rootOf(xml, adapter, N158, readNetworkLinkControl, options);
 }
 
 /** Builds a `<kml:NetworkLinkControl>` document. */
@@ -14672,7 +15142,7 @@ export function parseOption(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Option {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}option", readOption, options);
+  return rootOf(xml, adapter, N266, readOption, options);
 }
 
 /** Builds a `<gx:option>` document. */
@@ -14690,7 +15160,7 @@ export function parseOrientation(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Orientation {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Orientation", readOrientation, options);
+  return rootOf(xml, adapter, N77, readOrientation, options);
 }
 
 /** Builds a `<kml:Orientation>` document. */
@@ -14708,7 +15178,7 @@ export function parseOuterBoundaryIs(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OuterBoundaryIs {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}outerBoundaryIs", readOuterBoundaryIs, options);
+  return rootOf(xml, adapter, N201, readOuterBoundaryIs, options);
 }
 
 /** Builds a `<kml:outerBoundaryIs>` document. */
@@ -14726,7 +15196,7 @@ export function parseOuterColor(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OuterColor {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}outerColor", readOuterColor, options);
+  return rootOf(xml, adapter, N175, readOuterColor, options);
 }
 
 /** Builds a `<gx:outerColor>` document. */
@@ -14744,7 +15214,7 @@ export function parseOuterWidth(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OuterWidth {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}outerWidth", readOuterWidth, options);
+  return rootOf(xml, adapter, N176, readOuterWidth, options);
 }
 
 /** Builds a `<gx:outerWidth>` document. */
@@ -14762,7 +15232,7 @@ export function parseOverlayXY(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OverlayXY {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}overlayXY", readOverlayXY, options);
+  return rootOf(xml, adapter, N235, readOverlayXY, options);
 }
 
 /** Builds a `<kml:overlayXY>` document. */
@@ -14780,7 +15250,7 @@ export function parsePair(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Pair {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Pair", readPair, options);
+  return rootOf(xml, adapter, N89, readPair, options);
 }
 
 /** Builds a `<kml:Pair>` document. */
@@ -14798,7 +15268,7 @@ export function parsePhotoOverlay(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PhotoOverlay {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}PhotoOverlay", readPhotoOverlay, options);
+  return rootOf(xml, adapter, N84, readPhotoOverlay, options);
 }
 
 /** Builds a `<kml:PhotoOverlay>` document. */
@@ -14816,7 +15286,7 @@ export function parsePhysicalWidth(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PhysicalWidth {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}physicalWidth", readPhysicalWidth, options);
+  return rootOf(xml, adapter, N177, readPhysicalWidth, options);
 }
 
 /** Builds a `<gx:physicalWidth>` document. */
@@ -14834,7 +15304,7 @@ export function parsePlacemark(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Placemark {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Placemark", readPlacemark, options);
+  return rootOf(xml, adapter, N63, readPlacemark, options);
 }
 
 /** Builds a `<kml:Placemark>` document. */
@@ -14852,7 +15322,7 @@ export function parsePlaylist(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Playlist {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}Playlist", readPlaylist, options);
+  return rootOf(xml, adapter, N101, readPlaylist, options);
 }
 
 /** Builds a `<gx:Playlist>` document. */
@@ -14870,7 +15340,7 @@ export function parsePoint(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Point {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Point", readPoint, options);
+  return rootOf(xml, adapter, N72, readPoint, options);
 }
 
 /** Builds a `<kml:Point>` document. */
@@ -14888,7 +15358,7 @@ export function parsePolygon(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Polygon {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Polygon", readPolygon, options);
+  return rootOf(xml, adapter, N74, readPolygon, options);
 }
 
 /** Builds a `<kml:Polygon>` document. */
@@ -14906,7 +15376,7 @@ export function parsePolyStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PolyStyle {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}PolyStyle", readPolyStyle, options);
+  return rootOf(xml, adapter, N93, readPolyStyle, options);
 }
 
 /** Builds a `<kml:PolyStyle>` document. */
@@ -14924,7 +15394,7 @@ export function parsePostalCode(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PostalCode {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCode", readPostalCode, options);
+  return rootOf(xml, adapter, N23, readPostalCode, options);
 }
 
 /** Builds a `<xal:PostalCode>` document. */
@@ -14942,7 +15412,7 @@ export function parsePostBox(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PostBox {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox", readPostBox, options);
+  return rootOf(xml, adapter, N115, readPostBox, options);
 }
 
 /** Builds a `<xal:PostBox>` document. */
@@ -14960,7 +15430,7 @@ export function parsePostOffice(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PostOffice {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOffice", readPostOffice, options);
+  return rootOf(xml, adapter, N22, readPostOffice, options);
 }
 
 /** Builds a `<xal:PostOffice>` document. */
@@ -14978,7 +15448,7 @@ export function parsePremise(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Premise {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise", readPremise, options);
+  return rootOf(xml, adapter, N118, readPremise, options);
 }
 
 /** Builds a `<xal:Premise>` document. */
@@ -14996,7 +15466,7 @@ export function parsePremiseNumber(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PremiseNumber {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber", readPremiseNumber, options);
+  return rootOf(xml, adapter, N221, readPremiseNumber, options);
 }
 
 /** Builds a `<xal:PremiseNumber>` document. */
@@ -15014,7 +15484,7 @@ export function parsePremiseNumberPrefix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PremiseNumberPrefix {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix", readPremiseNumberPrefix, options);
+  return rootOf(xml, adapter, N223, readPremiseNumberPrefix, options);
 }
 
 /** Builds a `<xal:PremiseNumberPrefix>` document. */
@@ -15032,7 +15502,7 @@ export function parsePremiseNumberSuffix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PremiseNumberSuffix {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix", readPremiseNumberSuffix, options);
+  return rootOf(xml, adapter, N224, readPremiseNumberSuffix, options);
 }
 
 /** Builds a `<xal:PremiseNumberSuffix>` document. */
@@ -15050,7 +15520,7 @@ export function parseRank(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Rank {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}rank", readRank, options);
+  return rootOf(xml, adapter, N135, readRank, options);
 }
 
 /** Builds a `<gx:rank>` document. */
@@ -15068,7 +15538,7 @@ export function parseRegion(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Region {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Region", readRegion, options);
+  return rootOf(xml, adapter, N65, readRegion, options);
 }
 
 /** Builds a `<kml:Region>` document. */
@@ -15086,7 +15556,7 @@ export function parseResourceMap(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ResourceMap {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}ResourceMap", readResourceMap, options);
+  return rootOf(xml, adapter, N79, readResourceMap, options);
 }
 
 /** Builds a `<kml:ResourceMap>` document. */
@@ -15104,7 +15574,7 @@ export function parseRotationXY(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.RotationXY {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}rotationXY", readRotationXY, options);
+  return rootOf(xml, adapter, N237, readRotationXY, options);
 }
 
 /** Builds a `<kml:rotationXY>` document. */
@@ -15122,7 +15592,7 @@ export function parseScaleElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ScaleElement {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Scale", readScaleElement, options);
+  return rootOf(xml, adapter, N78, readScaleElement, options);
 }
 
 /** Builds a `<kml:Scale>` document. */
@@ -15140,7 +15610,7 @@ export function parseSchema(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Schema {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Schema", readSchema, options);
+  return rootOf(xml, adapter, N136, readSchema, options);
 }
 
 /** Builds a `<kml:Schema>` document. */
@@ -15158,7 +15628,7 @@ export function parseSchemaData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SchemaData {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}SchemaData", readSchemaData, options);
+  return rootOf(xml, adapter, N59, readSchemaData, options);
 }
 
 /** Builds a `<kml:SchemaData>` document. */
@@ -15176,7 +15646,7 @@ export function parseScreenOverlay(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ScreenOverlay {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}ScreenOverlay", readScreenOverlay, options);
+  return rootOf(xml, adapter, N83, readScreenOverlay, options);
 }
 
 /** Builds a `<kml:ScreenOverlay>` document. */
@@ -15194,7 +15664,7 @@ export function parseScreenXY(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ScreenXY {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}screenXY", readScreenXY, options);
+  return rootOf(xml, adapter, N236, readScreenXY, options);
 }
 
 /** Builds a `<kml:screenXY>` document. */
@@ -15212,7 +15682,7 @@ export function parseSimpleArrayData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleArrayData {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}SimpleArrayData", readSimpleArrayData, options);
+  return rootOf(xml, adapter, N234, readSimpleArrayData, options);
 }
 
 /** Builds a `<gx:SimpleArrayData>` document. */
@@ -15230,7 +15700,7 @@ export function parseSimpleArrayField(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleArrayField {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}SimpleArrayField", readSimpleArrayField, options);
+  return rootOf(xml, adapter, N232, readSimpleArrayField, options);
 }
 
 /** Builds a `<gx:SimpleArrayField>` document. */
@@ -15248,7 +15718,7 @@ export function parseSimpleData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleData {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}SimpleData", readSimpleData, options);
+  return rootOf(xml, adapter, N233, readSimpleData, options);
 }
 
 /** Builds a `<kml:SimpleData>` document. */
@@ -15266,7 +15736,7 @@ export function parseSimpleField(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleField {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}SimpleField", readSimpleField, options);
+  return rootOf(xml, adapter, N231, readSimpleField, options);
 }
 
 /** Builds a `<kml:SimpleField>` document. */
@@ -15284,7 +15754,7 @@ export function parseSize(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Size {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}size", readSize, options);
+  return rootOf(xml, adapter, N238, readSize, options);
 }
 
 /** Builds a `<kml:size>` document. */
@@ -15302,7 +15772,7 @@ export function parseSnippetElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SnippetElement {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Snippet", readSnippetElement, options);
+  return rootOf(xml, adapter, N128, readSnippetElement, options);
 }
 
 /** Builds a `<kml:Snippet>` document. */
@@ -15320,7 +15790,7 @@ export function parseSoundCue(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SoundCue {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}SoundCue", readSoundCue, options);
+  return rootOf(xml, adapter, N102, readSoundCue, options);
 }
 
 /** Builds a `<gx:SoundCue>` document. */
@@ -15338,7 +15808,7 @@ export function parseStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Style {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Style", readStyle, options);
+  return rootOf(xml, adapter, N87, readStyle, options);
 }
 
 /** Builds a `<kml:Style>` document. */
@@ -15356,7 +15826,7 @@ export function parseStyleMap(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.StyleMap {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}StyleMap", readStyleMap, options);
+  return rootOf(xml, adapter, N88, readStyleMap, options);
 }
 
 /** Builds a `<kml:StyleMap>` document. */
@@ -15374,7 +15844,7 @@ export function parseThoroughfare(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Thoroughfare {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Thoroughfare", readThoroughfare, options);
+  return rootOf(xml, adapter, N6, readThoroughfare, options);
 }
 
 /** Builds a `<xal:Thoroughfare>` document. */
@@ -15392,7 +15862,7 @@ export function parseThoroughfareNumber(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ThoroughfareNumber {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber", readThoroughfareNumber, options);
+  return rootOf(xml, adapter, N245, readThoroughfareNumber, options);
 }
 
 /** Builds a `<xal:ThoroughfareNumber>` document. */
@@ -15410,7 +15880,7 @@ export function parseThoroughfareNumberPrefix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ThoroughfareNumberPrefix {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix", readThoroughfareNumberPrefix, options);
+  return rootOf(xml, adapter, N247, readThoroughfareNumberPrefix, options);
 }
 
 /** Builds a `<xal:ThoroughfareNumberPrefix>` document. */
@@ -15428,7 +15898,7 @@ export function parseThoroughfareNumberSuffix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ThoroughfareNumberSuffix {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix", readThoroughfareNumberSuffix, options);
+  return rootOf(xml, adapter, N248, readThoroughfareNumberSuffix, options);
 }
 
 /** Builds a `<xal:ThoroughfareNumberSuffix>` document. */
@@ -15446,7 +15916,7 @@ export function parseTimeSpan(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeSpan {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}TimeSpan", readTimeSpan, options);
+  return rootOf(xml, adapter, N98, readTimeSpan, options);
 }
 
 /** Builds a `<kml:TimeSpan>` document. */
@@ -15464,7 +15934,7 @@ export function parseTimeSpanElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeSpanElement {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}TimeSpan", readTimeSpanElement, options);
+  return rootOf(xml, adapter, N47, readTimeSpanElement, options);
 }
 
 /** Builds a `<gx:TimeSpan>` document. */
@@ -15482,7 +15952,7 @@ export function parseTimeStamp(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeStamp {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}TimeStamp", readTimeStamp, options);
+  return rootOf(xml, adapter, N97, readTimeStamp, options);
 }
 
 /** Builds a `<kml:TimeStamp>` document. */
@@ -15500,7 +15970,7 @@ export function parseTimeStampElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeStampElement {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}TimeStamp", readTimeStampElement, options);
+  return rootOf(xml, adapter, N46, readTimeStampElement, options);
 }
 
 /** Builds a `<gx:TimeStamp>` document. */
@@ -15518,7 +15988,7 @@ export function parseTour(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Tour {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}Tour", readTour, options);
+  return rootOf(xml, adapter, N103, readTour, options);
 }
 
 /** Builds a `<gx:Tour>` document. */
@@ -15536,7 +16006,7 @@ export function parseTourControl(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TourControl {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}TourControl", readTourControl, options);
+  return rootOf(xml, adapter, N104, readTourControl, options);
 }
 
 /** Builds a `<gx:TourControl>` document. */
@@ -15554,7 +16024,7 @@ export function parseTrack(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Track {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}Track", readTrack, options);
+  return rootOf(xml, adapter, N107, readTrack, options);
 }
 
 /** Builds a `<gx:Track>` document. */
@@ -15572,7 +16042,7 @@ export function parseUpdate(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Update {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Update", readUpdate, options);
+  return rootOf(xml, adapter, N28, readUpdate, options);
 }
 
 /** Builds a `<kml:Update>` document. */
@@ -15590,7 +16060,7 @@ export function parseUri(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Uri {
-  return rootOf(xml, adapter, "{http://www.w3.org/2005/Atom}uri", readUri, options);
+  return rootOf(xml, adapter, N31, readUri, options);
 }
 
 /** Builds a `<atom:uri>` document. */
@@ -15608,7 +16078,7 @@ export function parseUrl(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Url {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}Url", readUrl, options);
+  return rootOf(xml, adapter, N70, readUrl, options);
 }
 
 /** Builds a `<kml:Url>` document. */
@@ -15626,7 +16096,7 @@ export function parseViewerOptions(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ViewerOptions {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}ViewerOptions", readViewerOptions, options);
+  return rootOf(xml, adapter, N48, readViewerOptions, options);
 }
 
 /** Builds a `<gx:ViewerOptions>` document. */
@@ -15644,7 +16114,7 @@ export function parseViewVolume(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ViewVolume {
-  return rootOf(xml, adapter, "{http://www.opengis.net/kml/2.2}ViewVolume", readViewVolume, options);
+  return rootOf(xml, adapter, N85, readViewVolume, options);
 }
 
 /** Builds a `<kml:ViewVolume>` document. */
@@ -15662,7 +16132,7 @@ export function parseW(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.W {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}w", readW, options);
+  return rootOf(xml, adapter, N41, readW, options);
 }
 
 /** Builds a `<gx:w>` document. */
@@ -15680,7 +16150,7 @@ export function parseWait(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Wait {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}Wait", readWait, options);
+  return rootOf(xml, adapter, N105, readWait, options);
 }
 
 /** Builds a `<gx:Wait>` document. */
@@ -15698,7 +16168,7 @@ export function parseXAL(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.XAL {
-  return rootOf(xml, adapter, "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}xAL", readXAL, options);
+  return rootOf(xml, adapter, N274, readXAL, options);
 }
 
 /** Builds a `<xal:xAL>` document. */
@@ -15716,7 +16186,7 @@ export function parseXElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.XElement {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}x", readXElement, options);
+  return rootOf(xml, adapter, N39, readXElement, options);
 }
 
 /** Builds a `<gx:x>` document. */
@@ -15734,7 +16204,7 @@ export function parseYElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.YElement {
-  return rootOf(xml, adapter, "{http://www.google.com/kml/ext/2.2}y", readYElement, options);
+  return rootOf(xml, adapter, N40, readYElement, options);
 }
 
 /** Builds a `<gx:y>` document. */
