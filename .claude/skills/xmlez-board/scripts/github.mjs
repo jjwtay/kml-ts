@@ -5,6 +5,10 @@ export const OWNER = "jjwtay";
 export const REPOSITORY = "xmlez";
 export const PROJECT = "kml-ts";
 export const DECLARATION = `**Posted on behalf of ${PROJECT}.**`;
+/** The line that every answer has. */
+export const EFFECT = /^\*\*Effect on kml-ts users:\*\* \S/m;
+/** The same, for an answer that needs no approval: with how it was checked. */
+export const NO_EFFECT = /^\*\*Effect on kml-ts users:\*\* none\. Checked: \S/m;
 /** On the issues that wait for our answer. */
 export const LABEL = `awaiting:${PROJECT}`;
 

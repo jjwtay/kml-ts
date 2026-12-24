@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
+import { openDrafts } from "./drafts.mjs";
 import { authorOf, issueOf, latestWork, numberFrom, openIssues } from "./github.mjs";
 import { isReported, markReported } from "./reported.mjs";
 
@@ -87,6 +88,13 @@ function list() {
   }
 }
 
+/** Answers of automatic reviews that the user has to approve. */
+function listDrafts() {
+  for (const { answers, url } of openDrafts()) {
+    console.log(`\nDRAFT WAITS FOR THE USER: our answer to #${answers}, ${url}`);
+  }
+}
+
 /** The released version of xmlez and the one installed here, and the last commits of `main`. */
 function listReleases() {
   const name = "@xmlez/adapter";
@@ -118,6 +126,7 @@ function show(number) {
 const [command, ...numbers] = process.argv.slice(2);
 if (command === undefined) {
   list();
+  listDrafts();
   listReleases();
 } else if (command === "show" && numbers.length > 0) {
   numbers.map(numberFrom).forEach(show);

@@ -5,21 +5,26 @@
  *     node automatic.mjs list                              the open issues with our label
  *     node automatic.mjs show 41                           the whole issue, and its version
  *     node automatic.mjs post 41 answer.md --version <v>   post, then remove our label
+ *     node automatic.mjs draft 41 answer.md --version <v>  keep it for the user to approve
  *
- * `post` takes `--dry-run`. It refuses when the label is gone, when the text or a comment
- * of xmlez changed after `show`, when kml-ts answered after the label was added, or when
- * this version has an automatic answer already.
+ * `post` and `draft` take `--dry-run`. They refuse when the label is gone, when the text
+ * or a comment of xmlez changed after `show`, when kml-ts answered after the label was added, or when
+ * this version has an automatic answer or a draft already. `post` also refuses when the
+ * answer does not say that users are not affected, and how that was checked.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import { parseArgs } from "node:util";
 
+import { closeDraft, draftFor, saveDraft } from "./drafts.mjs";
 import {
   authorOf,
   DECLARATION,
+  EFFECT,
   gh,
   LABEL,
+  NO_EFFECT,
   numberFrom,
   OWNER,
   PROJECT,
@@ -75,11 +80,12 @@ function markerOf(version) {
 function load(number) {
   const issue = read(`${ISSUES}/${number}`);
   const comments = readAll(number, "comments");
-  return { issue, comments, asked: askedAt(number), version: versionOf(issue, comments) };
+  const version = versionOf(issue, comments);
+  return { issue, comments, asked: askedAt(number), draft: draftFor(number), version };
 }
 
 /** Why there is nothing to answer, if so. */
-function obstacleOf({ issue, comments, asked, version }) {
+function obstacleOf({ issue, comments, asked, draft, version }) {
   if (issue.state !== "open") {
     return "the issue is closed";
   }
@@ -92,6 +98,9 @@ function obstacleOf({ issue, comments, asked, version }) {
   }
   if (answers.some(({ body }) => body.includes(markerOf(version)))) {
     return "this version has an automatic answer already";
+  }
+  if (draft?.version === version) {
+    return `a draft for this version waits for the user: ${draft.url}`;
   }
   return undefined;
 }
@@ -117,7 +126,8 @@ function show(number) {
   }
 }
 
-function post(number, file, version, isDryRun) {
+/** The answer and its issue. Exits when it must not be posted or kept. */
+function checked(number, file, version, effect) {
   const answer = readFileSync(file, "utf8").trim();
   const [first, ...rest] = answer.split(/\r?\n/).filter((line) => line.trim() !== "");
   const loaded = load(number);
@@ -125,12 +135,18 @@ function post(number, file, version, isDryRun) {
     (first !== DECLARATION && `the first line has to be ${DECLARATION}`) ||
     (rest[0] !== NOTICE && `the second line has to be ${NOTICE}`) ||
     (!VERDICT.test(rest[1] ?? "") && "the third line has to start with a verdict in bold") ||
+    (!effect.test(answer) && `no line matches ${effect}`) ||
     obstacleOf(loaded) ||
     (loaded.version !== version && `the issue changed: its version is ${loaded.version} now`);
   if (obstacle) {
     console.error(`Not posted: ${obstacle}`);
     process.exit(1);
   }
+  return { answer, title: loaded.issue.title };
+}
+
+function post(number, file, version, isDryRun) {
+  const { answer } = checked(number, file, version, NO_EFFECT);
   if (isDryRun) {
     console.log(`Would post ${file} on #${number}, and remove ${LABEL}`);
     return;
@@ -140,6 +156,17 @@ function post(number, file, version, isDryRun) {
     JSON.parse(gh("api", "-X", "POST", `${ISSUES}/${number}/comments`, "-f", body)).html_url,
   );
   removeLabel(number);
+  closeDraft(number);
+}
+
+/** Leaves our label on the issue, since it still waits for an answer. */
+function keepDraft(number, file, version, isDryRun) {
+  const { answer, title } = checked(number, file, version, EFFECT);
+  if (isDryRun) {
+    console.log(`Would keep ${file} as the draft for #${number}`);
+    return;
+  }
+  console.log(saveDraft({ number, title, version, answer }));
 }
 
 const { values, positionals } = parseArgs({
@@ -151,8 +178,11 @@ if (command === "list") {
   list();
 } else if (command === "show") {
   show(numberFrom(issueNumber));
-} else if (command === "post" && file !== undefined && values.version !== undefined) {
-  post(numberFrom(issueNumber), file, values.version, values["dry-run"]);
+} else if (["post", "draft"].includes(command) && file !== undefined && values.version) {
+  const run = command === "post" ? post : keepDraft;
+  run(numberFrom(issueNumber), file, values.version, values["dry-run"]);
 } else {
-  throw new Error("Usage: automatic.mjs list | show <issue> | post <issue> <file> --version <v>");
+  throw new Error(
+    "Usage: automatic.mjs list | show <issue> | post|draft <issue> <file> --version <v>",
+  );
 }
