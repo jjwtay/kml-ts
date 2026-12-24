@@ -13,6 +13,8 @@ reads them as programs that show KML do:
 | A whole number that a `number` cannot hold: `9007199254740993`                    | The nearest one that it can                 |
 | A `<gx:CascadingStyle>`, which Google Earth on the web writes                     | The `<Style>` in it                         |
 | Several geometries in a placemark, some without coordinates                       | Those with coordinates                      |
+| A `<Track>` or `<MultiTrack>` without `gx:`, in KML 2.2                           | The one of `gx`                             |
+| Several features in `<kml>`, where KML allows one                                 | Those of one `<Document>`                   |
 
 The `earth.google.com` namespaces are the ones KML had before it became an
 OGC standard, and Google Earth wrote them for years. A `version="2.3"` on
@@ -36,7 +38,7 @@ parseKml(xml, fastXmlParserAdapter, {
 
 The options given as `read` are used in place of the defaults and are not
 merged with them, so spread `defaultReadOptions` to change one. There are
-seven:
+nine:
 
 | Option             | Values                                                                 | Default                                                    |
 | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -47,6 +49,8 @@ seven:
 | `preferElements`   | Elements to keep where KML allows one of several, as `{namespace}name` | `{http://www.opengis.net/kml/2.2}altitudeMode`             |
 | `cascadingStyles`  | `"leaveOut"`, `"style"`                                                | `"style"`                                                  |
 | `emptyGeometries`  | `"keep"`, `"leaveOut"`                                                 | `"leaveOut"`                                               |
+| `tracks`           | `"gxOnly"`, `"anyNamespace"`                                           | `"anyNamespace"`                                           |
+| `severalFeatures`  | `"error"`, `"document"`                                                | `"document"`                                               |
 
 The read options are for reading only. `buildKml` writes the KML namespace
 and the values of the schema, so what is built from such a document is valid
@@ -80,6 +84,17 @@ without coordinates are left out, or all but the first when none has any, so the
 track is read. Two geometries with coordinates still throw. With
 `emptyGeometries: "keep"`, as in `strictReadOptions`, the empty ones count too.
 `onReport` tells which were left out, as `unknownElement`.
+
+Some programs write a track of KML 2.2 as `<MultiTrack>` or `<Track>`, without the
+`gx:` that it needs. It is read as `<gx:MultiTrack>` or `<gx:Track>`, and
+`buildKml` writes it so. With `tracks: "gxOnly"`, as in `strictReadOptions`, it is
+left out.
+
+Where `<kml>` has several features, such as two `<Placemark>`, they are read as
+those of one new `<Document>`, and `buildKml` writes that `<Document>`. Errors and
+reports have it in their paths: `/kml/Document/Placemark[1]`. With
+`severalFeatures: "error"`, as in `strictReadOptions`, such a file throws. `onReport`
+is not called for these two, since nothing is lost.
 
 What the options do not cover throws an `XmlDataError`, such as
 `<visibility>yes</visibility>`, a second `<name>` or a second geometry with coordinates:

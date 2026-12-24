@@ -28,3 +28,16 @@ describe.each(THIRD_PARTY_FILES)("%s with a DOMParser", (path) => {
     expect(buildKml(document, domAdapter)).toBe(buildKml(document, fastXmlParserAdapter));
   });
 });
+
+it.each([
+  [
+    "tracks without gx:",
+    "<Placemark><MultiTrack><Track><when>2020</when><coord>1 2 3</coord></Track></MultiTrack></Placemark>",
+  ],
+  ["several features in <kml>", "<Placemark><name>a</name></Placemark>\n<Placemark/>"],
+])("reads %s with a DOMParser as with fast-xml-parser", (_, content) => {
+  const xml = `<kml xmlns="http://www.opengis.net/kml/2.2">${content}</kml>`;
+  const document = parseKml(xml, fastXmlParserAdapter);
+  expect(parseKml(xml, domAdapter)).toStrictEqual(document);
+  expect(buildKml(document, domAdapter)).toBe(buildKml(document, fastXmlParserAdapter));
+});

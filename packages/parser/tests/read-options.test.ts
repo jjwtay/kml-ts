@@ -326,6 +326,8 @@ describe("the read options", () => {
       preferElements: [`{${KML_NAMESPACE}}altitudeMode`],
       cascadingStyles: "style",
       emptyGeometries: "leaveOut",
+      tracks: "anyNamespace",
+      severalFeatures: "document",
     });
   });
 
@@ -338,6 +340,8 @@ describe("the read options", () => {
       preferElements: [],
       cascadingStyles: "leaveOut",
       emptyGeometries: "keep",
+      tracks: "gxOnly",
+      severalFeatures: "error",
     });
   });
 
@@ -349,10 +353,10 @@ describe("the read options", () => {
     expect(Object.isFrozen(strictReadOptions.preferElements)).toBe(true);
   });
 
-  it("are the read options of the generated parsers, and two of our own", () => {
-    expectTypeOf<Omit<KmlReadOptions, "cascadingStyles" | "emptyGeometries">>().toEqualTypeOf<
-      Omit<XmlReadOptions, "errors" | "onReport">
-    >();
+  it("are the read options of the generated parsers, and four of our own", () => {
+    expectTypeOf<
+      Omit<KmlReadOptions, "cascadingStyles" | "emptyGeometries" | "tracks" | "severalFeatures">
+    >().toEqualTypeOf<Omit<XmlReadOptions, "errors" | "onReport">>();
     expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();
     expectTypeOf(strictReadOptions).toExtend<KmlReadOptions>();
     expectTypeOf<ParseKmlOptions["read"]>().toEqualTypeOf<KmlReadOptions | undefined>();

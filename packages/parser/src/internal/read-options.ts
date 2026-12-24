@@ -22,6 +22,10 @@ import { KML_NAMESPACE } from "./namespace.js";
  *   the `<Style>` in it.
  * - **Empty geometries.** Where a placemark has several geometries and KML
  *   allows one, those without coordinates are left out.
+ * - **Tracks without `gx`.** In KML 2.2, a `<Track>` or `<MultiTrack>` in the
+ *   namespace of KML is read as the one of `gx`.
+ * - **Several features.** Where `<kml>` has more than one feature, they are read
+ *   as those of one `<Document>`.
  *
  * Elements and values that KML 2.2 does not have are not read: an element is
  * left out, and a value such as `<visibility>yes</visibility>` throws, unless
@@ -50,6 +54,8 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
   preferElements: Object.freeze([`{${KML_NAMESPACE}}altitudeMode`]),
   cascadingStyles: "style",
   emptyGeometries: "leaveOut",
+  tracks: "anyNamespace",
+  severalFeatures: "document",
 });
 
 /**
@@ -79,6 +85,8 @@ export const strictReadOptions: Readonly<Required<KmlReadOptions>> = Object.free
   preferElements: Object.freeze([]),
   cascadingStyles: "leaveOut",
   emptyGeometries: "keep",
+  tracks: "gxOnly",
+  severalFeatures: "error",
 });
 
 /** The options for a generated parser, from those of `parseKml`. */
@@ -88,7 +96,13 @@ export function xmlReadOptions({
   onReport,
 }: ParseKmlTextOptions = {}): XmlReadOptions {
   // For this package and not for the generated parsers: see known-content.ts.
-  const { cascadingStyles: _styles, emptyGeometries: _geometries, ...forGenerated } = read;
+  const {
+    cascadingStyles: _styles,
+    emptyGeometries: _geometries,
+    tracks: _tracks,
+    severalFeatures: _features,
+    ...forGenerated
+  } = read;
   return {
     ...forGenerated,
     ...(errors === undefined ? {} : { errors }),

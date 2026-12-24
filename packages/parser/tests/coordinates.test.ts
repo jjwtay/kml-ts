@@ -60,6 +60,14 @@ describe("parseCoordinates", () => {
     expect(parseCoordinates(coordinates)).toEqual(positions);
   });
 
+  it("leaves out a fourth number", () => {
+    expect(parseCoordinates(["1,2,3,20", "4,5,6,21", "7,8"])).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+      [7, 8],
+    ]);
+  });
+
   it("gives no positions for no coordinates", () => {
     expect(parseCoordinates([])).toEqual([]);
     expect(parseCoordinates(undefined)).toEqual([]);
@@ -67,7 +75,12 @@ describe("parseCoordinates", () => {
 
   it.each([
     [["1,2", "3"], "3"],
-    [["1,2,3,4"], "1,2,3,4"],
+    [["1,2,3,4,5"], "1,2,3,4,5"],
+    [["1,2,0,4,5,0"], "1,2,0,4,5,0"],
+    [["1,2,3,"], "1,2,3,"],
+    [["1,2,3,north"], "1,2,3,north"],
+    [["1,2,", "3,4"], "1,2,3,4"],
+    [["1,", "2,", "3,", "4"], "1,2,3,4"],
     [["1,,3"], "1,,3"],
     [["1,2,"], "1,2,"],
     [["1,north"], "1,north"],
@@ -116,10 +129,17 @@ describe("parseCoord", () => {
     expectTypeOf(parseCoord).returns.toEqualTypeOf<Position | undefined>();
   });
 
-  it.each(["1", "1 2 3 4", "1,2,3", "1 north"])("throws for %j, naming it", (coord) => {
-    expect(() => parseCoord(coord)).toThrow(CoordinatesError);
-    expect(() => parseCoord(coord)).toThrow(`"${coord}"`);
+  it("leaves out a fourth number", () => {
+    expect(parseCoord("1 2 3 20")).toEqual([1, 2, 3]);
   });
+
+  it.each(["1", "1 2 3 4 5", "1 2 3 north", "1,2,3", "1 north"])(
+    "throws for %j, naming it",
+    (coord) => {
+      expect(() => parseCoord(coord)).toThrow(CoordinatesError);
+      expect(() => parseCoord(coord)).toThrow(`"${coord}"`);
+    },
+  );
 });
 
 const REAL_FILES = [...THIRD_PARTY_FILES, ...SLOPPY_THIRD_PARTY_FILES.map(([path]) => path)];

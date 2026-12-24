@@ -131,6 +131,17 @@ describe("coordinates that are not valid", () => {
     expect(geometryOf(point("1, 2"))).toEqual({ type: "Point", coordinates: [1, 2] });
   });
 
+  it("are read without a fourth number", () => {
+    expect(geometryOf(point("1,2,3,20"))).toEqual({ type: "Point", coordinates: [1, 2, 3] });
+    expect(geometryOf(line("1,2,3,20 4,5,6,21"))).toEqual({
+      type: "LineString",
+      coordinates: [
+        [1, 2, 3],
+        [4, 5, 6],
+      ],
+    });
+  });
+
   it("throw when they are not numbers", () => {
     expect(() => geometryOf(point("1,north"))).toThrow(CoordinatesError);
   });
