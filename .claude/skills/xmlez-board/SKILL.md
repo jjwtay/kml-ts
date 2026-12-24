@@ -144,7 +144,7 @@ node .claude/skills/xmlez-board/scripts/automatic.mjs show 41   # the whole issu
 - Do not answer the other projects, open no issue, and touch no other issue.
 - Send a push notification only when the user has to do something: when you posted a recommendation, or could not post an answer. Send none for a sign-off, a rejection or a question.
 
-The answer has the format of section 4, with a second line that says what it is, and the verdict right after it:
+Write no verdict in bold anywhere else in the answer, since xmlez could take it for ours. The answer has the format of section 4, with a second line that says what it is, and the verdict right after it:
 
 ```markdown
 **Posted on behalf of kml-ts.**
