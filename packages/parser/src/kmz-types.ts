@@ -1,6 +1,16 @@
 /** Public types of @kml-ts/parser for KMZ archives and the zip adapters that open them. */
 import type { BuildKmlOptions, KmlDocument, ParseKmlTextOptions } from "./types.js";
 
+/** Options for reading a file of a zip archive. */
+export interface ReadBytesOptions {
+  /**
+   * The most bytes that the file can have, uncompressed.
+   *
+   * @defaultValue `Infinity`: no limit.
+   */
+  readonly maxBytes?: number;
+}
+
 /** A file in a zip archive. */
 export interface ZipEntry {
   /**
@@ -9,8 +19,15 @@ export interface ZipEntry {
    * disk without checking it.
    */
   readonly path: string;
-  /** Reads the content of the file, uncompressed. */
-  bytes(): Promise<Uint8Array>;
+  /**
+   * Reads the content of the file, uncompressed.
+   *
+   * @param options - Can limit how large the file is; see {@link ReadBytesOptions}.
+   * @returns The content.
+   * @throws A `RangeError` when the file has more than `maxBytes` bytes, which
+   * rejects the promise.
+   */
+  bytes(options?: ReadBytesOptions): Promise<Uint8Array>;
 }
 
 /**
@@ -29,7 +46,15 @@ export interface ZipEntry {
  *     const archive = await openArchive(data); // the library of your choice
  *     return archive.files
  *       .filter((file) => !file.isFolder)
- *       .map((file) => ({ path: file.name, bytes: () => file.read() }));
+ *       .map((file) => ({
+ *         path: file.name,
+ *         bytes: async ({ maxBytes = Infinity } = {}) => {
+ *           if (file.size > maxBytes) {
+ *             throw new RangeError(`${file.name} has more than ${maxBytes} bytes`);
+ *           }
+ *           return file.read();
+ *         },
+ *       }));
  *   },
  * };
  * ```
@@ -45,6 +70,11 @@ export interface ZipAdapter {
    * be in it; a library that keeps files by name may move one whose name is
    * a whole number, such as `2024`. The content of a file is read when its
    * `bytes` is called, not before.
+   *
+   * With `maxBytes`, `bytes` should reject with a `RangeError` as soon as
+   * there is more than that, before all of it is in memory. The size that an
+   * archive states can be wrong. The parser also checks the size of what it
+   * gets, so an adapter that ignores `maxBytes` works, but unpacks everything.
    * @throws When `data` is not a zip archive.
    */
   read(data: Uint8Array): Promise<readonly ZipEntry[]>;
@@ -179,8 +209,39 @@ export interface StoredKmz {
   readonly files: Readonly<Record<string, string>>;
 }
 
+/** The option of {@link readKmz}, and of {@link parseKml} for a KMZ. */
+export interface ReadKmzOptions {
+  /**
+   * The most bytes that the main KML file can have, uncompressed. A larger one
+   * is rejected with a {@link KmzError}. Zip can make a file about 1,000 times
+   * smaller, and parsing takes many times the size of the file in memory, so a
+   * small KMZ could otherwise use up all of it. Set it lower where strangers
+   * send files, such as on a server, and to `Infinity` for no limit. Not used
+   * for KML text.
+   *
+   * @defaultValue `50_000_000`
+   */
+  readonly maxKmlBytes?: number;
+}
+
+/**
+ * The option for reading all of the other files of a KMZ: of
+ * {@link filesToDataUrls}, {@link toStoredKmz}, and {@link parseKml} with
+ * `dataUrls`.
+ */
+export interface KmzFilesOptions {
+  /**
+   * The most bytes that the files can have together, uncompressed, without the
+   * main KML file. More is rejected with a {@link KmzError}. `Infinity` is no
+   * limit. It does not count for a file that you read with its own `bytes`.
+   *
+   * @defaultValue `200_000_000`
+   */
+  readonly maxFilesBytes?: number;
+}
+
 /** Options of {@link parseKml}. */
-export interface ParseKmlOptions extends ParseKmlTextOptions {
+export interface ParseKmlOptions extends ParseKmlTextOptions, ReadKmzOptions, KmzFilesOptions {
   /**
    * Opens the archive when a KMZ is parsed. Not used for KML text.
    *

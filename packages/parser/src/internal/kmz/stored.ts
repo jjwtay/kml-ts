@@ -1,4 +1,4 @@
-import type { ParsedKmz, StoredKmz } from "../../kmz-types.js";
+import type { KmzFilesOptions, ParsedKmz, StoredKmz } from "../../kmz-types.js";
 import { fileLookup } from "./file-lookup.js";
 import { filesFromDataUrls, filesToDataUrls } from "./files-data-urls.js";
 
@@ -9,7 +9,11 @@ import { filesFromDataUrls, filesToDataUrls } from "./files-data-urls.js";
  * It is what {@link parseKml} gives at once with the option `dataUrls`.
  *
  * @param kmz - A parsed KMZ, as {@link parseKml} gives it.
+ * @param options - Can change how large the files can be; see {@link KmzFilesOptions}.
  * @returns The same KMZ as plain data; see {@link StoredKmz}.
+ * @throws {@link KmzError} when the files have more than `maxFilesBytes` bytes
+ * together, and a `RangeError` when that is negative or `NaN`. Both reject the
+ * promise, as does what reading a file throws.
  *
  * @example
  * ```ts
@@ -17,8 +21,9 @@ import { filesFromDataUrls, filesToDataUrls } from "./files-data-urls.js";
  * localStorage.setItem("trip", JSON.stringify(await toStoredKmz(kmz)));
  * ```
  */
-export async function toStoredKmz(kmz: ParsedKmz): Promise<StoredKmz> {
-  return { document: kmz.document, path: kmz.path, files: await filesToDataUrls(kmz.files) };
+export async function toStoredKmz(kmz: ParsedKmz, options?: KmzFilesOptions): Promise<StoredKmz> {
+  const files = await filesToDataUrls(kmz.files, options);
+  return { document: kmz.document, path: kmz.path, files };
 }
 
 /**

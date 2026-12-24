@@ -3,6 +3,7 @@ import type { XmlAdapter } from "@xmlez/adapter";
 import type { ParsedKmz, ParseKmlOptions, StoredKmz } from "../../kmz-types.js";
 import { parseKmlText } from "../parse-text.js";
 import { KmzError } from "./error.js";
+import { limitOf } from "./limits.js";
 import { readKmz } from "./read.js";
 import { toStoredKmz } from "./stored.js";
 
@@ -23,12 +24,14 @@ export async function parseKmz(
         "such as fflateAdapter from @kml-ts/zip-adapter-fflate",
     );
   }
-  const { path, xml, files, file } = await readKmz(kmz, zip);
+  // Checked before anything is read, and not after the KML is parsed.
+  limitOf("maxFilesBytes", options);
+  const { path, xml, files, file } = await readKmz(kmz, zip, options);
   const parsed: ParsedKmz = {
     document: parseKmlText(xml, adapter, options),
     path,
     files,
     file,
   };
-  return options?.dataUrls === true ? toStoredKmz(parsed) : parsed;
+  return options?.dataUrls === true ? toStoredKmz(parsed, options) : parsed;
 }

@@ -210,8 +210,8 @@ const png = await icon?.bytes(); // Uint8Array
   for a link that is not in the archive, such as `http://...`.
 - The main file is read as UTF-8, or in the encoding its XML declaration or
   byte order mark gives.
-- Without a zip adapter, and for an archive without a `.kml` file, the
-  promise is rejected with a `KmzError`.
+- Without a zip adapter, for an archive without a `.kml` file, and for one
+  above the [limits](#limits), the promise is rejected with a `KmzError`.
 
 There is a zip adapter for each of four libraries; they read the same
 archives the same way:
@@ -234,20 +234,49 @@ const myZipAdapter: ZipAdapter = {
     const archive = await openArchive(data); // the library of your choice
     return archive.files
       .filter((file) => !file.isFolder)
-      .map((file) => ({ path: file.name, bytes: () => file.read() }));
+      .map((file) => ({
+        path: file.name,
+        bytes: async ({ maxBytes = Infinity } = {}) => {
+          if (file.size > maxBytes) {
+            throw new RangeError(`${file.name} has more than ${maxBytes} bytes`);
+          }
+          return file.read();
+        },
+      }));
   },
 };
 ```
 
 `read` returns the files in the order of the archive's table of contents,
 without the entries that are folders, and rejects for data that is not a zip
-archive. Add `write(files)`, which takes `[{ path, bytes }, ...]` and resolves
+archive. `bytes` should
+reject with a `RangeError` when the file has more than `maxBytes` bytes, if possible
+before all of it is unpacked. Add `write(files)`, which takes `[{ path, bytes }, ...]` and resolves
 to the bytes of an archive with those files in that order, to build KMZ with
 the adapter too.
 
 `readKmz(bytes, zipAdapter)` opens an archive without parsing: it returns the
 main KML file as text, with `path`, `files` and `file(href)`. Use it with the parser of
 [one version only](#one-version-only).
+
+### Limits
+
+A small KMZ can unpack to a file that fills the memory. So `parseKml` rejects a KMZ
+with a main KML file above `maxKmlBytes`, 50 MB by default, and, with
+`dataUrls: true`, with other files above `maxFilesBytes` together, 200 MB by default.
+Both count uncompressed bytes:
+
+```ts
+await parseKml(bytes, fastXmlParserAdapter, {
+  zip: fflateAdapter,
+  maxKmlBytes: 10_000_000, // lower, for files that strangers send to a server
+});
+```
+
+`Infinity` turns a limit off. `readKmz` takes `maxKmlBytes` too, and `toStoredKmz`
+and `filesToDataUrls` take `maxFilesBytes`. A file read with its own `bytes()` has no
+limit unless you give one, `bytes({ maxBytes })`, and `buildKmz` reads all files
+without one.
 
 ## Keeping a parsed KMZ
 

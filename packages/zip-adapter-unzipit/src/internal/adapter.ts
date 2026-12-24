@@ -22,7 +22,13 @@ export const unzipitAdapter: ZipAdapter = {
       .filter((entry) => !entry.isDirectory)
       .map((entry) => ({
         path: entry.name,
-        bytes: async () => new Uint8Array(await entry.arrayBuffer()),
+        bytes: async ({ maxBytes = Infinity } = {}) => {
+          // unzipit does not unpack more than the archive states.
+          if (entry.size > maxBytes) {
+            throw new RangeError(`${entry.name} has more than ${maxBytes} bytes`);
+          }
+          return new Uint8Array(await entry.arrayBuffer());
+        },
       }));
   },
 };

@@ -1,6 +1,7 @@
-import type { ZipEntry } from "../../kmz-types.js";
+import type { KmzFilesOptions, ZipEntry } from "../../kmz-types.js";
 import { fromDataUrl, toDataUrl } from "./data-url.js";
 import { KmzError } from "./error.js";
+import { limitOf, readWithin } from "./limits.js";
 import { mediaTypeOf } from "./media-type.js";
 
 /**
@@ -15,7 +16,11 @@ import { mediaTypeOf } from "./media-type.js";
  * `icon.png`, and `application/octet-stream` for one that is not known.
  *
  * @param files - The files, such as `files` of a {@link ParsedKmz}.
+ * @param options - Can change how large the files can be; see {@link KmzFilesOptions}.
  * @returns The URL of each file by its path.
+ * @throws {@link KmzError} when the files have more than `maxFilesBytes` bytes
+ * together, and a `RangeError` when that is negative or `NaN`. Both reject the
+ * promise, as does what reading a file throws.
  *
  * @example
  * ```ts
@@ -24,15 +29,21 @@ import { mediaTypeOf } from "./media-type.js";
  * urls["files/icon.png"]; // "data:image/png;base64,iVBORw0KGgo..."
  * ```
  */
-export async function filesToDataUrls(files: readonly ZipEntry[]): Promise<Record<string, string>> {
-  const contents = await Promise.all(files.map((file) => file.bytes()));
+export async function filesToDataUrls(
+  files: readonly ZipEntry[],
+  options?: KmzFilesOptions,
+): Promise<Record<string, string>> {
+  const limit = limitOf("maxFilesBytes", options);
+  const urls: [string, string][] = [];
+  let used = 0;
+  // One after the other: what a file can have depends on those before it.
+  for (const file of files) {
+    const bytes = await readWithin(file, limit, used);
+    used += bytes.length;
+    urls.push([file.path, toDataUrl(bytes, mediaTypeOf(file.path))]);
+  }
   // Object.fromEntries defines each key, so a file can be named __proto__.
-  return Object.fromEntries(
-    files.map((file, index) => [
-      file.path,
-      toDataUrl(contents[index] ?? new Uint8Array(0), mediaTypeOf(file.path)),
-    ]),
-  );
+  return Object.fromEntries(urls);
 }
 
 /**

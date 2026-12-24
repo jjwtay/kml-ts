@@ -2,6 +2,7 @@ import { KmzError, parseKml, readKmz, type ZipAdapter, type ZipEntry } from "@km
 import { fastXmlParserAdapter as xml } from "@xmlez/adapter-fast-xml-parser";
 import { describe, expect, it } from "vitest";
 
+import { describeLimits } from "./describe-limits.js";
 import { fixture } from "./fixtures.js";
 import { SAMPLE_FILES, sampleArchive } from "./sample.js";
 
@@ -61,6 +62,8 @@ export function describeZipAdapter(name: string, adapter: ZipAdapter): void {
     });
   });
 
+  describeLimits(name, adapter);
+
   describe(`${name} reading KMZ files made by other tools`, () => {
     it("lists a KMZ with images", async () => {
       const entries = await adapter.read(fixture("libkml/screenoverlay-continents.kmz"));
@@ -117,6 +120,13 @@ export function describeZipAdapter(name: string, adapter: ZipAdapter): void {
       expect(archive.xml).toHaveLength(5303);
       expect(archive.xml).toContain("<name>Continent screen labels</name>");
       expect((await readKmz(fixture("libkml/doc.kmz"), adapter)).path).toBe("a.kml");
+    });
+
+    it("rejects a KMZ with a main KML file above maxKmlBytes", async () => {
+      const archive = fixture("kmz/placemark-icon.kmz");
+      const options = { zip: adapter, maxKmlBytes: 100 };
+      await expect(parseKml(archive, xml, options)).rejects.toThrow(KmzError);
+      await expect(parseKml(archive, xml, options)).rejects.toThrow(/maxKmlBytes/);
     });
 
     it("rejects a KMZ without a KML file", async () => {

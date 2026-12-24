@@ -13,9 +13,19 @@ function entryPaths(data: Uint8Array): string[] {
   return paths;
 }
 
-/** The content of one file of an archive. */
-function fileOf(data: Uint8Array, path: string): Uint8Array {
-  const content = unzipSync(data, { filter: (entry) => entry.name === path })[path];
+/**
+ * The content of one file of an archive. fflate never gives more bytes than the
+ * archive states, or than a stored file has, so nothing larger is unpacked.
+ */
+function fileOf(data: Uint8Array, path: string, maxBytes: number): Uint8Array {
+  const content = unzipSync(data, {
+    filter: (entry) => {
+      if (entry.name === path && entry.originalSize > maxBytes) {
+        throw new RangeError(`${path} has more than ${maxBytes} bytes`);
+      }
+      return entry.name === path;
+    },
+  })[path];
   if (content === undefined) {
     throw new Error(`the archive has no file ${path}`);
   }
@@ -55,7 +65,10 @@ export const fflateAdapter: WritableZipAdapter = {
   async read(data) {
     return entryPaths(data)
       .filter((path) => !path.endsWith("/"))
-      .map((path) => ({ path, bytes: async () => fileOf(data, path) }));
+      .map((path) => ({
+        path,
+        bytes: async ({ maxBytes = Infinity } = {}) => fileOf(data, path, maxBytes),
+      }));
   },
   async write(files) {
     return archiveOf(files);
