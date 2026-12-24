@@ -7,33 +7,53 @@
  *     node automatic.mjs post 41 answer.md --version <v>   post, then remove our label
  *
  * `post` takes `--dry-run`. It refuses when the label is gone, when the text or a comment
- * of xmlez changed after `show`, or when this version has an automatic answer already.
+ * of xmlez changed after `show`, when kml-ts answered after the label was added, or when
+ * this version has an automatic answer already.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import { parseArgs } from "node:util";
 
-import { authorOf, DECLARATION, gh, numberFrom, OWNER, PROJECT, REPOSITORY } from "./github.mjs";
+import {
+  authorOf,
+  DECLARATION,
+  gh,
+  LABEL,
+  numberFrom,
+  OWNER,
+  PROJECT,
+  removeLabel,
+  REPOSITORY,
+} from "./github.mjs";
 
-const LABEL = `awaiting:${PROJECT}`;
 const NOTICE = "_Automatic review: nobody read it before it was posted._";
-const VERDICT = /^\*\*(Sign off with changes|Sign off|Reject)\b/m;
+const VERDICT = /^\*\*(Sign off with changes|Sign off|Reject)\b/;
 const ISSUES = `repos/${OWNER}/${REPOSITORY}/issues`;
 
 function read(path) {
   return JSON.parse(gh("api", path));
 }
 
-function commentsOf(number) {
-  const comments = [];
+/** Every page of the `comments` or `events` of an issue. */
+function readAll(number, kind) {
+  const entries = [];
   for (let page = 1; ; page += 1) {
-    const next = read(`${ISSUES}/${number}/comments?per_page=100&page=${page}`);
-    comments.push(...next);
+    const next = read(`${ISSUES}/${number}/${kind}?per_page=100&page=${page}`);
+    entries.push(...next);
     if (next.length < 100) {
-      return comments;
+      return entries;
     }
   }
+}
+
+/** When our label was last added. */
+function askedAt(number) {
+  return readAll(number, "events")
+    .filter(({ event, label }) => event === "labeled" && label.name === LABEL)
+    .map((event) => event.created_at)
+    .toSorted()
+    .at(-1);
 }
 
 /** The projects all post from the account of the owner. Anybody else can write anything. */
@@ -54,19 +74,23 @@ function markerOf(version) {
 
 function load(number) {
   const issue = read(`${ISSUES}/${number}`);
-  const comments = commentsOf(number);
-  return { issue, comments, version: versionOf(issue, comments) };
+  const comments = readAll(number, "comments");
+  return { issue, comments, asked: askedAt(number), version: versionOf(issue, comments) };
 }
 
 /** Why there is nothing to answer, if so. */
-function obstacleOf({ issue, comments, version }) {
+function obstacleOf({ issue, comments, asked, version }) {
   if (issue.state !== "open") {
     return "the issue is closed";
   }
   if (!issue.labels.some(({ name }) => name === LABEL)) {
     return `the issue does not have the label ${LABEL}`;
   }
-  if (comments.some((comment) => isOurs(comment) && comment.body.includes(markerOf(version)))) {
+  const answers = comments.filter((comment) => isOurs(comment) && authorOf(comment) === PROJECT);
+  if (answers.some((answer) => answer.created_at >= (asked ?? ""))) {
+    return "kml-ts answered after the label was added";
+  }
+  if (answers.some(({ body }) => body.includes(markerOf(version)))) {
     return "this version has an automatic answer already";
   }
   return undefined;
@@ -100,7 +124,7 @@ function post(number, file, version, isDryRun) {
   const obstacle =
     (first !== DECLARATION && `the first line has to be ${DECLARATION}`) ||
     (rest[0] !== NOTICE && `the second line has to be ${NOTICE}`) ||
-    (!VERDICT.test(answer) && "no line starts with a verdict in bold") ||
+    (!VERDICT.test(rest[1] ?? "") && "the third line has to start with a verdict in bold") ||
     obstacleOf(loaded) ||
     (loaded.version !== version && `the issue changed: its version is ${loaded.version} now`);
   if (obstacle) {
@@ -115,7 +139,7 @@ function post(number, file, version, isDryRun) {
   console.log(
     JSON.parse(gh("api", "-X", "POST", `${ISSUES}/${number}/comments`, "-f", body)).html_url,
   );
-  gh("api", "-X", "DELETE", `${ISSUES}/${number}/labels/${encodeURIComponent(LABEL)}`);
+  removeLabel(number);
 }
 
 const { values, positionals } = parseArgs({
