@@ -153,6 +153,31 @@ export interface KmlReadOptions {
    * @defaultValue `"keep"`
    */
   readonly emptyGeometries?: "leaveOut" | "keep";
+  /**
+   * What happens in KML 2.2 with a `<Track>` or `<MultiTrack>` in the namespace
+   * of KML, where only `gx` has them. Some programs write
+   * them without the prefix. `"anyNamespace"` reads them as those of `gx`, and
+   * so the `<coord>`, `<angles>` and `<interpolate>` directly in them;
+   * {@link buildKml} then writes all of these with `gx:`. `"gxOnly"` leaves them
+   * out like any element that KML does not have.
+   *
+   * An element with one of these names but without a `<when>`, `<coord>` or
+   * track in it is not taken for a track. KML 2.3 has tracks of its own, and
+   * there this option does nothing.
+   *
+   * @defaultValue `"gxOnly"`
+   */
+  readonly tracks?: "anyNamespace" | "gxOnly";
+  /**
+   * What happens when `<kml>` has several features, such as two `<Placemark>`,
+   * where KML allows one. `"document"` reads them as the content of one new
+   * `<Document>`, in the same order; {@link buildKml} then writes that
+   * `<Document>`, and errors and reports have it in their paths. `"error"`
+   * throws, or keeps the first with `errors: "report"`.
+   *
+   * @defaultValue `"error"`
+   */
+  readonly severalFeatures?: "document" | "error";
 }
 
 /**

@@ -11,7 +11,7 @@ export type Position =
 
 /**
  * Thrown by {@link parseCoordinates} and {@link parseCoord} for text that is
- * not a position of two or three numbers, and by {@link formatCoordinates}
+ * not a position, and by {@link formatCoordinates}
  * and {@link formatCoord} for numbers that are not finite.
  */
 export class CoordinatesError extends Error {
@@ -25,14 +25,18 @@ function numberOf(text: string): number {
   return NUMBER.test(text) ? Number(text) : Number.NaN;
 }
 
-/** The position with the numbers `parts`, which were written as `text`. */
-function positionOf(parts: readonly string[], text: string): Position {
-  const [longitude, latitude, altitude, ...more] = parts.map(numberOf);
+/**
+ * The position with the numbers `parts`, which were written as `text`. Some
+ * programs write a fourth number, which has no meaning in KML.
+ */
+function positionOf(parts: readonly string[], text: string, canHaveFourth: boolean): Position {
+  const [longitude, latitude, altitude, fourth, ...more] = parts.map(numberOf);
   if (
     longitude !== undefined &&
     latitude !== undefined &&
     more.length === 0 &&
-    [longitude, latitude, altitude ?? 0].every(Number.isFinite)
+    (fourth === undefined || canHaveFourth) &&
+    [longitude, latitude, altitude ?? 0, fourth ?? 0].every(Number.isFinite)
   ) {
     return altitude === undefined ? [longitude, latitude] : [longitude, latitude, altitude];
   }
@@ -46,9 +50,14 @@ function positionOf(parts: readonly string[], text: string): Position {
  * them. {@link parseKml} splits the text at every space, so that such a
  * position is in two items of `coordinates`; this function joins them again.
  *
+ * A fourth number, as in `1,2,3,20`, is left out: KML has no meaning for it.
+ * With spaces beside its commas it is an error, since `1,2, 3,4` can be two
+ * positions.
+ *
  * @param coordinates - The `coordinates` of a parsed element, such as `["-122.08,37.42,0"]`.
  * @returns The positions, in the same order. Empty when there are no coordinates.
- * @throws {@link CoordinatesError} When one is not two or three numbers with commas between them.
+ * @throws {@link CoordinatesError} When one does not have two or three numbers, or four as
+ * above, with commas between them.
  *
  * @example
  * ```ts
@@ -58,17 +67,20 @@ function positionOf(parts: readonly string[], text: string): Position {
  */
 export function parseCoordinates(coordinates: readonly string[] | undefined): Position[] {
   const text = (coordinates ?? []).join(" ").replaceAll(/ ?, ?/g, ",").trim();
-  return text === "" ? [] : text.split(/\s+/).map((tuple) => positionOf(tuple.split(","), tuple));
+  const asWritten = new Set(coordinates);
+  return text === ""
+    ? []
+    : text.split(/\s+/).map((tuple) => positionOf(tuple.split(","), tuple, asWritten.has(tuple)));
 }
 
 /**
  * Reads one `coord` of a track as numbers. It has spaces between its numbers,
- * where `coordinates` has commas.
+ * where `coordinates` has commas. A fourth number is left out.
  *
  * @param coord - An item of the `coord` of a parsed track, such as `"-122.08 37.42 0"`.
  * @returns The position, or `undefined` for an empty `coord`, which means that
  * the position at that time is not known.
- * @throws {@link CoordinatesError} When it is not two or three numbers with spaces between them.
+ * @throws {@link CoordinatesError} When it does not have two to four numbers with spaces between them.
  *
  * @example
  * ```ts
@@ -78,7 +90,7 @@ export function parseCoordinates(coordinates: readonly string[] | undefined): Po
  */
 export function parseCoord(coord: string): Position | undefined {
   const text = coord.trim();
-  return text === "" ? undefined : positionOf(text.split(/\s+/), text);
+  return text === "" ? undefined : positionOf(text.split(/\s+/), text, true);
 }
 
 function written(position: Position, separator: string): string {

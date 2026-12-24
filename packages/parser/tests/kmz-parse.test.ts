@@ -4,6 +4,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   KmzError,
   parseKml,
+  strictReadOptions,
   type KmlDocument,
   type ParsedKmz,
   type ZipAdapter,
@@ -31,6 +32,15 @@ describe("parseKml with a KMZ archive", () => {
   it("reads the main file as the KML version it is", async () => {
     const kmz = await parseKml(KMZ, adapter, { zip: fakeZip([["doc.kml", KML_23]]) });
     expect(kmz.document.version).toBe("2.3");
+  });
+
+  it("reads the main file with the read options, or the defaults", async () => {
+    const xml = '<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark/><Placemark/></kml>';
+    const zip = fakeZip([["doc.kml", xml]]);
+    expect((await parseKml(KMZ, adapter, { zip })).document).toEqual(parseKml(xml, adapter));
+    await expect(parseKml(KMZ, adapter, { zip, read: strictReadOptions })).rejects.toThrow(
+      /at most one of/,
+    );
   });
 
   it("takes an ArrayBuffer, as a File gives one", async () => {
