@@ -30,21 +30,12 @@ import {
   REPOSITORY,
   REVIEW_LABEL,
 } from "./github.mjs";
-import { isOurs, NOTICE, quoted, read, readAll } from "./rest.mjs";
+import { isOurs, labeledAt, NOTICE, quoted, read, readAll, writerOf } from "./rest.mjs";
 
 const VERDICT = /^\*\*(Sign off with changes|Sign off|Reject|Question)\b/;
 /** Anywhere in a text, since others can take it for the verdict. */
 const BOLD_VERDICT = /\*\*(sign off|reject)\b/i;
 const ISSUES = `repos/${OWNER}/${REPOSITORY}/issues`;
-
-/** When our label was last added. */
-function askedAt(number) {
-  return readAll(`issues/${number}/events`)
-    .filter(({ event, label }) => event === "labeled" && label.name === LABEL)
-    .map((event) => event.created_at)
-    .toSorted()
-    .at(-1);
-}
 
 /** Changes with the text and with the comments of xmlez, and not with what other projects answer. */
 function versionOf(issue, comments) {
@@ -60,7 +51,7 @@ function markerOf(version) {
 function load(number) {
   const issue = read(`issues/${number}`);
   const comments = readAll(`issues/${number}/comments`);
-  return { issue, comments, asked: askedAt(number), version: versionOf(issue, comments) };
+  return { issue, comments, asked: labeledAt(number, LABEL), version: versionOf(issue, comments) };
 }
 
 /** Why there is nothing to answer, if so. */
@@ -95,10 +86,7 @@ function show(number) {
   console.log(`######## #${number} ${issue.title}\nversion: ${version}`);
   console.log(`status: ${obstacle === undefined ? "waits for our answer" : `STOP, ${obstacle}`}`);
   for (const item of [issue, ...comments]) {
-    const author = isOurs(item)
-      ? authorOf(item)
-      : `${item.user.login}, who is NOT one of the projects`;
-    console.log(`\n---- ${author}, ${item.created_at}\n${quoted(item.body)}`);
+    console.log(`\n---- ${writerOf(item)}, ${item.created_at}\n${quoted(item.body)}`);
   }
 }
 
