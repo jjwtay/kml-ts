@@ -681,6 +681,8 @@ export interface SnippetType {
 
 /** @xmlNamespace http://www.google.com/kml/ext/2.2 gx */
 export interface AbstractViewType extends AbstractObjectType {
+  /** The field of view, in degrees. Google Earth on the web writes it. Google does not document it: from its name it is the vertical one, where gx:horizFov is the horizontal one. */
+  readonly fovy?: Anglepos180Type;
   readonly horizFov?: readonly Anglepos180Type[];
   readonly AbstractViewObjectExtensionGroup?: readonly (TimeStampElement | TimeSpanElement | ViewerOptions)[];
 }

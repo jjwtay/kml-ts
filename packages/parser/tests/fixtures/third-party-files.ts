@@ -19,6 +19,7 @@ export const THIRD_PARTY_FILES: readonly string[] = [
   "giscore/sevenWonders-atom-link.kml",
   "bimcraft/osp-zone51n.kml",
   "android-maps-utils/amu_poly_style_boolean_alpha.kml",
+  "tinygs/Enxaneta.kml",
 ];
 
 /**
@@ -39,7 +40,6 @@ export const THIRD_PARTY_FILES_WITH_UNKNOWN_ELEMENTS: readonly (readonly [string
   ["horus/FOV-WIDE.kml", "roll"],
   ["horus/FOV-NARROW.kml", "roll"],
   ["horus/FOV-MEDIUM.kml", "roll"],
-  ["tinygs/Enxaneta.kml", "fovy"],
 ];
 
 /** The text of a third-party file. */

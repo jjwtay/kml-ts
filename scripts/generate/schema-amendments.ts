@@ -15,7 +15,32 @@ const SEA_FLOOR_MODES = `<enumeration value="clampToSeaFloor"/>
 
 /** The amendments of each schema, by its URL. */
 const AMENDMENTS: Readonly<Record<string, readonly Amendment[]>> = {
+  // <gx:fovy> gets a group of its own. In that of <gx:horizFov> it would change
+  // the types: a group with two members is one property, named after the group.
+  "http://schemas.opengis.net/kml/2.2.0/ogckml22.xsd": [
+    {
+      find: `<element name="AbstractViewSimpleExtensionGroup"`,
+      replacement: `<element name="AbstractViewFovyGroup" abstract="true" type="anySimpleType"/>
+  <element name="AbstractViewSimpleExtensionGroup"`,
+    },
+    {
+      find: `<element ref="kml:AbstractViewSimpleExtensionGroup"`,
+      replacement: `<element ref="kml:AbstractViewFovyGroup" minOccurs="0">
+            <annotation>
+              <documentation>The field of view, in degrees. Google Earth on the web writes it. Google does not document it: from its name it is the vertical one, where gx:horizFov is the horizontal one.</documentation>
+            </annotation>
+          </element>
+          <element ref="kml:AbstractViewSimpleExtensionGroup"`,
+    },
+  ],
   "https://developers.google.com/kml/schema/kml22gx.xsd": [
+    {
+      // Google Earth on the web writes <gx:fovy> in <LookAt> and <Camera>.
+      find: `<element name="horizFov" type="kml:anglepos180Type"`,
+      replacement: `<element name="fovy" type="kml:anglepos180Type"
+    substitutionGroup="kml:AbstractViewFovyGroup"/>
+  <element name="horizFov" type="kml:anglepos180Type"`,
+    },
     {
       // The KML reference says that gx:altitudeMode "accepts the following
       // values in addition to the standard altitudeMode values":

@@ -1423,236 +1423,237 @@ const N41 = "{http://www.google.com/kml/ext/2.2}w";
 const N42 = "{http://www.google.com/kml/ext/2.2}h";
 const N43 = "{http://www.opengis.net/kml/2.2}BasicLinkType";
 const N44 = "{http://www.opengis.net/kml/2.2}LinearRing";
-const N45 = "{http://www.google.com/kml/ext/2.2}horizFov";
-const N46 = "{http://www.google.com/kml/ext/2.2}TimeStamp";
-const N47 = "{http://www.google.com/kml/ext/2.2}TimeSpan";
-const N48 = "{http://www.google.com/kml/ext/2.2}ViewerOptions";
-const N49 = "{http://www.opengis.net/kml/2.2}longitude";
-const N50 = "{http://www.opengis.net/kml/2.2}latitude";
-const N51 = "{http://www.opengis.net/kml/2.2}altitude";
-const N52 = "{http://www.opengis.net/kml/2.2}heading";
-const N53 = "{http://www.opengis.net/kml/2.2}tilt";
-const N54 = "{http://www.opengis.net/kml/2.2}roll";
-const N55 = "{http://www.opengis.net/kml/2.2}altitudeMode";
-const N56 = "{http://www.google.com/kml/ext/2.2}altitudeMode";
-const N57 = "{http://www.opengis.net/kml/2.2}LookAt";
-const N58 = "{http://www.opengis.net/kml/2.2}Camera";
-const N59 = "{http://www.opengis.net/kml/2.2}SchemaData";
-const N60 = "{http://www.opengis.net/kml/2.2}Data";
-const N61 = "{http://www.opengis.net/kml/2.2}Document";
-const N62 = "{http://www.opengis.net/kml/2.2}Folder";
-const N63 = "{http://www.opengis.net/kml/2.2}Placemark";
-const N64 = "{http://www.opengis.net/kml/2.2}NetworkLink";
-const N65 = "{http://www.opengis.net/kml/2.2}Region";
-const N66 = "{http://www.opengis.net/kml/2.2}LatLonAltBox";
-const N67 = "{http://www.opengis.net/kml/2.2}Lod";
-const N68 = "{http://www.opengis.net/kml/2.2}Icon";
-const N69 = "{http://www.opengis.net/kml/2.2}Link";
-const N70 = "{http://www.opengis.net/kml/2.2}Url";
-const N71 = "{http://www.opengis.net/kml/2.2}MultiGeometry";
-const N72 = "{http://www.opengis.net/kml/2.2}Point";
-const N73 = "{http://www.opengis.net/kml/2.2}LineString";
-const N74 = "{http://www.opengis.net/kml/2.2}Polygon";
-const N75 = "{http://www.opengis.net/kml/2.2}Model";
-const N76 = "{http://www.opengis.net/kml/2.2}Location";
-const N77 = "{http://www.opengis.net/kml/2.2}Orientation";
-const N78 = "{http://www.opengis.net/kml/2.2}Scale";
-const N79 = "{http://www.opengis.net/kml/2.2}ResourceMap";
-const N80 = "{http://www.opengis.net/kml/2.2}Alias";
-const N81 = "{http://www.opengis.net/kml/2.2}GroundOverlay";
-const N82 = "{http://www.opengis.net/kml/2.2}LatLonBox";
-const N83 = "{http://www.opengis.net/kml/2.2}ScreenOverlay";
-const N84 = "{http://www.opengis.net/kml/2.2}PhotoOverlay";
-const N85 = "{http://www.opengis.net/kml/2.2}ViewVolume";
-const N86 = "{http://www.opengis.net/kml/2.2}ImagePyramid";
-const N87 = "{http://www.opengis.net/kml/2.2}Style";
-const N88 = "{http://www.opengis.net/kml/2.2}StyleMap";
-const N89 = "{http://www.opengis.net/kml/2.2}Pair";
-const N90 = "{http://www.opengis.net/kml/2.2}IconStyle";
-const N91 = "{http://www.opengis.net/kml/2.2}LabelStyle";
-const N92 = "{http://www.opengis.net/kml/2.2}LineStyle";
-const N93 = "{http://www.opengis.net/kml/2.2}PolyStyle";
-const N94 = "{http://www.opengis.net/kml/2.2}BalloonStyle";
-const N95 = "{http://www.opengis.net/kml/2.2}ListStyle";
-const N96 = "{http://www.opengis.net/kml/2.2}ItemIcon";
-const N97 = "{http://www.opengis.net/kml/2.2}TimeStamp";
-const N98 = "{http://www.opengis.net/kml/2.2}TimeSpan";
-const N99 = "{http://www.google.com/kml/ext/2.2}AnimatedUpdate";
-const N100 = "{http://www.google.com/kml/ext/2.2}FlyTo";
-const N101 = "{http://www.google.com/kml/ext/2.2}Playlist";
-const N102 = "{http://www.google.com/kml/ext/2.2}SoundCue";
-const N103 = "{http://www.google.com/kml/ext/2.2}Tour";
-const N104 = "{http://www.google.com/kml/ext/2.2}TourControl";
-const N105 = "{http://www.google.com/kml/ext/2.2}Wait";
-const N106 = "{http://www.google.com/kml/ext/2.2}LatLonQuad";
-const N107 = "{http://www.google.com/kml/ext/2.2}Track";
-const N108 = "{http://www.google.com/kml/ext/2.2}MultiTrack";
-const N109 = "{http://www.opengis.net/kml/2.2}displayName";
-const N110 = "{http://www.opengis.net/kml/2.2}value";
-const N111 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DepartmentName";
-const N112 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop";
-const N113 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityName";
-const N114 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityNumber";
-const N115 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox";
-const N116 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUser";
-const N117 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute";
-const N118 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise";
-const N119 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality";
-const N120 = "{http://www.opengis.net/kml/2.2}name";
-const N121 = "{http://www.opengis.net/kml/2.2}visibility";
-const N122 = "{http://www.opengis.net/kml/2.2}open";
-const N123 = "{http://www.w3.org/2005/Atom}author";
-const N124 = "{http://www.w3.org/2005/Atom}link";
-const N125 = "{http://www.opengis.net/kml/2.2}address";
-const N126 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails";
-const N127 = "{http://www.opengis.net/kml/2.2}phoneNumber";
-const N128 = "{http://www.opengis.net/kml/2.2}Snippet";
-const N129 = "{http://www.opengis.net/kml/2.2}snippet";
-const N130 = "{http://www.opengis.net/kml/2.2}description";
-const N131 = "{http://www.opengis.net/kml/2.2}styleUrl";
-const N132 = "{http://www.opengis.net/kml/2.2}Metadata";
-const N133 = "{http://www.opengis.net/kml/2.2}ExtendedData";
-const N134 = "{http://www.google.com/kml/ext/2.2}balloonVisibility";
-const N135 = "{http://www.google.com/kml/ext/2.2}rank";
-const N136 = "{http://www.opengis.net/kml/2.2}Schema";
-const N137 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}FirmName";
-const N138 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department";
-const N139 = "{http://www.google.com/kml/ext/2.2}flyToMode";
-const N140 = "{http://www.opengis.net/kml/2.2}drawOrder";
-const N141 = "{http://www.opengis.net/kml/2.2}refreshMode";
-const N142 = "{http://www.opengis.net/kml/2.2}refreshInterval";
-const N143 = "{http://www.opengis.net/kml/2.2}viewRefreshMode";
-const N144 = "{http://www.opengis.net/kml/2.2}viewRefreshTime";
-const N145 = "{http://www.opengis.net/kml/2.2}viewBoundScale";
-const N146 = "{http://www.opengis.net/kml/2.2}viewFormat";
-const N147 = "{http://www.opengis.net/kml/2.2}httpQuery";
-const N148 = "{http://www.opengis.net/kml/2.2}colorMode";
-const N149 = "{http://www.google.com/kml/ext/2.2}labelVisibility";
-const N150 = "{http://www.opengis.net/kml/2.2}scale";
-const N151 = "{http://www.opengis.net/kml/2.2}LinkType";
-const N152 = "{http://www.opengis.net/kml/2.2}hotSpot";
-const N153 = "{http://www.opengis.net/kml/2.2}tileSize";
-const N154 = "{http://www.opengis.net/kml/2.2}maxWidth";
-const N155 = "{http://www.opengis.net/kml/2.2}maxHeight";
-const N156 = "{http://www.opengis.net/kml/2.2}gridOrigin";
-const N157 = "{http://www.opengis.net/kml/2.2}state";
-const N158 = "{http://www.opengis.net/kml/2.2}NetworkLinkControl";
-const N159 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserName";
-const N160 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserIdentifier";
-const N161 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName";
-const N162 = "{http://www.opengis.net/kml/2.2}north";
-const N163 = "{http://www.opengis.net/kml/2.2}south";
-const N164 = "{http://www.opengis.net/kml/2.2}east";
-const N165 = "{http://www.opengis.net/kml/2.2}west";
-const N166 = "{http://www.opengis.net/kml/2.2}minAltitude";
-const N167 = "{http://www.opengis.net/kml/2.2}maxAltitude";
-const N168 = "{http://www.opengis.net/kml/2.2}rotation";
-const N169 = "{http://www.opengis.net/kml/2.2}coordinates";
-const N170 = "{http://www.google.com/kml/ext/2.2}altitudeOffset";
-const N171 = "{http://www.google.com/kml/ext/2.2}drawOrder";
-const N172 = "{http://www.opengis.net/kml/2.2}extrude";
-const N173 = "{http://www.opengis.net/kml/2.2}tessellate";
-const N174 = "{http://www.opengis.net/kml/2.2}width";
-const N175 = "{http://www.google.com/kml/ext/2.2}outerColor";
-const N176 = "{http://www.google.com/kml/ext/2.2}outerWidth";
-const N177 = "{http://www.google.com/kml/ext/2.2}physicalWidth";
-const N178 = "{http://www.opengis.net/kml/2.2}listItemType";
-const N179 = "{http://www.opengis.net/kml/2.2}maxSnippetLines";
-const N180 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LocalityName";
-const N181 = "{http://www.opengis.net/kml/2.2}minLodPixels";
-const N182 = "{http://www.opengis.net/kml/2.2}maxLodPixels";
-const N183 = "{http://www.opengis.net/kml/2.2}minFadeExtent";
-const N184 = "{http://www.opengis.net/kml/2.2}maxFadeExtent";
-const N185 = "{http://www.opengis.net/kml/2.2}range";
-const N186 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopName";
-const N187 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopNumber";
-const N188 = "{http://www.google.com/kml/ext/2.2}interpolate";
-const N189 = "{http://www.opengis.net/kml/2.2}refreshVisibility";
-const N190 = "{http://www.opengis.net/kml/2.2}flyToView";
-const N191 = "{http://www.opengis.net/kml/2.2}minRefreshPeriod";
-const N192 = "{http://www.opengis.net/kml/2.2}maxSessionLength";
-const N193 = "{http://www.opengis.net/kml/2.2}cookie";
-const N194 = "{http://www.opengis.net/kml/2.2}message";
-const N195 = "{http://www.opengis.net/kml/2.2}linkName";
-const N196 = "{http://www.opengis.net/kml/2.2}linkDescription";
-const N197 = "{http://www.opengis.net/kml/2.2}linkSnippet";
-const N198 = "{http://www.opengis.net/kml/2.2}expires";
-const N199 = "{http://www.opengis.net/kml/2.2}key";
-const N200 = "{http://www.opengis.net/kml/2.2}shape";
-const N201 = "{http://www.opengis.net/kml/2.2}outerBoundaryIs";
-const N202 = "{http://www.opengis.net/kml/2.2}innerBoundaryIs";
-const N203 = "{http://www.opengis.net/kml/2.2}fill";
-const N204 = "{http://www.opengis.net/kml/2.2}outline";
-const N205 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumber";
-const N206 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumberExtension";
-const N207 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTown";
-const N208 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownName";
-const N209 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownSuffix";
-const N210 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteName";
-const N211 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteNumber";
-const N212 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumber";
-const N213 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberPrefix";
-const N214 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberSuffix";
-const N215 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberExtension";
-const N216 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm";
-const N217 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeName";
-const N218 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeNumber";
-const N219 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseName";
-const N220 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseLocation";
-const N221 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber";
-const N222 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRange";
-const N223 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix";
-const N224 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix";
-const N225 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremise";
-const N226 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeFrom";
-const N227 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeTo";
-const N228 = "{http://www.opengis.net/kml/2.2}x";
-const N229 = "{http://www.opengis.net/kml/2.2}y";
-const N230 = "{http://www.opengis.net/kml/2.2}z";
-const N231 = "{http://www.opengis.net/kml/2.2}SimpleField";
-const N232 = "{http://www.google.com/kml/ext/2.2}SimpleArrayField";
-const N233 = "{http://www.opengis.net/kml/2.2}SimpleData";
-const N234 = "{http://www.google.com/kml/ext/2.2}SimpleArrayData";
-const N235 = "{http://www.opengis.net/kml/2.2}overlayXY";
-const N236 = "{http://www.opengis.net/kml/2.2}screenXY";
-const N237 = "{http://www.opengis.net/kml/2.2}rotationXY";
-const N238 = "{http://www.opengis.net/kml/2.2}size";
-const N239 = "{http://www.google.com/kml/ext/2.2}value";
-const N240 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseName";
-const N241 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseLocation";
-const N242 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumber";
-const N243 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberPrefix";
-const N244 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberSuffix";
-const N245 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber";
-const N246 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberRange";
-const N247 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix";
-const N248 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix";
-const N249 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePreDirection";
-const N250 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareLeadingType";
-const N251 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareName";
-const N252 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareTrailingType";
-const N253 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePostDirection";
-const N254 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentThoroughfare";
-const N255 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberFrom";
-const N256 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberTo";
-const N257 = "{http://www.opengis.net/kml/2.2}begin";
-const N258 = "{http://www.opengis.net/kml/2.2}end";
-const N259 = "{http://www.opengis.net/kml/2.2}when";
-const N260 = "{http://www.google.com/kml/ext/2.2}playMode";
-const N261 = "{http://www.google.com/kml/ext/2.2}coord";
-const N262 = "{http://www.google.com/kml/ext/2.2}angles";
-const N263 = "{http://www.opengis.net/kml/2.2}Create";
-const N264 = "{http://www.opengis.net/kml/2.2}Delete";
-const N265 = "{http://www.opengis.net/kml/2.2}Change";
-const N266 = "{http://www.google.com/kml/ext/2.2}option";
-const N267 = "{http://www.opengis.net/kml/2.2}leftFov";
-const N268 = "{http://www.opengis.net/kml/2.2}rightFov";
-const N269 = "{http://www.opengis.net/kml/2.2}bottomFov";
-const N270 = "{http://www.opengis.net/kml/2.2}topFov";
-const N271 = "{http://www.opengis.net/kml/2.2}near";
-const N272 = "{http://www.google.com/kml/ext/2.2}AbstractTourPrimitive";
-const N273 = "{http://www.opengis.net/kml/2.2}kml";
-const N274 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}xAL";
+const N45 = "{http://www.google.com/kml/ext/2.2}fovy";
+const N46 = "{http://www.google.com/kml/ext/2.2}horizFov";
+const N47 = "{http://www.google.com/kml/ext/2.2}TimeStamp";
+const N48 = "{http://www.google.com/kml/ext/2.2}TimeSpan";
+const N49 = "{http://www.google.com/kml/ext/2.2}ViewerOptions";
+const N50 = "{http://www.opengis.net/kml/2.2}longitude";
+const N51 = "{http://www.opengis.net/kml/2.2}latitude";
+const N52 = "{http://www.opengis.net/kml/2.2}altitude";
+const N53 = "{http://www.opengis.net/kml/2.2}heading";
+const N54 = "{http://www.opengis.net/kml/2.2}tilt";
+const N55 = "{http://www.opengis.net/kml/2.2}roll";
+const N56 = "{http://www.opengis.net/kml/2.2}altitudeMode";
+const N57 = "{http://www.google.com/kml/ext/2.2}altitudeMode";
+const N58 = "{http://www.opengis.net/kml/2.2}LookAt";
+const N59 = "{http://www.opengis.net/kml/2.2}Camera";
+const N60 = "{http://www.opengis.net/kml/2.2}SchemaData";
+const N61 = "{http://www.opengis.net/kml/2.2}Data";
+const N62 = "{http://www.opengis.net/kml/2.2}Document";
+const N63 = "{http://www.opengis.net/kml/2.2}Folder";
+const N64 = "{http://www.opengis.net/kml/2.2}Placemark";
+const N65 = "{http://www.opengis.net/kml/2.2}NetworkLink";
+const N66 = "{http://www.opengis.net/kml/2.2}Region";
+const N67 = "{http://www.opengis.net/kml/2.2}LatLonAltBox";
+const N68 = "{http://www.opengis.net/kml/2.2}Lod";
+const N69 = "{http://www.opengis.net/kml/2.2}Icon";
+const N70 = "{http://www.opengis.net/kml/2.2}Link";
+const N71 = "{http://www.opengis.net/kml/2.2}Url";
+const N72 = "{http://www.opengis.net/kml/2.2}MultiGeometry";
+const N73 = "{http://www.opengis.net/kml/2.2}Point";
+const N74 = "{http://www.opengis.net/kml/2.2}LineString";
+const N75 = "{http://www.opengis.net/kml/2.2}Polygon";
+const N76 = "{http://www.opengis.net/kml/2.2}Model";
+const N77 = "{http://www.opengis.net/kml/2.2}Location";
+const N78 = "{http://www.opengis.net/kml/2.2}Orientation";
+const N79 = "{http://www.opengis.net/kml/2.2}Scale";
+const N80 = "{http://www.opengis.net/kml/2.2}ResourceMap";
+const N81 = "{http://www.opengis.net/kml/2.2}Alias";
+const N82 = "{http://www.opengis.net/kml/2.2}GroundOverlay";
+const N83 = "{http://www.opengis.net/kml/2.2}LatLonBox";
+const N84 = "{http://www.opengis.net/kml/2.2}ScreenOverlay";
+const N85 = "{http://www.opengis.net/kml/2.2}PhotoOverlay";
+const N86 = "{http://www.opengis.net/kml/2.2}ViewVolume";
+const N87 = "{http://www.opengis.net/kml/2.2}ImagePyramid";
+const N88 = "{http://www.opengis.net/kml/2.2}Style";
+const N89 = "{http://www.opengis.net/kml/2.2}StyleMap";
+const N90 = "{http://www.opengis.net/kml/2.2}Pair";
+const N91 = "{http://www.opengis.net/kml/2.2}IconStyle";
+const N92 = "{http://www.opengis.net/kml/2.2}LabelStyle";
+const N93 = "{http://www.opengis.net/kml/2.2}LineStyle";
+const N94 = "{http://www.opengis.net/kml/2.2}PolyStyle";
+const N95 = "{http://www.opengis.net/kml/2.2}BalloonStyle";
+const N96 = "{http://www.opengis.net/kml/2.2}ListStyle";
+const N97 = "{http://www.opengis.net/kml/2.2}ItemIcon";
+const N98 = "{http://www.opengis.net/kml/2.2}TimeStamp";
+const N99 = "{http://www.opengis.net/kml/2.2}TimeSpan";
+const N100 = "{http://www.google.com/kml/ext/2.2}AnimatedUpdate";
+const N101 = "{http://www.google.com/kml/ext/2.2}FlyTo";
+const N102 = "{http://www.google.com/kml/ext/2.2}Playlist";
+const N103 = "{http://www.google.com/kml/ext/2.2}SoundCue";
+const N104 = "{http://www.google.com/kml/ext/2.2}Tour";
+const N105 = "{http://www.google.com/kml/ext/2.2}TourControl";
+const N106 = "{http://www.google.com/kml/ext/2.2}Wait";
+const N107 = "{http://www.google.com/kml/ext/2.2}LatLonQuad";
+const N108 = "{http://www.google.com/kml/ext/2.2}Track";
+const N109 = "{http://www.google.com/kml/ext/2.2}MultiTrack";
+const N110 = "{http://www.opengis.net/kml/2.2}displayName";
+const N111 = "{http://www.opengis.net/kml/2.2}value";
+const N112 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DepartmentName";
+const N113 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStop";
+const N114 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityName";
+const N115 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocalityNumber";
+const N116 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBox";
+const N117 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUser";
+const N118 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRoute";
+const N119 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Premise";
+const N120 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentLocality";
+const N121 = "{http://www.opengis.net/kml/2.2}name";
+const N122 = "{http://www.opengis.net/kml/2.2}visibility";
+const N123 = "{http://www.opengis.net/kml/2.2}open";
+const N124 = "{http://www.w3.org/2005/Atom}author";
+const N125 = "{http://www.w3.org/2005/Atom}link";
+const N126 = "{http://www.opengis.net/kml/2.2}address";
+const N127 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}AddressDetails";
+const N128 = "{http://www.opengis.net/kml/2.2}phoneNumber";
+const N129 = "{http://www.opengis.net/kml/2.2}Snippet";
+const N130 = "{http://www.opengis.net/kml/2.2}snippet";
+const N131 = "{http://www.opengis.net/kml/2.2}description";
+const N132 = "{http://www.opengis.net/kml/2.2}styleUrl";
+const N133 = "{http://www.opengis.net/kml/2.2}Metadata";
+const N134 = "{http://www.opengis.net/kml/2.2}ExtendedData";
+const N135 = "{http://www.google.com/kml/ext/2.2}balloonVisibility";
+const N136 = "{http://www.google.com/kml/ext/2.2}rank";
+const N137 = "{http://www.opengis.net/kml/2.2}Schema";
+const N138 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}FirmName";
+const N139 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Department";
+const N140 = "{http://www.google.com/kml/ext/2.2}flyToMode";
+const N141 = "{http://www.opengis.net/kml/2.2}drawOrder";
+const N142 = "{http://www.opengis.net/kml/2.2}refreshMode";
+const N143 = "{http://www.opengis.net/kml/2.2}refreshInterval";
+const N144 = "{http://www.opengis.net/kml/2.2}viewRefreshMode";
+const N145 = "{http://www.opengis.net/kml/2.2}viewRefreshTime";
+const N146 = "{http://www.opengis.net/kml/2.2}viewBoundScale";
+const N147 = "{http://www.opengis.net/kml/2.2}viewFormat";
+const N148 = "{http://www.opengis.net/kml/2.2}httpQuery";
+const N149 = "{http://www.opengis.net/kml/2.2}colorMode";
+const N150 = "{http://www.google.com/kml/ext/2.2}labelVisibility";
+const N151 = "{http://www.opengis.net/kml/2.2}scale";
+const N152 = "{http://www.opengis.net/kml/2.2}LinkType";
+const N153 = "{http://www.opengis.net/kml/2.2}hotSpot";
+const N154 = "{http://www.opengis.net/kml/2.2}tileSize";
+const N155 = "{http://www.opengis.net/kml/2.2}maxWidth";
+const N156 = "{http://www.opengis.net/kml/2.2}maxHeight";
+const N157 = "{http://www.opengis.net/kml/2.2}gridOrigin";
+const N158 = "{http://www.opengis.net/kml/2.2}state";
+const N159 = "{http://www.opengis.net/kml/2.2}NetworkLinkControl";
+const N160 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserName";
+const N161 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LargeMailUserIdentifier";
+const N162 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}BuildingName";
+const N163 = "{http://www.opengis.net/kml/2.2}north";
+const N164 = "{http://www.opengis.net/kml/2.2}south";
+const N165 = "{http://www.opengis.net/kml/2.2}east";
+const N166 = "{http://www.opengis.net/kml/2.2}west";
+const N167 = "{http://www.opengis.net/kml/2.2}minAltitude";
+const N168 = "{http://www.opengis.net/kml/2.2}maxAltitude";
+const N169 = "{http://www.opengis.net/kml/2.2}rotation";
+const N170 = "{http://www.opengis.net/kml/2.2}coordinates";
+const N171 = "{http://www.google.com/kml/ext/2.2}altitudeOffset";
+const N172 = "{http://www.google.com/kml/ext/2.2}drawOrder";
+const N173 = "{http://www.opengis.net/kml/2.2}extrude";
+const N174 = "{http://www.opengis.net/kml/2.2}tessellate";
+const N175 = "{http://www.opengis.net/kml/2.2}width";
+const N176 = "{http://www.google.com/kml/ext/2.2}outerColor";
+const N177 = "{http://www.google.com/kml/ext/2.2}outerWidth";
+const N178 = "{http://www.google.com/kml/ext/2.2}physicalWidth";
+const N179 = "{http://www.opengis.net/kml/2.2}listItemType";
+const N180 = "{http://www.opengis.net/kml/2.2}maxSnippetLines";
+const N181 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}LocalityName";
+const N182 = "{http://www.opengis.net/kml/2.2}minLodPixels";
+const N183 = "{http://www.opengis.net/kml/2.2}maxLodPixels";
+const N184 = "{http://www.opengis.net/kml/2.2}minFadeExtent";
+const N185 = "{http://www.opengis.net/kml/2.2}maxFadeExtent";
+const N186 = "{http://www.opengis.net/kml/2.2}range";
+const N187 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopName";
+const N188 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}MailStopNumber";
+const N189 = "{http://www.google.com/kml/ext/2.2}interpolate";
+const N190 = "{http://www.opengis.net/kml/2.2}refreshVisibility";
+const N191 = "{http://www.opengis.net/kml/2.2}flyToView";
+const N192 = "{http://www.opengis.net/kml/2.2}minRefreshPeriod";
+const N193 = "{http://www.opengis.net/kml/2.2}maxSessionLength";
+const N194 = "{http://www.opengis.net/kml/2.2}cookie";
+const N195 = "{http://www.opengis.net/kml/2.2}message";
+const N196 = "{http://www.opengis.net/kml/2.2}linkName";
+const N197 = "{http://www.opengis.net/kml/2.2}linkDescription";
+const N198 = "{http://www.opengis.net/kml/2.2}linkSnippet";
+const N199 = "{http://www.opengis.net/kml/2.2}expires";
+const N200 = "{http://www.opengis.net/kml/2.2}key";
+const N201 = "{http://www.opengis.net/kml/2.2}shape";
+const N202 = "{http://www.opengis.net/kml/2.2}outerBoundaryIs";
+const N203 = "{http://www.opengis.net/kml/2.2}innerBoundaryIs";
+const N204 = "{http://www.opengis.net/kml/2.2}fill";
+const N205 = "{http://www.opengis.net/kml/2.2}outline";
+const N206 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumber";
+const N207 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalCodeNumberExtension";
+const N208 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTown";
+const N209 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownName";
+const N210 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostTownSuffix";
+const N211 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteName";
+const N212 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostalRouteNumber";
+const N213 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumber";
+const N214 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberPrefix";
+const N215 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberSuffix";
+const N216 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostBoxNumberExtension";
+const N217 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}Firm";
+const N218 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeName";
+const N219 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PostOfficeNumber";
+const N220 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseName";
+const N221 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseLocation";
+const N222 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumber";
+const N223 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRange";
+const N224 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberPrefix";
+const N225 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberSuffix";
+const N226 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremise";
+const N227 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeFrom";
+const N228 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}PremiseNumberRangeTo";
+const N229 = "{http://www.opengis.net/kml/2.2}x";
+const N230 = "{http://www.opengis.net/kml/2.2}y";
+const N231 = "{http://www.opengis.net/kml/2.2}z";
+const N232 = "{http://www.opengis.net/kml/2.2}SimpleField";
+const N233 = "{http://www.google.com/kml/ext/2.2}SimpleArrayField";
+const N234 = "{http://www.opengis.net/kml/2.2}SimpleData";
+const N235 = "{http://www.google.com/kml/ext/2.2}SimpleArrayData";
+const N236 = "{http://www.opengis.net/kml/2.2}overlayXY";
+const N237 = "{http://www.opengis.net/kml/2.2}screenXY";
+const N238 = "{http://www.opengis.net/kml/2.2}rotationXY";
+const N239 = "{http://www.opengis.net/kml/2.2}size";
+const N240 = "{http://www.google.com/kml/ext/2.2}value";
+const N241 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseName";
+const N242 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseLocation";
+const N243 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumber";
+const N244 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberPrefix";
+const N245 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}SubPremiseNumberSuffix";
+const N246 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumber";
+const N247 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberRange";
+const N248 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberPrefix";
+const N249 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberSuffix";
+const N250 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePreDirection";
+const N251 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareLeadingType";
+const N252 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareName";
+const N253 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareTrailingType";
+const N254 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfarePostDirection";
+const N255 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}DependentThoroughfare";
+const N256 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberFrom";
+const N257 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}ThoroughfareNumberTo";
+const N258 = "{http://www.opengis.net/kml/2.2}begin";
+const N259 = "{http://www.opengis.net/kml/2.2}end";
+const N260 = "{http://www.opengis.net/kml/2.2}when";
+const N261 = "{http://www.google.com/kml/ext/2.2}playMode";
+const N262 = "{http://www.google.com/kml/ext/2.2}coord";
+const N263 = "{http://www.google.com/kml/ext/2.2}angles";
+const N264 = "{http://www.opengis.net/kml/2.2}Create";
+const N265 = "{http://www.opengis.net/kml/2.2}Delete";
+const N266 = "{http://www.opengis.net/kml/2.2}Change";
+const N267 = "{http://www.google.com/kml/ext/2.2}option";
+const N268 = "{http://www.opengis.net/kml/2.2}leftFov";
+const N269 = "{http://www.opengis.net/kml/2.2}rightFov";
+const N270 = "{http://www.opengis.net/kml/2.2}bottomFov";
+const N271 = "{http://www.opengis.net/kml/2.2}topFov";
+const N272 = "{http://www.opengis.net/kml/2.2}near";
+const N273 = "{http://www.google.com/kml/ext/2.2}AbstractTourPrimitive";
+const N274 = "{http://www.opengis.net/kml/2.2}kml";
+const N275 = "{urn:oasis:names:tc:ciq:xsdschema:xAL:2.0}xAL";
 
 function readAbstractTourPrimitive(
   element: XmlElement,
@@ -3359,31 +3360,33 @@ function readCamera(
 ): $kml22_gx.Camera {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N45, N46, N47, N48, N49, N50, N51, N52, N53, N54, N55, N56], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N45, N46, N47, N48, N49, N50, N51, N52, N53, N54, N55, N56, N57], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(many(children, path, N45, scalarElement(orAbsent(scalarNumber)), options));
-  const v3 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(children, path, { [N46]: readTimeStampElement, [N47]: readTimeSpanElement, [N48]: readViewerOptions }, options);
-  const v4 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N45, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = present(many(children, path, N46, scalarElement(orAbsent(scalarNumber)), options));
+  const v4 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(children, path, { [N47]: readTimeStampElement, [N48]: readTimeSpanElement, [N49]: readViewerOptions }, options);
   const v5 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
   const v7 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
   const v8 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
   const v9 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
-  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v10 = one(children, path, N55, scalarElement(orAbsent(scalarNumber)), options);
+  const v11 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
   return defined({
     id: v0,
     targetId: v1,
-    horizFov: filled(v2),
-    AbstractViewObjectExtensionGroup: filled(v3),
-    longitude: v4,
-    latitude: v5,
-    altitude: v6,
-    heading: v7,
-    tilt: v8,
-    roll: v9,
-    altitudeModeGroup: v10,
+    fovy: v2,
+    horizFov: filled(v3),
+    AbstractViewObjectExtensionGroup: filled(v4),
+    longitude: v5,
+    latitude: v6,
+    altitude: v7,
+    heading: v8,
+    tilt: v9,
+    roll: v10,
+    altitudeModeGroup: v11,
     kind: "Camera",
   });
 }
@@ -3396,6 +3399,9 @@ function writeCamera(value: $kml22_gx.Camera, name: string): XmlElement {
   }
   if (value.targetId !== undefined) {
     attributes["targetId"] = String(value.targetId);
+  }
+  if (value.fovy !== undefined) {
+    children.push(createElement("gx:fovy", {}, textNodes(numberText(value.fovy))));
   }
   if (value.horizFov !== undefined) {
     for (const item of value.horizFov) {
@@ -3459,9 +3465,9 @@ function readChange(
 ): $kml22_gx.Change {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N57, N58, N59, N60, N61, N62, N63, N64, N65, N66, N67, N68, N69, N70, N71, N72, N73, N44, N74, N75, N76, N77, N78, N79, N80, N81, N82, N83, N84, N85, N86, N87, N88, N89, N90, N91, N92, N93, N94, N95, N96, N97, N98, N99, N100, N101, N102, N103, N46, N47, N104, N105, N106, N107, N108, N48], [], false, options);
+    reportUnread(element, children, path, scope, [N58, N59, N60, N61, N62, N63, N64, N65, N66, N67, N68, N69, N70, N71, N72, N73, N74, N44, N75, N76, N77, N78, N79, N80, N81, N82, N83, N84, N85, N86, N87, N88, N89, N90, N91, N92, N93, N94, N95, N96, N97, N98, N99, N100, N101, N102, N103, N104, N47, N48, N105, N106, N107, N108, N109, N49], [], false, options);
   }
-  const v0 = choice<$kml22_gx.LookAt | $kml22_gx.Camera | $kml22_gx.SchemaData | $kml22_gx.Data | $kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.Region | $kml22_gx.LatLonAltBox | $kml22_gx.Lod | $kml22_gx.Icon | $kml22_gx.LinkElement | $kml22_gx.Url | $kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Location | $kml22_gx.Orientation | $kml22_gx.ScaleElement | $kml22_gx.ResourceMap | $kml22_gx.Alias | $kml22_gx.GroundOverlay | $kml22_gx.LatLonBox | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.ViewVolume | $kml22_gx.ImagePyramid | $kml22_gx.Style | $kml22_gx.StyleMap | $kml22_gx.Pair | $kml22_gx.IconStyle | $kml22_gx.LabelStyle | $kml22_gx.LineStyle | $kml22_gx.PolyStyle | $kml22_gx.BalloonStyle | $kml22_gx.ListStyle | $kml22_gx.ItemIcon | $kml22_gx.TimeStamp | $kml22_gx.TimeSpan | $kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.Playlist | $kml22_gx.SoundCue | $kml22_gx.Tour | $kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.TourControl | $kml22_gx.Wait | $kml22_gx.LatLonQuad | $kml22_gx.Track | $kml22_gx.MultiTrack | $kml22_gx.ViewerOptions>(children, path, { [N57]: readLookAt, [N58]: readCamera, [N59]: readSchemaData, [N60]: readData, [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N65]: readRegion, [N66]: readLatLonAltBox, [N67]: readLod, [N68]: readIcon, [N69]: readLinkElement, [N70]: readUrl, [N71]: readMultiGeometry, [N72]: readPoint, [N73]: readLineString, [N44]: readLinearRing, [N74]: readPolygon, [N75]: readModel, [N76]: readLocation, [N77]: readOrientation, [N78]: readScaleElement, [N79]: readResourceMap, [N80]: readAlias, [N81]: readGroundOverlay, [N82]: readLatLonBox, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N85]: readViewVolume, [N86]: readImagePyramid, [N87]: readStyle, [N88]: readStyleMap, [N89]: readPair, [N90]: readIconStyle, [N91]: readLabelStyle, [N92]: readLineStyle, [N93]: readPolyStyle, [N94]: readBalloonStyle, [N95]: readListStyle, [N96]: readItemIcon, [N97]: readTimeStamp, [N98]: readTimeSpan, [N99]: readAnimatedUpdate, [N100]: readFlyTo, [N101]: readPlaylist, [N102]: readSoundCue, [N103]: readTour, [N46]: readTimeStampElement, [N47]: readTimeSpanElement, [N104]: readTourControl, [N105]: readWait, [N106]: readLatLonQuad, [N107]: readTrack, [N108]: readMultiTrack, [N48]: readViewerOptions }, options);
+  const v0 = choice<$kml22_gx.LookAt | $kml22_gx.Camera | $kml22_gx.SchemaData | $kml22_gx.Data | $kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.Region | $kml22_gx.LatLonAltBox | $kml22_gx.Lod | $kml22_gx.Icon | $kml22_gx.LinkElement | $kml22_gx.Url | $kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Location | $kml22_gx.Orientation | $kml22_gx.ScaleElement | $kml22_gx.ResourceMap | $kml22_gx.Alias | $kml22_gx.GroundOverlay | $kml22_gx.LatLonBox | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.ViewVolume | $kml22_gx.ImagePyramid | $kml22_gx.Style | $kml22_gx.StyleMap | $kml22_gx.Pair | $kml22_gx.IconStyle | $kml22_gx.LabelStyle | $kml22_gx.LineStyle | $kml22_gx.PolyStyle | $kml22_gx.BalloonStyle | $kml22_gx.ListStyle | $kml22_gx.ItemIcon | $kml22_gx.TimeStamp | $kml22_gx.TimeSpan | $kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.Playlist | $kml22_gx.SoundCue | $kml22_gx.Tour | $kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.TourControl | $kml22_gx.Wait | $kml22_gx.LatLonQuad | $kml22_gx.Track | $kml22_gx.MultiTrack | $kml22_gx.ViewerOptions>(children, path, { [N58]: readLookAt, [N59]: readCamera, [N60]: readSchemaData, [N61]: readData, [N62]: readDocument, [N63]: readFolder, [N64]: readPlacemark, [N65]: readNetworkLink, [N66]: readRegion, [N67]: readLatLonAltBox, [N68]: readLod, [N69]: readIcon, [N70]: readLinkElement, [N71]: readUrl, [N72]: readMultiGeometry, [N73]: readPoint, [N74]: readLineString, [N44]: readLinearRing, [N75]: readPolygon, [N76]: readModel, [N77]: readLocation, [N78]: readOrientation, [N79]: readScaleElement, [N80]: readResourceMap, [N81]: readAlias, [N82]: readGroundOverlay, [N83]: readLatLonBox, [N84]: readScreenOverlay, [N85]: readPhotoOverlay, [N86]: readViewVolume, [N87]: readImagePyramid, [N88]: readStyle, [N89]: readStyleMap, [N90]: readPair, [N91]: readIconStyle, [N92]: readLabelStyle, [N93]: readLineStyle, [N94]: readPolyStyle, [N95]: readBalloonStyle, [N96]: readListStyle, [N97]: readItemIcon, [N98]: readTimeStamp, [N99]: readTimeSpan, [N100]: readAnimatedUpdate, [N101]: readFlyTo, [N102]: readPlaylist, [N103]: readSoundCue, [N104]: readTour, [N47]: readTimeStampElement, [N48]: readTimeSpanElement, [N105]: readTourControl, [N106]: readWait, [N107]: readLatLonQuad, [N108]: readTrack, [N109]: readMultiTrack, [N49]: readViewerOptions }, options);
   return defined({
     AbstractObjectGroup: filled(v0),
     kind: "Change",
@@ -3696,9 +3702,9 @@ function readCreate(
 ): $kml22_gx.Create {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N61, N62], [], false, options);
+    reportUnread(element, children, path, scope, [N62, N63], [], false, options);
   }
-  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder>(children, path, { [N61]: readDocument, [N62]: readFolder }, options);
+  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder>(children, path, { [N62]: readDocument, [N63]: readFolder }, options);
   return defined({
     AbstractContainerGroup: filled(v0),
     kind: "Create",
@@ -3731,13 +3737,13 @@ function readData(
 ): $kml22_gx.Data {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N109, N110], ["id", "targetId", "name"], false, options);
+    reportUnread(element, children, path, scope, [N110, N111], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = one(children, path, N109, scalarElement(scalarString), options);
-  const v4 = required(one(children, path, N110, scalarElement(scalarString), options, true), path + "/value");
+  const v3 = one(children, path, N110, scalarElement(scalarString), options);
+  const v4 = required(one(children, path, N111, scalarElement(scalarString), options, true), path + "/value");
   return defined({
     id: v0,
     targetId: v1,
@@ -3775,13 +3781,13 @@ function readDataType(
 ): $kml22_gx.DataType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N109, N110], ["id", "targetId", "name"], false, options);
+    reportUnread(element, children, path, scope, [N110, N111], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = one(children, path, N109, scalarElement(scalarString), options);
-  const v4 = required(one(children, path, N110, scalarElement(scalarString), options, true), path + "/value");
+  const v3 = one(children, path, N110, scalarElement(scalarString), options);
+  const v4 = required(one(children, path, N111, scalarElement(scalarString), options, true), path + "/value");
   return defined({
     id: v0,
     targetId: v1,
@@ -3818,9 +3824,9 @@ function readDelete(
 ): $kml22_gx.Delete {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N61, N62, N63, N64, N81, N83, N84, N103], [], false, options);
+    reportUnread(element, children, path, scope, [N62, N63, N64, N65, N82, N84, N85, N104], [], false, options);
   }
-  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  const v0 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N62]: readDocument, [N63]: readFolder, [N64]: readPlacemark, [N65]: readNetworkLink, [N82]: readGroundOverlay, [N84]: readScreenOverlay, [N85]: readPhotoOverlay, [N104]: readTour }, options);
   return defined({
     AbstractFeatureGroup: filled(v0),
     kind: "Delete",
@@ -3877,10 +3883,10 @@ function readDepartment(
   }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = many(children, path, N7, readAddressLine, options);
-  const v3 = many(children, path, N111, readDepartmentDepartmentName, options);
-  const v4 = one(children, path, N112, readMailStopType, options);
+  const v3 = many(children, path, N112, readDepartmentDepartmentName, options);
+  const v4 = one(children, path, N113, readMailStopType, options);
   const v5 = one(children, path, N23, readPostalCode, options);
-  const v6 = rawChildren(element, children, scope, [N7, N111, N112, N23], true);
+  const v6 = rawChildren(element, children, scope, [N7, N112, N113, N23], true);
   return defined({
     kind: "Department",
     Type: v1,
@@ -3980,17 +3986,17 @@ function readDependentLocalityType(
   const v2 = attribute(element, "Connector", path, scalarString, options);
   const v3 = attribute(element, "Indicator", path, scalarString, options);
   const v4 = many(children, path, N7, readAddressLine, options);
-  const v5 = many(children, path, N113, readDependentLocalityTypeDependentLocalityName, options);
-  const v6 = one(children, path, N114, readDependentLocalityTypeDependentLocalityNumber, options);
-  const v7 = one(children, path, N115, readPostBox, options);
-  const v8 = one(children, path, N116, readLargeMailUserType, options);
+  const v5 = many(children, path, N114, readDependentLocalityTypeDependentLocalityName, options);
+  const v6 = one(children, path, N115, readDependentLocalityTypeDependentLocalityNumber, options);
+  const v7 = one(children, path, N116, readPostBox, options);
+  const v8 = one(children, path, N117, readLargeMailUserType, options);
   const v9 = one(children, path, N22, readPostOffice, options);
-  const v10 = one(children, path, N117, readPostalRouteType, options);
+  const v10 = one(children, path, N118, readPostalRouteType, options);
   const v11 = one(children, path, N6, readThoroughfare, options);
-  const v12 = one(children, path, N118, readPremise, options);
-  const v13 = one(children, path, N119, readDependentLocalityType, options);
+  const v12 = one(children, path, N119, readPremise, options);
+  const v13 = one(children, path, N120, readDependentLocalityType, options);
   const v14 = one(children, path, N23, readPostalCode, options);
-  const v15 = rawChildren(element, children, scope, [N7, N113, N114, N115, N116, N22, N117, N6, N118, N119, N23], true);
+  const v15 = rawChildren(element, children, scope, [N7, N114, N115, N116, N117, N22, N118, N6, N119, N120, N23], true);
   return defined({
     Type: v0,
     UsageType: v1,
@@ -4159,31 +4165,31 @@ function readDocument(
 ): $kml22_gx.Document {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N136, N61, N62, N63, N64, N81, N83, N84, N103], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N137, N62, N63, N64, N65, N82, N84, N85, N104], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
-  const v21 = many(children, path, N136, readSchemaType, options);
-  const v22 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
+  const v21 = many(children, path, N137, readSchemaType, options);
+  const v22 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N62]: readDocument, [N63]: readFolder, [N64]: readPlacemark, [N65]: readNetworkLink, [N82]: readGroundOverlay, [N84]: readScreenOverlay, [N85]: readPhotoOverlay, [N104]: readTour }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -4410,9 +4416,9 @@ function readExtendedData(
   if (options.onReport !== undefined) {
     reportUnread(element, children, path, scope, "any", [], true, options);
   }
-  const v0 = many(children, path, N60, readDataType, options);
-  const v1 = many(children, path, N59, readSchemaDataType, options);
-  const v2 = rawChildren(element, children, scope, [N60, N59], true);
+  const v0 = many(children, path, N61, readDataType, options);
+  const v1 = many(children, path, N60, readSchemaDataType, options);
+  const v2 = rawChildren(element, children, scope, [N61, N60], true);
   return defined({
     Data: filled(v0),
     SchemaData: filled(v1),
@@ -4450,9 +4456,9 @@ function readExtendedDataType(
   if (options.onReport !== undefined) {
     reportUnread(element, children, path, scope, "any", [], true, options);
   }
-  const v0 = many(children, path, N60, readDataType, options);
-  const v1 = many(children, path, N59, readSchemaDataType, options);
-  const v2 = rawChildren(element, children, scope, [N60, N59], true);
+  const v0 = many(children, path, N61, readDataType, options);
+  const v1 = many(children, path, N60, readSchemaDataType, options);
+  const v2 = rawChildren(element, children, scope, [N61, N60], true);
   return defined({
     Data: filled(v0),
     SchemaData: filled(v1),
@@ -4493,11 +4499,11 @@ function readFirmType(
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = many(children, path, N7, readAddressLine, options);
-  const v2 = many(children, path, N137, readFirmTypeFirmName, options);
-  const v3 = many(children, path, N138, readDepartment, options);
-  const v4 = one(children, path, N112, readMailStopType, options);
+  const v2 = many(children, path, N138, readFirmTypeFirmName, options);
+  const v3 = many(children, path, N139, readDepartment, options);
+  const v4 = one(children, path, N113, readMailStopType, options);
   const v5 = one(children, path, N23, readPostalCode, options);
-  const v6 = rawChildren(element, children, scope, [N7, N137, N138, N112, N23], true);
+  const v6 = rawChildren(element, children, scope, [N7, N138, N139, N113, N23], true);
   return defined({
     Type: v0,
     AddressLine: filled(v1),
@@ -4593,13 +4599,13 @@ function readFlyTo(
 ): $kml22_gx.FlyTo {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N27, N139, N57, N58], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N27, N140, N58, N59], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N27, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N139, scalarElement(orAbsent(scalarEnum(["bounce","smooth"]))), options);
-  const v4 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v3 = one(children, path, N140, scalarElement(orAbsent(scalarEnum(["bounce","smooth"]))), options);
+  const v4 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -4649,30 +4655,30 @@ function readFolder(
 ): $kml22_gx.Folder {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N61, N62, N63, N64, N81, N83, N84, N103], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N62, N63, N64, N65, N82, N84, N85, N104], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
-  const v21 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
+  const v21 = choice<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N62]: readDocument, [N63]: readFolder, [N64]: readPlacemark, [N65]: readNetworkLink, [N82]: readGroundOverlay, [N84]: readScreenOverlay, [N85]: readPhotoOverlay, [N104]: readTour }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -4845,36 +4851,36 @@ function readGroundOverlay(
 ): $kml22_gx.GroundOverlay {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N33, N140, N68, N51, N55, N56, N82, N106], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N33, N141, N69, N52, N56, N57, N83, N107], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
   const v21 = one(children, path, N33, scalarElement(scalarString), options);
-  const v22 = one(children, path, N140, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v23 = one(children, path, N68, readLinkType, options);
-  const v24 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
-  const v25 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v26 = one(children, path, N82, readLatLonBoxType, options);
-  const v27 = many(children, path, N106, readLatLonQuadType, options);
+  const v22 = one(children, path, N141, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v23 = one(children, path, N69, readLinkType, options);
+  const v24 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
+  const v25 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v26 = one(children, path, N83, readLatLonBoxType, options);
+  const v27 = many(children, path, N107, readLatLonQuadType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5119,19 +5125,19 @@ function readIcon(
 ): $kml22_gx.Icon {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N142, N143, N144, N145, N146, N147, N148], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N38, scalarElement(scalarString), options);
   const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
-  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(children, path, N146, scalarElement(scalarString), options);
-  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  const v4 = one(children, path, N142, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N143, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N144, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N146, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N147, scalarElement(scalarString), options);
+  const v10 = one(children, path, N148, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5210,17 +5216,17 @@ function readIconStyle(
 ): $kml22_gx.IconStyle {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N150, N52, N68, N152], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N151, N53, N69, N153], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(children, path, N68, byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { [N43]: readBasicLinkTypeDefault, [N151]: readLinkTypeTyped }), options);
-  const v8 = one(children, path, N152, readVec2Type, options);
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N151, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N69, byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { [N43]: readBasicLinkTypeDefault, [N152]: readLinkTypeTyped }), options);
+  const v8 = one(children, path, N153, readVec2Type, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5289,17 +5295,17 @@ function readIconStyleType(
 ): $kml22_gx.IconStyleType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N150, N52, N68, N152], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N151, N53, N69, N153], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(children, path, N68, byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { [N43]: readBasicLinkTypeDefault, [N151]: readLinkTypeTyped }), options);
-  const v8 = one(children, path, N152, readVec2Type, options);
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N151, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N69, byXsiType<$kml22_gx.BasicLinkTypeDefault | $kml22_gx.LinkTypeTyped>(readBasicLinkTypeDefault, { [N43]: readBasicLinkTypeDefault, [N152]: readLinkTypeTyped }), options);
+  const v8 = one(children, path, N153, readVec2Type, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5367,14 +5373,14 @@ function readImagePyramid(
 ): $kml22_gx.ImagePyramid {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N153, N154, N155, N156], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N154, N155, N156, N157], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N153, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v3 = one(children, path, N154, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v4 = one(children, path, N155, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v5 = one(children, path, N156, scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
+  const v2 = one(children, path, N154, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v3 = one(children, path, N155, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v4 = one(children, path, N156, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v5 = one(children, path, N157, scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5418,14 +5424,14 @@ function readImagePyramidType(
 ): $kml22_gx.ImagePyramidType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N153, N154, N155, N156], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N154, N155, N156, N157], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N153, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v3 = one(children, path, N154, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v4 = one(children, path, N155, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v5 = one(children, path, N156, scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
+  const v2 = one(children, path, N154, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v3 = one(children, path, N155, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v4 = one(children, path, N156, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v5 = one(children, path, N157, scalarElement(orAbsent(scalarEnum(["lowerLeft","upperLeft"]))), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5494,11 +5500,11 @@ function readItemIcon(
 ): $kml22_gx.ItemIcon {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N157, N38], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N158, N38], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N157, scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
+  const v2 = one(children, path, N158, scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
   const v3 = one(children, path, N38, scalarElement(scalarString), options);
   return defined({
     id: v0,
@@ -5535,11 +5541,11 @@ function readItemIconType(
 ): $kml22_gx.ItemIconType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N157, N38], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N158, N38], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N157, scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
+  const v2 = one(children, path, N158, scalarElement(tokens(scalarEnum(["closed","error","fetching0","fetching1","fetching2","open"]))), options);
   const v3 = one(children, path, N38, scalarElement(scalarString), options);
   return defined({
     id: v0,
@@ -5575,11 +5581,11 @@ function readKml(
 ): $kml22_gx.Kml {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N158, N61, N62, N63, N64, N81, N83, N84, N103], ["hint"], false, options);
+    reportUnread(element, children, path, scope, [N159, N62, N63, N64, N65, N82, N84, N85, N104], ["hint"], false, options);
   }
   const v0 = attribute(element, "hint", path, scalarString, options);
-  const v1 = one(children, path, N158, readNetworkLinkControlType, options);
-  const v2 = oneOf<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N61]: readDocument, [N62]: readFolder, [N63]: readPlacemark, [N64]: readNetworkLink, [N81]: readGroundOverlay, [N83]: readScreenOverlay, [N84]: readPhotoOverlay, [N103]: readTour }, options);
+  const v1 = one(children, path, N159, readNetworkLinkControlType, options);
+  const v2 = oneOf<$kml22_gx.Document | $kml22_gx.Folder | $kml22_gx.Placemark | $kml22_gx.NetworkLink | $kml22_gx.GroundOverlay | $kml22_gx.ScreenOverlay | $kml22_gx.PhotoOverlay | $kml22_gx.Tour>(children, path, { [N62]: readDocument, [N63]: readFolder, [N64]: readPlacemark, [N65]: readNetworkLink, [N82]: readGroundOverlay, [N84]: readScreenOverlay, [N85]: readPhotoOverlay, [N104]: readTour }, options);
   return defined({
     hint: v0,
     NetworkLinkControl: v1,
@@ -5639,14 +5645,14 @@ function readLabelStyle(
 ): $kml22_gx.LabelStyle {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N150], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N151], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N151, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5692,14 +5698,14 @@ function readLabelStyleType(
 ): $kml22_gx.LabelStyleType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N150], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N151], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N150, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N151, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5750,14 +5756,14 @@ function readLargeMailUserType(
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = many(children, path, N7, readAddressLine, options);
-  const v2 = many(children, path, N159, readLargeMailUserTypeLargeMailUserName, options);
-  const v3 = one(children, path, N160, readLargeMailUserTypeLargeMailUserIdentifier, options);
-  const v4 = many(children, path, N161, readBuildingNameType, options);
-  const v5 = one(children, path, N138, readDepartment, options);
-  const v6 = one(children, path, N115, readPostBox, options);
+  const v2 = many(children, path, N160, readLargeMailUserTypeLargeMailUserName, options);
+  const v3 = one(children, path, N161, readLargeMailUserTypeLargeMailUserIdentifier, options);
+  const v4 = many(children, path, N162, readBuildingNameType, options);
+  const v5 = one(children, path, N139, readDepartment, options);
+  const v6 = one(children, path, N116, readPostBox, options);
   const v7 = one(children, path, N6, readThoroughfare, options);
   const v8 = one(children, path, N23, readPostalCode, options);
-  const v9 = rawChildren(element, children, scope, [N7, N159, N160, N161, N138, N115, N6, N23], true);
+  const v9 = rawChildren(element, children, scope, [N7, N160, N161, N162, N139, N116, N6, N23], true);
   return defined({
     Type: v0,
     AddressLine: filled(v1),
@@ -5909,17 +5915,17 @@ function readLatLonAltBox(
 ): $kml22_gx.LatLonAltBox {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N166, N167, N55, N56], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N163, N164, N165, N166, N167, N168, N56, N57], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(children, path, N167, scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v2 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N167, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -5985,17 +5991,17 @@ function readLatLonAltBoxType(
 ): $kml22_gx.LatLonAltBoxType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N166, N167, N55, N56], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N163, N164, N165, N166, N167, N168, N56, N57], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
-  const v7 = one(children, path, N167, scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v2 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N167, scalarElement(orAbsent(scalarNumber)), options);
+  const v7 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6060,15 +6066,15 @@ function readLatLonBox(
 ): $kml22_gx.LatLonBox {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N168], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N163, N164, N165, N166, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N169, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6116,15 +6122,15 @@ function readLatLonBoxType(
 ): $kml22_gx.LatLonBoxType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N162, N163, N164, N165, N168], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N163, N164, N165, N166, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N162, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N163, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N164, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N165, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N166, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N169, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6171,11 +6177,11 @@ function readLatLonQuad(
 ): $kml22_gx.LatLonQuad {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N169], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  const v2 = one(children, path, N170, scalarElement(tokens(scalarString)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6207,11 +6213,11 @@ function readLatLonQuadType(
 ): $kml22_gx.LatLonQuadType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N169], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N170], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  const v2 = one(children, path, N170, scalarElement(tokens(scalarString)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6242,15 +6248,15 @@ function readLinearRing(
 ): $kml22_gx.LinearRing {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N169], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N174, N56, N57, N170], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N174, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N170, scalarElement(tokens(scalarString)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6317,15 +6323,15 @@ function readLinearRingType(
 ): $kml22_gx.LinearRingType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N169], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N174, N56, N57, N170], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N174, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N170, scalarElement(tokens(scalarString)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6391,15 +6397,15 @@ function readLineString(
 ): $kml22_gx.LineString {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N169], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N174, N56, N57, N170], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N174, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N170, scalarElement(tokens(scalarString)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6466,15 +6472,15 @@ function readLineStyle(
 ): $kml22_gx.LineStyle {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N174, N175, N176, N177], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N175, N176, N177, N178], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N174, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(children, path, { [N175]: readOuterColor, [N176]: unlessEmpty(readOuterWidth, []), [N177]: unlessEmpty(readPhysicalWidth, []) }, options));
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N175, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(children, path, { [N176]: readOuterColor, [N177]: unlessEmpty(readOuterWidth, []), [N178]: unlessEmpty(readPhysicalWidth, []) }, options));
   return defined({
     id: v0,
     targetId: v1,
@@ -6536,15 +6542,15 @@ function readLineStyleType(
 ): $kml22_gx.LineStyleType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N174, N175, N176, N177], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N175, N176, N177, N178], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N174, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(children, path, { [N175]: readOuterColor, [N176]: unlessEmpty(readOuterWidth, []), [N177]: unlessEmpty(readPhysicalWidth, []) }, options));
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N175, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = present(choice<$kml22_gx.OuterColor | $kml22_gx.OuterWidth | $kml22_gx.PhysicalWidth | undefined>(children, path, { [N176]: readOuterColor, [N177]: unlessEmpty(readOuterWidth, []), [N178]: unlessEmpty(readPhysicalWidth, []) }, options));
   return defined({
     id: v0,
     targetId: v1,
@@ -6653,19 +6659,19 @@ function readLinkElement(
 ): $kml22_gx.LinkElement {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N142, N143, N144, N145, N146, N147, N148], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N38, scalarElement(scalarString), options);
   const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
-  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(children, path, N146, scalarElement(scalarString), options);
-  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  const v4 = one(children, path, N142, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N143, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N144, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N146, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N147, scalarElement(scalarString), options);
+  const v10 = one(children, path, N148, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6772,19 +6778,19 @@ function readLinkType(
 ): $kml22_gx.LinkType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N142, N143, N144, N145, N146, N147, N148], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N38, scalarElement(scalarString), options);
   const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
-  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(children, path, N146, scalarElement(scalarString), options);
-  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  const v4 = one(children, path, N142, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N143, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N144, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N146, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N147, scalarElement(scalarString), options);
+  const v10 = one(children, path, N148, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6862,19 +6868,19 @@ function readLinkTypeTyped(
 ): $kml22_gx.LinkTypeTyped {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N142, N143, N144, N145, N146, N147, N148], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N38, scalarElement(scalarString), options);
   const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
-  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(children, path, N146, scalarElement(scalarString), options);
-  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  const v4 = one(children, path, N142, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N143, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N144, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N146, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N147, scalarElement(scalarString), options);
+  const v10 = one(children, path, N148, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -6954,14 +6960,14 @@ function readListStyle(
 ): $kml22_gx.ListStyle {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N178, N34, N96, N179], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N179, N34, N97, N180], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N178, scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
+  const v2 = one(children, path, N179, scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
   const v3 = one(children, path, N34, scalarElement(scalarString), options);
-  const v4 = many(children, path, N96, readItemIconType, options);
-  const v5 = one(children, path, N179, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v4 = many(children, path, N97, readItemIconType, options);
+  const v5 = one(children, path, N180, scalarElement(orAbsent(exactly(scalarNumber))), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7007,14 +7013,14 @@ function readListStyleType(
 ): $kml22_gx.ListStyleType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N178, N34, N96, N179], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N179, N34, N97, N180], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N178, scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
+  const v2 = one(children, path, N179, scalarElement(orAbsent(scalarEnum(["radioFolder","check","checkHideChildren","checkOffOnly"]))), options);
   const v3 = one(children, path, N34, scalarElement(scalarString), options);
-  const v4 = many(children, path, N96, readItemIconType, options);
-  const v5 = one(children, path, N179, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v4 = many(children, path, N97, readItemIconType, options);
+  const v5 = one(children, path, N180, scalarElement(orAbsent(exactly(scalarNumber))), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7067,16 +7073,16 @@ function readLocality(
   const v2 = attribute(element, "UsageType", path, scalarString, options);
   const v3 = attribute(element, "Indicator", path, scalarString, options);
   const v4 = many(children, path, N7, readAddressLine, options);
-  const v5 = many(children, path, N180, readLocalityLocalityName, options);
-  const v6 = one(children, path, N115, readPostBox, options);
-  const v7 = one(children, path, N116, readLargeMailUserType, options);
+  const v5 = many(children, path, N181, readLocalityLocalityName, options);
+  const v6 = one(children, path, N116, readPostBox, options);
+  const v7 = one(children, path, N117, readLargeMailUserType, options);
   const v8 = one(children, path, N22, readPostOffice, options);
-  const v9 = one(children, path, N117, readPostalRouteType, options);
+  const v9 = one(children, path, N118, readPostalRouteType, options);
   const v10 = one(children, path, N6, readThoroughfare, options);
-  const v11 = one(children, path, N118, readPremise, options);
-  const v12 = one(children, path, N119, readDependentLocalityType, options);
+  const v11 = one(children, path, N119, readPremise, options);
+  const v12 = one(children, path, N120, readDependentLocalityType, options);
   const v13 = one(children, path, N23, readPostalCode, options);
-  const v14 = rawChildren(element, children, scope, [N7, N180, N115, N116, N22, N117, N6, N118, N119, N23], true);
+  const v14 = rawChildren(element, children, scope, [N7, N181, N116, N117, N22, N118, N6, N119, N120, N23], true);
   return defined({
     kind: "Locality",
     Type: v1,
@@ -7199,13 +7205,13 @@ function readLocation(
 ): $kml22_gx.Location {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N49, N50, N51], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N50, N51, N52], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7245,13 +7251,13 @@ function readLocationType(
 ): $kml22_gx.LocationType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N49, N50, N51], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N50, N51, N52], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7290,14 +7296,14 @@ function readLod(
 ): $kml22_gx.Lod {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N181, N182, N183, N184], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N182, N183, N184, N185], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N181, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N182, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N183, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N184, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N182, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N183, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N184, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N185, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7341,14 +7347,14 @@ function readLodType(
 ): $kml22_gx.LodType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N181, N182, N183, N184], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N182, N183, N184, N185], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N181, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N182, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N183, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N184, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N182, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N183, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N184, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N185, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7391,31 +7397,33 @@ function readLookAt(
 ): $kml22_gx.LookAt {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N45, N46, N47, N48, N49, N50, N51, N52, N53, N185, N55, N56], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N45, N46, N47, N48, N49, N50, N51, N52, N53, N54, N186, N56, N57], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(many(children, path, N45, scalarElement(orAbsent(scalarNumber)), options));
-  const v3 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(children, path, { [N46]: readTimeStampElement, [N47]: readTimeSpanElement, [N48]: readViewerOptions }, options);
-  const v4 = one(children, path, N49, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N45, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = present(many(children, path, N46, scalarElement(orAbsent(scalarNumber)), options));
+  const v4 = choice<$kml22_gx.TimeStampElement | $kml22_gx.TimeSpanElement | $kml22_gx.ViewerOptions>(children, path, { [N47]: readTimeStampElement, [N48]: readTimeSpanElement, [N49]: readViewerOptions }, options);
   const v5 = one(children, path, N50, scalarElement(orAbsent(scalarNumber)), options);
   const v6 = one(children, path, N51, scalarElement(orAbsent(scalarNumber)), options);
   const v7 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
   const v8 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(children, path, N185, scalarElement(orAbsent(scalarNumber)), options);
-  const v10 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v9 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  const v10 = one(children, path, N186, scalarElement(orAbsent(scalarNumber)), options);
+  const v11 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
   return defined({
     id: v0,
     targetId: v1,
-    horizFov: filled(v2),
-    AbstractViewObjectExtensionGroup: filled(v3),
-    longitude: v4,
-    latitude: v5,
-    altitude: v6,
-    heading: v7,
-    tilt: v8,
-    range: v9,
-    altitudeModeGroup: v10,
+    fovy: v2,
+    horizFov: filled(v3),
+    AbstractViewObjectExtensionGroup: filled(v4),
+    longitude: v5,
+    latitude: v6,
+    altitude: v7,
+    heading: v8,
+    tilt: v9,
+    range: v10,
+    altitudeModeGroup: v11,
     kind: "LookAt",
   });
 }
@@ -7428,6 +7436,9 @@ function writeLookAt(value: $kml22_gx.LookAt, name: string): XmlElement {
   }
   if (value.targetId !== undefined) {
     attributes["targetId"] = String(value.targetId);
+  }
+  if (value.fovy !== undefined) {
+    children.push(createElement("gx:fovy", {}, textNodes(numberText(value.fovy))));
   }
   if (value.horizFov !== undefined) {
     for (const item of value.horizFov) {
@@ -7497,9 +7508,9 @@ function readMailStopType(
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = many(children, path, N7, readAddressLine, options);
-  const v2 = one(children, path, N186, readMailStopTypeMailStopName, options);
-  const v3 = one(children, path, N187, readMailStopTypeMailStopNumber, options);
-  const v4 = rawChildren(element, children, scope, [N7, N186, N187], true);
+  const v2 = one(children, path, N187, readMailStopTypeMailStopName, options);
+  const v3 = one(children, path, N188, readMailStopTypeMailStopNumber, options);
+  const v4 = rawChildren(element, children, scope, [N7, N187, N188], true);
   return defined({
     Type: v0,
     AddressLine: filled(v1),
@@ -7673,17 +7684,17 @@ function readModel(
 ): $kml22_gx.Model {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N55, N56, N76, N77, N78, N69, N79], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N56, N57, N77, N78, N79, N70, N80], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v4 = one(children, path, N76, readLocationType, options);
-  const v5 = one(children, path, N77, readOrientationType, options);
-  const v6 = one(children, path, N78, readScaleType, options);
-  const v7 = one(children, path, N69, readLinkType, options);
-  const v8 = one(children, path, N79, readResourceMapType, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v4 = one(children, path, N77, readLocationType, options);
+  const v5 = one(children, path, N78, readOrientationType, options);
+  const v6 = one(children, path, N79, readScaleType, options);
+  const v7 = one(children, path, N70, readLinkType, options);
+  const v8 = one(children, path, N80, readResourceMapType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7758,17 +7769,17 @@ function readModelType(
 ): $kml22_gx.ModelType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N55, N56, N76, N77, N78, N69, N79], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N56, N57, N77, N78, N79, N70, N80], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v4 = one(children, path, N76, readLocationType, options);
-  const v5 = one(children, path, N77, readOrientationType, options);
-  const v6 = one(children, path, N78, readScaleType, options);
-  const v7 = one(children, path, N69, readLinkType, options);
-  const v8 = one(children, path, N79, readResourceMapType, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v4 = one(children, path, N77, readLocationType, options);
+  const v5 = one(children, path, N78, readOrientationType, options);
+  const v6 = one(children, path, N79, readScaleType, options);
+  const v7 = one(children, path, N70, readLinkType, options);
+  const v8 = one(children, path, N80, readResourceMapType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7842,12 +7853,12 @@ function readMultiGeometry(
 ): $kml22_gx.MultiGeometry {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N71, N72, N73, N44, N74, N75, N107, N108], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N72, N73, N74, N44, N75, N76, N108, N109], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = choice<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(children, path, { [N71]: readMultiGeometry, [N72]: readPoint, [N73]: readLineString, [N44]: readLinearRing, [N74]: readPolygon, [N75]: readModel, [N107]: readTrack, [N108]: readMultiTrack }, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = choice<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(children, path, { [N72]: readMultiGeometry, [N73]: readPoint, [N74]: readLineString, [N44]: readLinearRing, [N75]: readPolygon, [N76]: readModel, [N108]: readTrack, [N109]: readMultiTrack }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -7919,14 +7930,14 @@ function readMultiTrack(
 ): $kml22_gx.MultiTrack {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N55, N56, N188, N107], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N56, N57, N189, N108], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v4 = one(children, path, N188, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = many(children, path, N107, readTrackType, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v4 = one(children, path, N189, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = many(children, path, N108, readTrackType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -8014,33 +8025,33 @@ function readNetworkLink(
 ): $kml22_gx.NetworkLink {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N189, N190, N70, N69], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N190, N191, N71, N70], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
-  const v21 = one(children, path, N189, scalarElement(orAbsent(scalarBoolean)), options);
-  const v22 = one(children, path, N190, scalarElement(orAbsent(scalarBoolean)), options);
-  const v23 = one(children, path, N70, readLinkType, options);
-  const v24 = one(children, path, N69, readLinkType, options);
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
+  const v21 = one(children, path, N190, scalarElement(orAbsent(scalarBoolean)), options);
+  const v22 = one(children, path, N191, scalarElement(orAbsent(scalarBoolean)), options);
+  const v23 = one(children, path, N71, readLinkType, options);
+  const v24 = one(children, path, N70, readLinkType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -8198,18 +8209,18 @@ function readNetworkLinkControl(
 ): $kml22_gx.NetworkLinkControl {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N191, N192, N193, N194, N195, N196, N197, N198, N28, N57, N58], [], false, options);
+    reportUnread(element, children, path, scope, [N192, N193, N194, N195, N196, N197, N198, N199, N28, N58, N59], [], false, options);
   }
-  const v0 = one(children, path, N191, scalarElement(orAbsent(scalarNumber)), options);
-  const v1 = one(children, path, N192, scalarElement(orAbsent(scalarNumber)), options);
-  const v2 = one(children, path, N193, scalarElement(scalarString), options);
-  const v3 = one(children, path, N194, scalarElement(scalarString), options);
-  const v4 = one(children, path, N195, scalarElement(scalarString), options);
-  const v5 = one(children, path, N196, scalarElement(scalarString), options);
-  const v6 = one(children, path, N197, readSnippetType, options);
-  const v7 = one(children, path, N198, scalarElement(scalarString), options);
+  const v0 = one(children, path, N192, scalarElement(orAbsent(scalarNumber)), options);
+  const v1 = one(children, path, N193, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N194, scalarElement(scalarString), options);
+  const v3 = one(children, path, N195, scalarElement(scalarString), options);
+  const v4 = one(children, path, N196, scalarElement(scalarString), options);
+  const v5 = one(children, path, N197, scalarElement(scalarString), options);
+  const v6 = one(children, path, N198, readSnippetType, options);
+  const v7 = one(children, path, N199, scalarElement(scalarString), options);
   const v8 = one(children, path, N28, readUpdateType, options);
-  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
   return defined({
     minRefreshPeriod: v0,
     maxSessionLength: v1,
@@ -8279,18 +8290,18 @@ function readNetworkLinkControlType(
 ): $kml22_gx.NetworkLinkControlType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N191, N192, N193, N194, N195, N196, N197, N198, N28, N57, N58], [], false, options);
+    reportUnread(element, children, path, scope, [N192, N193, N194, N195, N196, N197, N198, N199, N28, N58, N59], [], false, options);
   }
-  const v0 = one(children, path, N191, scalarElement(orAbsent(scalarNumber)), options);
-  const v1 = one(children, path, N192, scalarElement(orAbsent(scalarNumber)), options);
-  const v2 = one(children, path, N193, scalarElement(scalarString), options);
-  const v3 = one(children, path, N194, scalarElement(scalarString), options);
-  const v4 = one(children, path, N195, scalarElement(scalarString), options);
-  const v5 = one(children, path, N196, scalarElement(scalarString), options);
-  const v6 = one(children, path, N197, readSnippetType, options);
-  const v7 = one(children, path, N198, scalarElement(scalarString), options);
+  const v0 = one(children, path, N192, scalarElement(orAbsent(scalarNumber)), options);
+  const v1 = one(children, path, N193, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N194, scalarElement(scalarString), options);
+  const v3 = one(children, path, N195, scalarElement(scalarString), options);
+  const v4 = one(children, path, N196, scalarElement(scalarString), options);
+  const v5 = one(children, path, N197, scalarElement(scalarString), options);
+  const v6 = one(children, path, N198, readSnippetType, options);
+  const v7 = one(children, path, N199, scalarElement(scalarString), options);
   const v8 = one(children, path, N28, readUpdateType, options);
-  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
+  const v9 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
   return defined({
     minRefreshPeriod: v0,
     maxSessionLength: v1,
@@ -8418,13 +8429,13 @@ function readOrientation(
 ): $kml22_gx.Orientation {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N52, N53, N54], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N53, N54, N55], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N55, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -8464,13 +8475,13 @@ function readOrientationType(
 ): $kml22_gx.OrientationType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N52, N53, N54], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N53, N54, N55], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N52, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N53, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N54, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N55, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -8621,13 +8632,13 @@ function readPair(
 ): $kml22_gx.Pair {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N199, N131, N87, N88], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N200, N132, N88, N89], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N199, scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
-  const v3 = one(children, path, N131, scalarElement(scalarString), options);
-  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v2 = one(children, path, N200, scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
+  const v3 = one(children, path, N132, scalarElement(scalarString), options);
+  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -8677,13 +8688,13 @@ function readPairType(
 ): $kml22_gx.PairType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N199, N131, N87, N88], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N200, N132, N88, N89], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N199, scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
-  const v3 = one(children, path, N131, scalarElement(scalarString), options);
-  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
+  const v2 = one(children, path, N200, scalarElement(orAbsent(scalarEnum(["normal","highlight"]))), options);
+  const v3 = one(children, path, N132, scalarElement(scalarString), options);
+  const v4 = oneOf<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -8732,37 +8743,37 @@ function readPhotoOverlay(
 ): $kml22_gx.PhotoOverlay {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N33, N140, N68, N168, N85, N86, N72, N200], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N33, N141, N69, N169, N86, N87, N73, N201], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
   const v21 = one(children, path, N33, scalarElement(scalarString), options);
-  const v22 = one(children, path, N140, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v23 = one(children, path, N68, readLinkType, options);
-  const v24 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
-  const v25 = one(children, path, N85, readViewVolumeType, options);
-  const v26 = one(children, path, N86, readImagePyramidType, options);
-  const v27 = one(children, path, N72, readPointType, options);
-  const v28 = one(children, path, N200, scalarElement(orAbsent(scalarEnum(["rectangle","cylinder","sphere"]))), options);
+  const v22 = one(children, path, N141, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v23 = one(children, path, N69, readLinkType, options);
+  const v24 = one(children, path, N169, scalarElement(orAbsent(scalarNumber)), options);
+  const v25 = one(children, path, N86, readViewVolumeType, options);
+  const v26 = one(children, path, N87, readImagePyramidType, options);
+  const v27 = one(children, path, N73, readPointType, options);
+  const v28 = one(children, path, N201, scalarElement(orAbsent(scalarEnum(["rectangle","cylinder","sphere"]))), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -8959,30 +8970,30 @@ function readPlacemark(
 ): $kml22_gx.Placemark {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N71, N72, N73, N44, N74, N75, N107, N108], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N72, N73, N74, N44, N75, N76, N108, N109], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
-  const v21 = oneOf<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(children, path, { [N71]: readMultiGeometry, [N72]: readPoint, [N73]: readLineString, [N44]: readLinearRing, [N74]: readPolygon, [N75]: readModel, [N107]: readTrack, [N108]: readMultiTrack }, options);
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
+  const v21 = oneOf<$kml22_gx.MultiGeometry | $kml22_gx.Point | $kml22_gx.LineString | $kml22_gx.LinearRing | $kml22_gx.Polygon | $kml22_gx.Model | $kml22_gx.Track | $kml22_gx.MultiTrack>(children, path, { [N72]: readMultiGeometry, [N73]: readPoint, [N74]: readLineString, [N44]: readLinearRing, [N75]: readPolygon, [N76]: readModel, [N108]: readTrack, [N109]: readMultiTrack }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9156,11 +9167,11 @@ function readPlaylist(
 ): $kml22_gx.Playlist {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N99, N100, N102, N104, N105], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N100, N101, N103, N105, N106], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(children, path, { [N99]: readAnimatedUpdate, [N100]: readFlyTo, [N102]: readSoundCue, [N104]: readTourControl, [N105]: readWait }, options);
+  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(children, path, { [N100]: readAnimatedUpdate, [N101]: readFlyTo, [N103]: readSoundCue, [N105]: readTourControl, [N106]: readWait }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9210,11 +9221,11 @@ function readPlaylistType(
 ): $kml22_gx.PlaylistType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N99, N100, N102, N104, N105], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N100, N101, N103, N105, N106], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(children, path, { [N99]: readAnimatedUpdate, [N100]: readFlyTo, [N102]: readSoundCue, [N104]: readTourControl, [N105]: readWait }, options);
+  const v2 = choice<$kml22_gx.AnimatedUpdate | $kml22_gx.FlyTo | $kml22_gx.SoundCue | $kml22_gx.TourControl | $kml22_gx.Wait>(children, path, { [N100]: readAnimatedUpdate, [N101]: readFlyTo, [N103]: readSoundCue, [N105]: readTourControl, [N106]: readWait }, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9263,14 +9274,14 @@ function readPoint(
 ): $kml22_gx.Point {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N55, N56, N169], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N56, N57, N170], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v5 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v5 = one(children, path, N170, scalarElement(tokens(scalarString)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9333,14 +9344,14 @@ function readPointType(
 ): $kml22_gx.PointType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N55, N56, N169], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N56, N57, N170], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v5 = one(children, path, N169, scalarElement(tokens(scalarString)), options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v5 = one(children, path, N170, scalarElement(tokens(scalarString)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9402,16 +9413,16 @@ function readPolygon(
 ): $kml22_gx.Polygon {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N201, N202], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N174, N56, N57, N202, N203], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = one(children, path, N201, readBoundaryType, options);
-  const v7 = many(children, path, N202, readBoundaryType, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N174, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = one(children, path, N202, readBoundaryType, options);
+  const v7 = many(children, path, N203, readBoundaryType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9484,15 +9495,15 @@ function readPolyStyle(
 ): $kml22_gx.PolyStyle {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N203, N204], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N204, N205], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N203, scalarElement(orAbsent(scalarBoolean)), options);
-  const v6 = one(children, path, N204, scalarElement(orAbsent(scalarBoolean)), options);
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N204, scalarElement(orAbsent(scalarBoolean)), options);
+  const v6 = one(children, path, N205, scalarElement(orAbsent(scalarBoolean)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9542,15 +9553,15 @@ function readPolyStyleType(
 ): $kml22_gx.PolyStyleType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N33, N148, N149, N203, N204], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N33, N149, N150, N204, N205], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N33, scalarElement(scalarString), options);
-  const v3 = one(children, path, N148, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
-  const v4 = present(many(children, path, N149, scalarElement(orAbsent(scalarBoolean)), options));
-  const v5 = one(children, path, N203, scalarElement(orAbsent(scalarBoolean)), options);
-  const v6 = one(children, path, N204, scalarElement(orAbsent(scalarBoolean)), options);
+  const v3 = one(children, path, N149, scalarElement(orAbsent(scalarEnum(["normal","random"]))), options);
+  const v4 = present(many(children, path, N150, scalarElement(orAbsent(scalarBoolean)), options));
+  const v5 = one(children, path, N204, scalarElement(orAbsent(scalarBoolean)), options);
+  const v6 = one(children, path, N205, scalarElement(orAbsent(scalarBoolean)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -9605,10 +9616,10 @@ function readPostalCode(
   }
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = many(children, path, N7, readAddressLine, options);
-  const v3 = many(children, path, N205, readPostalCodePostalCodeNumber, options);
-  const v4 = many(children, path, N206, readPostalCodePostalCodeNumberExtension, options);
-  const v5 = one(children, path, N207, readPostalCodePostTown, options);
-  const v6 = rawChildren(element, children, scope, [N7, N205, N206, N207], true);
+  const v3 = many(children, path, N206, readPostalCodePostalCodeNumber, options);
+  const v4 = many(children, path, N207, readPostalCodePostalCodeNumberExtension, options);
+  const v5 = one(children, path, N208, readPostalCodePostTown, options);
+  const v6 = rawChildren(element, children, scope, [N7, N206, N207, N208], true);
   return defined({
     kind: "PostalCode",
     Type: v1,
@@ -9747,12 +9758,12 @@ function readPostalCodePostTown(
   const keptScope = keeping(v4, scope);
   const children = childElements(element, keptScope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N7, N208, N209], "any", false, options);
+    reportUnread(element, children, path, scope, [N7, N209, N210], "any", false, options);
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = many(children, path, N7, readAddressLine, options);
-  const v2 = many(children, path, N208, readPostalCodePostTownPostTownName, options);
-  const v3 = one(children, path, N209, readPostalCodePostTownPostTownSuffix, options);
+  const v2 = many(children, path, N209, readPostalCodePostTownPostTownName, options);
+  const v3 = one(children, path, N210, readPostalCodePostTownPostTownSuffix, options);
   return defined({
     Type: v0,
     AddressLine: filled(v1),
@@ -9874,10 +9885,10 @@ function readPostalRouteType(
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = many(children, path, N7, readAddressLine, options);
-  const v2 = many(children, path, N210, readPostalRouteTypePostalRouteName, options);
-  const v3 = one(children, path, N211, readPostalRouteTypePostalRouteNumber, options);
-  const v4 = one(children, path, N115, readPostBox, options);
-  const v5 = rawChildren(element, children, scope, [N7, N210, N211, N115], true);
+  const v2 = many(children, path, N211, readPostalRouteTypePostalRouteName, options);
+  const v3 = one(children, path, N212, readPostalRouteTypePostalRouteNumber, options);
+  const v4 = one(children, path, N116, readPostBox, options);
+  const v5 = rawChildren(element, children, scope, [N7, N211, N212, N116], true);
   return defined({
     Type: v0,
     AddressLine: filled(v1),
@@ -10008,13 +10019,13 @@ function readPostBox(
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Indicator", path, scalarString, options);
   const v3 = many(children, path, N7, readAddressLine, options);
-  const v4 = required(one(children, path, N212, readPostBoxPostBoxNumber, options, true), path + "/PostBoxNumber");
-  const v5 = one(children, path, N213, readPostBoxPostBoxNumberPrefix, options);
-  const v6 = one(children, path, N214, readPostBoxPostBoxNumberSuffix, options);
-  const v7 = one(children, path, N215, readPostBoxPostBoxNumberExtension, options);
-  const v8 = one(children, path, N216, readFirmType, options);
+  const v4 = required(one(children, path, N213, readPostBoxPostBoxNumber, options, true), path + "/PostBoxNumber");
+  const v5 = one(children, path, N214, readPostBoxPostBoxNumberPrefix, options);
+  const v6 = one(children, path, N215, readPostBoxPostBoxNumberSuffix, options);
+  const v7 = one(children, path, N216, readPostBoxPostBoxNumberExtension, options);
+  const v8 = one(children, path, N217, readFirmType, options);
   const v9 = one(children, path, N23, readPostalCode, options);
-  const v10 = rawChildren(element, children, scope, [N7, N212, N213, N214, N215, N216, N23], true);
+  const v10 = rawChildren(element, children, scope, [N7, N213, N214, N215, N216, N217, N23], true);
   return defined({
     kind: "PostBox",
     Type: v1,
@@ -10231,12 +10242,12 @@ function readPostOffice(
   const v1 = attribute(element, "Type", path, scalarString, options);
   const v2 = attribute(element, "Indicator", path, scalarString, options);
   const v3 = many(children, path, N7, readAddressLine, options);
-  const v4 = many(children, path, N217, readPostOfficePostOfficeName, options);
-  const v5 = one(children, path, N218, readPostOfficePostOfficeNumber, options);
-  const v6 = one(children, path, N117, readPostalRouteType, options);
-  const v7 = one(children, path, N115, readPostBox, options);
+  const v4 = many(children, path, N218, readPostOfficePostOfficeName, options);
+  const v5 = one(children, path, N219, readPostOfficePostOfficeNumber, options);
+  const v6 = one(children, path, N118, readPostalRouteType, options);
+  const v7 = one(children, path, N116, readPostBox, options);
   const v8 = one(children, path, N23, readPostalCode, options);
-  const v9 = rawChildren(element, children, scope, [N7, N217, N218, N117, N115, N23], true);
+  const v9 = rawChildren(element, children, scope, [N7, N218, N219, N118, N116, N23], true);
   return defined({
     kind: "PostOffice",
     Type: v1,
@@ -10392,19 +10403,19 @@ function readPremise(
   const v3 = attribute(element, "PremiseDependencyType", path, scalarString, options);
   const v4 = attribute(element, "PremiseThoroughfareConnector", path, scalarString, options);
   const v5 = many(children, path, N7, readAddressLine, options);
-  const v6 = many(children, path, N219, readPremisePremiseName, options);
-  const v7 = one(children, path, N220, readPremisePremiseLocation, options);
-  const v8 = many(children, path, N221, readPremiseNumber, options);
-  const v9 = one(children, path, N222, readPremisePremiseNumberRange, options);
-  const v10 = many(children, path, N223, readPremiseNumberPrefix, options);
-  const v11 = many(children, path, N224, readPremiseNumberSuffix, options);
-  const v12 = many(children, path, N161, readBuildingNameType, options);
-  const v13 = many(children, path, N225, readSubPremiseType, options);
-  const v14 = one(children, path, N216, readFirmType, options);
-  const v15 = one(children, path, N112, readMailStopType, options);
+  const v6 = many(children, path, N220, readPremisePremiseName, options);
+  const v7 = one(children, path, N221, readPremisePremiseLocation, options);
+  const v8 = many(children, path, N222, readPremiseNumber, options);
+  const v9 = one(children, path, N223, readPremisePremiseNumberRange, options);
+  const v10 = many(children, path, N224, readPremiseNumberPrefix, options);
+  const v11 = many(children, path, N225, readPremiseNumberSuffix, options);
+  const v12 = many(children, path, N162, readBuildingNameType, options);
+  const v13 = many(children, path, N226, readSubPremiseType, options);
+  const v14 = one(children, path, N217, readFirmType, options);
+  const v15 = one(children, path, N113, readMailStopType, options);
   const v16 = one(children, path, N23, readPostalCode, options);
-  const v17 = one(children, path, N118, readPremise, options);
-  const v18 = rawChildren(element, children, scope, [N7, N219, N220, N221, N222, N223, N224, N161, N225, N216, N112, N23, N118], true);
+  const v17 = one(children, path, N119, readPremise, options);
+  const v18 = rawChildren(element, children, scope, [N7, N220, N221, N222, N223, N224, N225, N162, N226, N217, N113, N23, N119], true);
   return defined({
     kind: "Premise",
     Type: v1,
@@ -10740,7 +10751,7 @@ function readPremisePremiseNumberRange(
 ): $kml22_gx.PremisePremiseNumberRange {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N226, N227], ["RangeType", "Indicator", "Separator", "Type", "IndicatorOccurence", "NumberRangeOccurence"], false, options);
+    reportUnread(element, children, path, scope, [N227, N228], ["RangeType", "Indicator", "Separator", "Type", "IndicatorOccurence", "NumberRangeOccurence"], false, options);
   }
   const v0 = attribute(element, "RangeType", path, scalarString, options);
   const v1 = attribute(element, "Indicator", path, scalarString, options);
@@ -10748,8 +10759,8 @@ function readPremisePremiseNumberRange(
   const v3 = attribute(element, "Type", path, scalarString, options);
   const v4 = attribute(element, "IndicatorOccurence", path, orAbsent(scalarEnum(["Before","After"])), options);
   const v5 = attribute(element, "NumberRangeOccurence", path, orAbsent(scalarEnum(["BeforeName","AfterName","BeforeType","AfterType"])), options);
-  const v6 = required(one(children, path, N226, readPremisePremiseNumberRangePremiseNumberRangeFrom, options, true), path + "/PremiseNumberRangeFrom");
-  const v7 = required(one(children, path, N227, readPremisePremiseNumberRangePremiseNumberRangeTo, options, true), path + "/PremiseNumberRangeTo");
+  const v6 = required(one(children, path, N227, readPremisePremiseNumberRangePremiseNumberRangeFrom, options, true), path + "/PremiseNumberRangeFrom");
+  const v7 = required(one(children, path, N228, readPremisePremiseNumberRangePremiseNumberRangeTo, options, true), path + "/PremiseNumberRangeTo");
   return defined({
     RangeType: v0,
     Indicator: v1,
@@ -10796,12 +10807,12 @@ function readPremisePremiseNumberRangePremiseNumberRangeFrom(
 ): $kml22_gx.PremisePremiseNumberRangePremiseNumberRangeFrom {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N7, N223, N221, N224], [], false, options);
+    reportUnread(element, children, path, scope, [N7, N224, N222, N225], [], false, options);
   }
   const v0 = many(children, path, N7, readAddressLine, options);
-  const v1 = many(children, path, N223, readPremiseNumberPrefix, options);
-  const v2 = many(children, path, N221, readPremiseNumber, options);
-  const v3 = many(children, path, N224, readPremiseNumberSuffix, options);
+  const v1 = many(children, path, N224, readPremiseNumberPrefix, options);
+  const v2 = many(children, path, N222, readPremiseNumber, options);
+  const v3 = many(children, path, N225, readPremiseNumberSuffix, options);
   return defined({
     AddressLine: filled(v0),
     PremiseNumberPrefix: filled(v1),
@@ -10842,12 +10853,12 @@ function readPremisePremiseNumberRangePremiseNumberRangeTo(
 ): $kml22_gx.PremisePremiseNumberRangePremiseNumberRangeTo {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N7, N223, N221, N224], [], false, options);
+    reportUnread(element, children, path, scope, [N7, N224, N222, N225], [], false, options);
   }
   const v0 = many(children, path, N7, readAddressLine, options);
-  const v1 = many(children, path, N223, readPremiseNumberPrefix, options);
-  const v2 = many(children, path, N221, readPremiseNumber, options);
-  const v3 = many(children, path, N224, readPremiseNumberSuffix, options);
+  const v1 = many(children, path, N224, readPremiseNumberPrefix, options);
+  const v2 = many(children, path, N222, readPremiseNumber, options);
+  const v3 = many(children, path, N225, readPremiseNumberSuffix, options);
   return defined({
     AddressLine: filled(v0),
     PremiseNumberPrefix: filled(v1),
@@ -10911,12 +10922,12 @@ function readRegion(
 ): $kml22_gx.Region {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N66, N67], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N67, N68], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N66, readLatLonAltBoxType, options);
-  const v3 = one(children, path, N67, readLodType, options);
+  const v2 = one(children, path, N67, readLatLonAltBoxType, options);
+  const v3 = one(children, path, N68, readLodType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -10952,12 +10963,12 @@ function readRegionType(
 ): $kml22_gx.RegionType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N66, N67], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N67, N68], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N66, readLatLonAltBoxType, options);
-  const v3 = one(children, path, N67, readLodType, options);
+  const v2 = one(children, path, N67, readLatLonAltBoxType, options);
+  const v3 = one(children, path, N68, readLodType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -10992,11 +11003,11 @@ function readResourceMap(
 ): $kml22_gx.ResourceMap {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N80], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N81], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(children, path, N80, readAliasType, options);
+  const v2 = many(children, path, N81, readAliasType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11030,11 +11041,11 @@ function readResourceMapType(
 ): $kml22_gx.ResourceMapType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N80], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N81], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(children, path, N80, readAliasType, options);
+  const v2 = many(children, path, N81, readAliasType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11107,13 +11118,13 @@ function readScaleElement(
 ): $kml22_gx.ScaleElement {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N228, N229, N230], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N229, N230, N231], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N228, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N229, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N230, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N229, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N230, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N231, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11153,13 +11164,13 @@ function readScaleType(
 ): $kml22_gx.ScaleType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N228, N229, N230], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N229, N230, N231], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N228, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N229, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N230, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N229, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N230, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N231, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11198,12 +11209,12 @@ function readSchema(
 ): $kml22_gx.Schema {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N231, N232], ["name", "id"], false, options);
+    reportUnread(element, children, path, scope, [N232, N233], ["name", "id"], false, options);
   }
   const v0 = attribute(element, "name", path, scalarString, options);
   const v1 = attribute(element, "id", path, scalarString, options);
-  const v2 = many(children, path, N231, readSimpleFieldType, options);
-  const v3 = many(children, path, N232, readSimpleArrayFieldType, options);
+  const v2 = many(children, path, N232, readSimpleFieldType, options);
+  const v3 = many(children, path, N233, readSimpleArrayFieldType, options);
   return defined({
     name: v0,
     id: v1,
@@ -11243,13 +11254,13 @@ function readSchemaData(
 ): $kml22_gx.SchemaData {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N233, N234], ["id", "targetId", "schemaUrl"], false, options);
+    reportUnread(element, children, path, scope, [N234, N235], ["id", "targetId", "schemaUrl"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "schemaUrl", path, scalarString, options);
-  const v3 = many(children, path, N233, readSimpleDataType, options);
-  const v4 = many(children, path, N234, readSimpleArrayDataType, options);
+  const v3 = many(children, path, N234, readSimpleDataType, options);
+  const v4 = many(children, path, N235, readSimpleArrayDataType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11293,13 +11304,13 @@ function readSchemaDataType(
 ): $kml22_gx.SchemaDataType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N233, N234], ["id", "targetId", "schemaUrl"], false, options);
+    reportUnread(element, children, path, scope, [N234, N235], ["id", "targetId", "schemaUrl"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "schemaUrl", path, scalarString, options);
-  const v3 = many(children, path, N233, readSimpleDataType, options);
-  const v4 = many(children, path, N234, readSimpleArrayDataType, options);
+  const v3 = many(children, path, N234, readSimpleDataType, options);
+  const v4 = many(children, path, N235, readSimpleArrayDataType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11342,12 +11353,12 @@ function readSchemaType(
 ): $kml22_gx.SchemaType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N231, N232], ["name", "id"], false, options);
+    reportUnread(element, children, path, scope, [N232, N233], ["name", "id"], false, options);
   }
   const v0 = attribute(element, "name", path, scalarString, options);
   const v1 = attribute(element, "id", path, scalarString, options);
-  const v2 = many(children, path, N231, readSimpleFieldType, options);
-  const v3 = many(children, path, N232, readSimpleArrayFieldType, options);
+  const v2 = many(children, path, N232, readSimpleFieldType, options);
+  const v3 = many(children, path, N233, readSimpleArrayFieldType, options);
   return defined({
     name: v0,
     id: v1,
@@ -11386,37 +11397,37 @@ function readScreenOverlay(
 ): $kml22_gx.ScreenOverlay {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N33, N140, N68, N235, N236, N237, N238, N168], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N33, N141, N69, N236, N237, N238, N239, N169], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
   const v21 = one(children, path, N33, scalarElement(scalarString), options);
-  const v22 = one(children, path, N140, scalarElement(orAbsent(exactly(scalarNumber))), options);
-  const v23 = one(children, path, N68, readLinkType, options);
-  const v24 = one(children, path, N235, readVec2Type, options);
-  const v25 = one(children, path, N236, readVec2Type, options);
-  const v26 = one(children, path, N237, readVec2Type, options);
-  const v27 = one(children, path, N238, readVec2Type, options);
-  const v28 = one(children, path, N168, scalarElement(orAbsent(scalarNumber)), options);
+  const v22 = one(children, path, N141, scalarElement(orAbsent(exactly(scalarNumber))), options);
+  const v23 = one(children, path, N69, readLinkType, options);
+  const v24 = one(children, path, N236, readVec2Type, options);
+  const v25 = one(children, path, N237, readVec2Type, options);
+  const v26 = one(children, path, N238, readVec2Type, options);
+  const v27 = one(children, path, N239, readVec2Type, options);
+  const v28 = one(children, path, N169, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11630,12 +11641,12 @@ function readSimpleArrayData(
 ): $kml22_gx.SimpleArrayData {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N239], ["id", "targetId", "name"], false, options);
+    reportUnread(element, children, path, scope, [N240], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = many(children, path, N239, scalarElement(scalarString), options);
+  const v3 = many(children, path, N240, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11673,12 +11684,12 @@ function readSimpleArrayDataType(
 ): $kml22_gx.SimpleArrayDataType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N239], ["id", "targetId", "name"], false, options);
+    reportUnread(element, children, path, scope, [N240], ["id", "targetId", "name"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = attribute(element, "name", path, scalarString, options);
-  const v3 = many(children, path, N239, scalarElement(scalarString), options);
+  const v3 = many(children, path, N240, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -11715,11 +11726,11 @@ function readSimpleArrayField(
 ): $kml22_gx.SimpleArrayField {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
+    reportUnread(element, children, path, scope, [N110], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  const v2 = one(children, path, N110, scalarElement(scalarString), options);
   return defined({
     type: v0,
     name: v1,
@@ -11751,11 +11762,11 @@ function readSimpleArrayFieldType(
 ): $kml22_gx.SimpleArrayFieldType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
+    reportUnread(element, children, path, scope, [N110], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  const v2 = one(children, path, N110, scalarElement(scalarString), options);
   return defined({
     type: v0,
     name: v1,
@@ -11837,11 +11848,11 @@ function readSimpleField(
 ): $kml22_gx.SimpleField {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
+    reportUnread(element, children, path, scope, [N110], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  const v2 = one(children, path, N110, scalarElement(scalarString), options);
   return defined({
     type: v0,
     name: v1,
@@ -11873,11 +11884,11 @@ function readSimpleFieldType(
 ): $kml22_gx.SimpleFieldType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N109], ["type", "name"], false, options);
+    reportUnread(element, children, path, scope, [N110], ["type", "name"], false, options);
   }
   const v0 = attribute(element, "type", path, scalarString, options);
   const v1 = attribute(element, "name", path, scalarString, options);
-  const v2 = one(children, path, N109, scalarElement(scalarString), options);
+  const v2 = one(children, path, N110, scalarElement(scalarString), options);
   return defined({
     type: v0,
     name: v1,
@@ -12044,16 +12055,16 @@ function readStyle(
 ): $kml22_gx.Style {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N90, N91, N92, N93, N94, N95], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N91, N92, N93, N94, N95, N96], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N90, readIconStyleType, options);
-  const v3 = one(children, path, N91, readLabelStyleType, options);
-  const v4 = one(children, path, N92, readLineStyleType, options);
-  const v5 = one(children, path, N93, readPolyStyleType, options);
-  const v6 = one(children, path, N94, readBalloonStyleType, options);
-  const v7 = one(children, path, N95, readListStyleType, options);
+  const v2 = one(children, path, N91, readIconStyleType, options);
+  const v3 = one(children, path, N92, readLabelStyleType, options);
+  const v4 = one(children, path, N93, readLineStyleType, options);
+  const v5 = one(children, path, N94, readPolyStyleType, options);
+  const v6 = one(children, path, N95, readBalloonStyleType, options);
+  const v7 = one(children, path, N96, readListStyleType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -12105,11 +12116,11 @@ function readStyleMap(
 ): $kml22_gx.StyleMap {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N89], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N90], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(children, path, N89, readPairType, options);
+  const v2 = many(children, path, N90, readPairType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -12149,17 +12160,17 @@ function readSubPremiseType(
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = many(children, path, N7, readAddressLine, options);
-  const v2 = many(children, path, N240, readSubPremiseTypeSubPremiseName, options);
-  const v3 = one(children, path, N241, readSubPremiseTypeSubPremiseLocation, options);
-  const v4 = many(children, path, N242, readSubPremiseTypeSubPremiseNumber, options);
-  const v5 = many(children, path, N243, readSubPremiseTypeSubPremiseNumberPrefix, options);
-  const v6 = many(children, path, N244, readSubPremiseTypeSubPremiseNumberSuffix, options);
-  const v7 = many(children, path, N161, readBuildingNameType, options);
-  const v8 = one(children, path, N216, readFirmType, options);
-  const v9 = one(children, path, N112, readMailStopType, options);
+  const v2 = many(children, path, N241, readSubPremiseTypeSubPremiseName, options);
+  const v3 = one(children, path, N242, readSubPremiseTypeSubPremiseLocation, options);
+  const v4 = many(children, path, N243, readSubPremiseTypeSubPremiseNumber, options);
+  const v5 = many(children, path, N244, readSubPremiseTypeSubPremiseNumberPrefix, options);
+  const v6 = many(children, path, N245, readSubPremiseTypeSubPremiseNumberSuffix, options);
+  const v7 = many(children, path, N162, readBuildingNameType, options);
+  const v8 = one(children, path, N217, readFirmType, options);
+  const v9 = one(children, path, N113, readMailStopType, options);
   const v10 = one(children, path, N23, readPostalCode, options);
-  const v11 = one(children, path, N225, readSubPremiseType, options);
-  const v12 = rawChildren(element, children, scope, [N7, N240, N241, N242, N243, N244, N161, N216, N112, N23, N225], true);
+  const v11 = one(children, path, N226, readSubPremiseType, options);
+  const v12 = rawChildren(element, children, scope, [N7, N241, N242, N243, N244, N245, N162, N217, N113, N23, N226], true);
   return defined({
     Type: v0,
     AddressLine: filled(v1),
@@ -12476,20 +12487,20 @@ function readThoroughfare(
   const v4 = attribute(element, "DependentThoroughfaresConnector", path, scalarString, options);
   const v5 = attribute(element, "DependentThoroughfaresType", path, scalarString, options);
   const v6 = many(children, path, N7, readAddressLine, options);
-  const v7 = choice<$kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareThoroughfareNumberRange>(children, path, { [N245]: readThoroughfareNumber, [N246]: readThoroughfareThoroughfareNumberRange }, options);
-  const v8 = many(children, path, N247, readThoroughfareNumberPrefix, options);
-  const v9 = many(children, path, N248, readThoroughfareNumberSuffix, options);
-  const v10 = one(children, path, N249, readThoroughfarePreDirectionType, options);
-  const v11 = one(children, path, N250, readThoroughfareLeadingTypeType, options);
-  const v12 = many(children, path, N251, readThoroughfareNameType, options);
-  const v13 = one(children, path, N252, readThoroughfareTrailingTypeType, options);
-  const v14 = one(children, path, N253, readThoroughfarePostDirectionType, options);
-  const v15 = one(children, path, N254, readThoroughfareDependentThoroughfare, options);
-  const v16 = one(children, path, N119, readDependentLocalityType, options);
-  const v17 = one(children, path, N118, readPremise, options);
-  const v18 = one(children, path, N216, readFirmType, options);
+  const v7 = choice<$kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareThoroughfareNumberRange>(children, path, { [N246]: readThoroughfareNumber, [N247]: readThoroughfareThoroughfareNumberRange }, options);
+  const v8 = many(children, path, N248, readThoroughfareNumberPrefix, options);
+  const v9 = many(children, path, N249, readThoroughfareNumberSuffix, options);
+  const v10 = one(children, path, N250, readThoroughfarePreDirectionType, options);
+  const v11 = one(children, path, N251, readThoroughfareLeadingTypeType, options);
+  const v12 = many(children, path, N252, readThoroughfareNameType, options);
+  const v13 = one(children, path, N253, readThoroughfareTrailingTypeType, options);
+  const v14 = one(children, path, N254, readThoroughfarePostDirectionType, options);
+  const v15 = one(children, path, N255, readThoroughfareDependentThoroughfare, options);
+  const v16 = one(children, path, N120, readDependentLocalityType, options);
+  const v17 = one(children, path, N119, readPremise, options);
+  const v18 = one(children, path, N217, readFirmType, options);
   const v19 = one(children, path, N23, readPostalCode, options);
-  const v20 = rawChildren(element, children, scope, [N7, N245, N246, N247, N248, N249, N250, N251, N252, N253, N254, N119, N118, N216, N23], true);
+  const v20 = rawChildren(element, children, scope, [N7, N246, N247, N248, N249, N250, N251, N252, N253, N254, N255, N120, N119, N217, N23], true);
   return defined({
     kind: "Thoroughfare",
     Type: v1,
@@ -12616,12 +12627,12 @@ function readThoroughfareDependentThoroughfare(
   }
   const v0 = attribute(element, "Type", path, scalarString, options);
   const v1 = many(children, path, N7, readAddressLine, options);
-  const v2 = one(children, path, N249, readThoroughfarePreDirectionType, options);
-  const v3 = one(children, path, N250, readThoroughfareLeadingTypeType, options);
-  const v4 = many(children, path, N251, readThoroughfareNameType, options);
-  const v5 = one(children, path, N252, readThoroughfareTrailingTypeType, options);
-  const v6 = one(children, path, N253, readThoroughfarePostDirectionType, options);
-  const v7 = rawChildren(element, children, scope, [N7, N249, N250, N251, N252, N253], true);
+  const v2 = one(children, path, N250, readThoroughfarePreDirectionType, options);
+  const v3 = one(children, path, N251, readThoroughfareLeadingTypeType, options);
+  const v4 = many(children, path, N252, readThoroughfareNameType, options);
+  const v5 = one(children, path, N253, readThoroughfareTrailingTypeType, options);
+  const v6 = one(children, path, N254, readThoroughfarePostDirectionType, options);
+  const v7 = rawChildren(element, children, scope, [N7, N250, N251, N252, N253, N254], true);
   return defined({
     Type: v0,
     AddressLine: filled(v1),
@@ -12988,7 +12999,7 @@ function readThoroughfareThoroughfareNumberRange(
   const keptScope = keeping(v11, scope);
   const children = childElements(element, keptScope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N7, N255, N256], "any", false, options);
+    reportUnread(element, children, path, scope, [N7, N256, N257], "any", false, options);
   }
   const v1 = attribute(element, "RangeType", path, orAbsent(scalarEnum(["Odd","Even"])), options);
   const v2 = attribute(element, "Indicator", path, scalarString, options);
@@ -12998,8 +13009,8 @@ function readThoroughfareThoroughfareNumberRange(
   const v6 = attribute(element, "Type", path, scalarString, options);
   const v7 = attribute(element, "Code", path, scalarString, options);
   const v8 = many(children, path, N7, readAddressLine, options);
-  const v9 = required(one(children, path, N255, readThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom, options, true), path + "/ThoroughfareNumberFrom");
-  const v10 = required(one(children, path, N256, readThoroughfareThoroughfareNumberRangeThoroughfareNumberTo, options, true), path + "/ThoroughfareNumberTo");
+  const v9 = required(one(children, path, N256, readThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom, options, true), path + "/ThoroughfareNumberFrom");
+  const v10 = required(one(children, path, N257, readThoroughfareThoroughfareNumberRangeThoroughfareNumberTo, options, true), path + "/ThoroughfareNumberTo");
   return defined({
     kind: "ThoroughfareNumberRange",
     RangeType: v1,
@@ -13063,10 +13074,10 @@ function readThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom(
   const keptScope = keeping(v2, scope);
   const children = childElements(element, keptScope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N7, N247, N245, N248], "any", true, options);
+    reportUnread(element, children, path, scope, [N7, N248, N246, N249], "any", true, options);
   }
   const v0 = attribute(element, "Code", path, scalarString, options);
-  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, children, path, { [N7]: readAddressLine, [N247]: readThoroughfareNumberPrefix, [N245]: readThoroughfareNumber, [N248]: readThoroughfareNumberSuffix }, options);
+  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, children, path, { [N7]: readAddressLine, [N248]: readThoroughfareNumberPrefix, [N246]: readThoroughfareNumber, [N249]: readThoroughfareNumberSuffix }, options);
   return defined({
     Code: v0,
     content: filled(v1),
@@ -13118,10 +13129,10 @@ function readThoroughfareThoroughfareNumberRangeThoroughfareNumberTo(
   const keptScope = keeping(v2, scope);
   const children = childElements(element, keptScope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N7, N247, N245, N248], "any", true, options);
+    reportUnread(element, children, path, scope, [N7, N248, N246, N249], "any", true, options);
   }
   const v0 = attribute(element, "Code", path, scalarString, options);
-  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, children, path, { [N7]: readAddressLine, [N247]: readThoroughfareNumberPrefix, [N245]: readThoroughfareNumber, [N248]: readThoroughfareNumberSuffix }, options);
+  const v1 = mixed<string | $kml22_gx.AddressLine | $kml22_gx.ThoroughfareNumberPrefix | $kml22_gx.ThoroughfareNumber | $kml22_gx.ThoroughfareNumberSuffix>(element, children, path, { [N7]: readAddressLine, [N248]: readThoroughfareNumberPrefix, [N246]: readThoroughfareNumber, [N249]: readThoroughfareNumberSuffix }, options);
   return defined({
     Code: v0,
     content: filled(v1),
@@ -13210,12 +13221,12 @@ function readTimeSpan(
 ): $kml22_gx.TimeSpan {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N257, N258], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N258, N259], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N257, scalarElement(scalarString), options);
-  const v3 = one(children, path, N258, scalarElement(scalarString), options);
+  const v2 = one(children, path, N258, scalarElement(scalarString), options);
+  const v3 = one(children, path, N259, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13251,12 +13262,12 @@ function readTimeSpanElement(
 ): $kml22_gx.TimeSpanElement {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N257, N258], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N258, N259], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N257, scalarElement(scalarString), options);
-  const v3 = one(children, path, N258, scalarElement(scalarString), options);
+  const v2 = one(children, path, N258, scalarElement(scalarString), options);
+  const v3 = one(children, path, N259, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13292,11 +13303,11 @@ function readTimeStamp(
 ): $kml22_gx.TimeStamp {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N259], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N260], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N259, scalarElement(scalarString), options);
+  const v2 = one(children, path, N260, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13328,11 +13339,11 @@ function readTimeStampElement(
 ): $kml22_gx.TimeStampElement {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N259], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N260], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N259, scalarElement(scalarString), options);
+  const v2 = one(children, path, N260, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13364,30 +13375,30 @@ function readTour(
 ): $kml22_gx.Tour {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N120, N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N57, N58, N97, N98, N131, N87, N88, N65, N132, N133, N134, N135, N101], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N121, N122, N123, N124, N125, N126, N127, N128, N129, N130, N131, N58, N59, N98, N99, N132, N88, N89, N66, N133, N134, N135, N136, N102], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N120, scalarElement(scalarString), options);
-  const v3 = one(children, path, N121, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = one(children, path, N123, readAtomPersonConstruct, options);
-  const v6 = one(children, path, N124, readLink, options);
-  const v7 = one(children, path, N125, scalarElement(scalarString), options);
-  const v8 = one(children, path, N126, readAddressDetailsType, options);
-  const v9 = one(children, path, N127, scalarElement(scalarString), options);
-  const v10 = one(children, path, N128, readSnippetType, options);
-  const v11 = one(children, path, N129, scalarElement(scalarString), options);
-  const v12 = one(children, path, N130, scalarElement(scalarString), options);
-  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N57]: readLookAt, [N58]: readCamera }, options);
-  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N97]: readTimeStamp, [N98]: readTimeSpan }, options);
-  const v15 = one(children, path, N131, scalarElement(scalarString), options);
-  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N87]: readStyle, [N88]: readStyleMap }, options);
-  const v17 = one(children, path, N65, readRegionType, options);
-  const v18 = one(children, path, N132, readMetadataType, options);
-  const v19 = one(children, path, N133, readExtendedDataType, options);
-  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N134]: unlessEmpty(readBalloonVisibility, []), [N135]: unlessEmpty(readRank, []) }, options));
-  const v21 = one(children, path, N101, readPlaylistType, options);
+  const v2 = one(children, path, N121, scalarElement(scalarString), options);
+  const v3 = one(children, path, N122, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N123, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = one(children, path, N124, readAtomPersonConstruct, options);
+  const v6 = one(children, path, N125, readLink, options);
+  const v7 = one(children, path, N126, scalarElement(scalarString), options);
+  const v8 = one(children, path, N127, readAddressDetailsType, options);
+  const v9 = one(children, path, N128, scalarElement(scalarString), options);
+  const v10 = one(children, path, N129, readSnippetType, options);
+  const v11 = one(children, path, N130, scalarElement(scalarString), options);
+  const v12 = one(children, path, N131, scalarElement(scalarString), options);
+  const v13 = oneOf<$kml22_gx.LookAt | $kml22_gx.Camera>(children, path, { [N58]: readLookAt, [N59]: readCamera }, options);
+  const v14 = oneOf<$kml22_gx.TimeStamp | $kml22_gx.TimeSpan>(children, path, { [N98]: readTimeStamp, [N99]: readTimeSpan }, options);
+  const v15 = one(children, path, N132, scalarElement(scalarString), options);
+  const v16 = choice<$kml22_gx.Style | $kml22_gx.StyleMap>(children, path, { [N88]: readStyle, [N89]: readStyleMap }, options);
+  const v17 = one(children, path, N66, readRegionType, options);
+  const v18 = one(children, path, N133, readMetadataType, options);
+  const v19 = one(children, path, N134, readExtendedDataType, options);
+  const v20 = present(choice<$kml22_gx.BalloonVisibility | $kml22_gx.Rank | undefined>(children, path, { [N135]: unlessEmpty(readBalloonVisibility, []), [N136]: unlessEmpty(readRank, []) }, options));
+  const v21 = one(children, path, N102, readPlaylistType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13533,11 +13544,11 @@ function readTourControl(
 ): $kml22_gx.TourControl {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N260], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N261], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N260, scalarElement(orAbsent(scalarEnum(["pause"]))), options);
+  const v2 = one(children, path, N261, scalarElement(orAbsent(scalarEnum(["pause"]))), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13569,19 +13580,19 @@ function readTrack(
 ): $kml22_gx.Track {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N259, N261, N262, N75, N133], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N174, N56, N57, N260, N262, N263, N76, N134], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = many(children, path, N259, scalarElement(scalarString), options);
-  const v7 = many(children, path, N261, scalarElement(scalarString), options);
-  const v8 = many(children, path, N262, scalarElement(scalarString), options);
-  const v9 = one(children, path, N75, readModelType, options);
-  const v10 = one(children, path, N133, readExtendedDataType, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N174, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = many(children, path, N260, scalarElement(scalarString), options);
+  const v7 = many(children, path, N262, scalarElement(scalarString), options);
+  const v8 = many(children, path, N263, scalarElement(scalarString), options);
+  const v9 = one(children, path, N76, readModelType, options);
+  const v10 = one(children, path, N134, readExtendedDataType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13670,19 +13681,19 @@ function readTrackType(
 ): $kml22_gx.TrackType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N170, N171, N172, N173, N55, N56, N259, N261, N262, N75, N133], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N171, N172, N173, N174, N56, N57, N260, N262, N263, N76, N134], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N170]: unlessEmpty(readAltitudeOffset, []), [N171]: unlessEmpty(readDrawOrderElement, []) }, options));
-  const v3 = one(children, path, N172, scalarElement(orAbsent(scalarBoolean)), options);
-  const v4 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
-  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N55]: unlessEmpty(readAltitudeMode, []), [N56]: unlessEmpty(readAltitudeModeElement, []) }, options);
-  const v6 = many(children, path, N259, scalarElement(scalarString), options);
-  const v7 = many(children, path, N261, scalarElement(scalarString), options);
-  const v8 = many(children, path, N262, scalarElement(scalarString), options);
-  const v9 = one(children, path, N75, readModelType, options);
-  const v10 = one(children, path, N133, readExtendedDataType, options);
+  const v2 = present(choice<$kml22_gx.AltitudeOffset | $kml22_gx.DrawOrderElement | undefined>(children, path, { [N171]: unlessEmpty(readAltitudeOffset, []), [N172]: unlessEmpty(readDrawOrderElement, []) }, options));
+  const v3 = one(children, path, N173, scalarElement(orAbsent(scalarBoolean)), options);
+  const v4 = one(children, path, N174, scalarElement(orAbsent(scalarBoolean)), options);
+  const v5 = oneOf<$kml22_gx.AltitudeMode | $kml22_gx.AltitudeModeElement | undefined>(children, path, { [N56]: unlessEmpty(readAltitudeMode, []), [N57]: unlessEmpty(readAltitudeModeElement, []) }, options);
+  const v6 = many(children, path, N260, scalarElement(scalarString), options);
+  const v7 = many(children, path, N262, scalarElement(scalarString), options);
+  const v8 = many(children, path, N263, scalarElement(scalarString), options);
+  const v9 = one(children, path, N76, readModelType, options);
+  const v10 = one(children, path, N134, readExtendedDataType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -13770,10 +13781,10 @@ function readUpdate(
 ): $kml22_gx.Update {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N25, N263, N264, N265], [], false, options);
+    reportUnread(element, children, path, scope, [N25, N264, N265, N266], [], false, options);
   }
   const v0 = required(one(children, path, N25, scalarElement(scalarString), options, true), path + "/targetHref");
-  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(children, path, { [N263]: readCreate, [N264]: readDelete, [N265]: readChange }, options);
+  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(children, path, { [N264]: readCreate, [N265]: readDelete, [N266]: readChange }, options);
   return {
     targetHref: v0,
     items: v1,
@@ -13809,10 +13820,10 @@ function readUpdateType(
 ): $kml22_gx.UpdateType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N25, N263, N264, N265], [], false, options);
+    reportUnread(element, children, path, scope, [N25, N264, N265, N266], [], false, options);
   }
   const v0 = required(one(children, path, N25, scalarElement(scalarString), options, true), path + "/targetHref");
-  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(children, path, { [N263]: readCreate, [N264]: readDelete, [N265]: readChange }, options);
+  const v1 = choice<$kml22_gx.Create | $kml22_gx.Delete | $kml22_gx.Change>(children, path, { [N264]: readCreate, [N265]: readDelete, [N266]: readChange }, options);
   return {
     targetHref: v0,
     items: v1,
@@ -13870,19 +13881,19 @@ function readUrl(
 ): $kml22_gx.Url {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N141, N142, N143, N144, N145, N146, N147], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N38, N39, N40, N41, N42, N142, N143, N144, N145, N146, N147, N148], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
   const v2 = one(children, path, N38, scalarElement(scalarString), options);
   const v3 = present(choice<$kml22_gx.XElement | $kml22_gx.YElement | $kml22_gx.W | $kml22_gx.H | undefined>(children, path, { [N39]: unlessEmpty(readXElement, []), [N40]: unlessEmpty(readYElement, []), [N41]: unlessEmpty(readW, []), [N42]: unlessEmpty(readH, []) }, options));
-  const v4 = one(children, path, N141, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
-  const v5 = one(children, path, N142, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N143, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
-  const v7 = one(children, path, N144, scalarElement(orAbsent(scalarNumber)), options);
-  const v8 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
-  const v9 = one(children, path, N146, scalarElement(scalarString), options);
-  const v10 = one(children, path, N147, scalarElement(scalarString), options);
+  const v4 = one(children, path, N142, scalarElement(orAbsent(scalarEnum(["onChange","onInterval","onExpire"]))), options);
+  const v5 = one(children, path, N143, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N144, scalarElement(orAbsent(scalarEnum(["never","onRequest","onStop","onRegion"]))), options);
+  const v7 = one(children, path, N145, scalarElement(orAbsent(scalarNumber)), options);
+  const v8 = one(children, path, N146, scalarElement(orAbsent(scalarNumber)), options);
+  const v9 = one(children, path, N147, scalarElement(scalarString), options);
+  const v10 = one(children, path, N148, scalarElement(scalarString), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -14000,11 +14011,11 @@ function readViewerOptions(
 ): $kml22_gx.ViewerOptions {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N266], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N267], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = many(children, path, N266, readOptionType, options);
+  const v2 = many(children, path, N267, readOptionType, options);
   return defined({
     id: v0,
     targetId: v1,
@@ -14036,15 +14047,15 @@ function readViewVolume(
 ): $kml22_gx.ViewVolume {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N267, N268, N269, N270, N271], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N268, N269, N270, N271, N272], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N267, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N268, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N269, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N270, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N271, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N268, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N269, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N270, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N271, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N272, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -14092,15 +14103,15 @@ function readViewVolumeType(
 ): $kml22_gx.ViewVolumeType {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
-    reportUnread(element, children, path, scope, [N267, N268, N269, N270, N271], ["id", "targetId"], false, options);
+    reportUnread(element, children, path, scope, [N268, N269, N270, N271, N272], ["id", "targetId"], false, options);
   }
   const v0 = attribute(element, "id", path, scalarString, options);
   const v1 = attribute(element, "targetId", path, scalarString, options);
-  const v2 = one(children, path, N267, scalarElement(orAbsent(scalarNumber)), options);
-  const v3 = one(children, path, N268, scalarElement(orAbsent(scalarNumber)), options);
-  const v4 = one(children, path, N269, scalarElement(orAbsent(scalarNumber)), options);
-  const v5 = one(children, path, N270, scalarElement(orAbsent(scalarNumber)), options);
-  const v6 = one(children, path, N271, scalarElement(orAbsent(scalarNumber)), options);
+  const v2 = one(children, path, N268, scalarElement(orAbsent(scalarNumber)), options);
+  const v3 = one(children, path, N269, scalarElement(orAbsent(scalarNumber)), options);
+  const v4 = one(children, path, N270, scalarElement(orAbsent(scalarNumber)), options);
+  const v5 = one(children, path, N271, scalarElement(orAbsent(scalarNumber)), options);
+  const v6 = one(children, path, N272, scalarElement(orAbsent(scalarNumber)), options);
   return defined({
     id: v0,
     targetId: v1,
@@ -14211,8 +14222,8 @@ function readXAL(
     reportUnread(element, children, path, scope, "any", "any", true, options);
   }
   const v1 = attribute(element, "Version", path, scalarString, options);
-  const v2 = many(children, path, N126, readAddressDetailsType, options);
-  const v3 = rawChildren(element, children, scope, [N126], true);
+  const v2 = many(children, path, N127, readAddressDetailsType, options);
+  const v3 = rawChildren(element, children, scope, [N127], true);
   return defined({
     kind: "xAL",
     Version: v1,
@@ -14292,7 +14303,7 @@ export function parseAbstractTourPrimitive(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AbstractTourPrimitive {
-  return rootOf(xml, adapter, N272, readAbstractTourPrimitive, options);
+  return rootOf(xml, adapter, N273, readAbstractTourPrimitive, options);
 }
 
 /** Builds a `<gx:AbstractTourPrimitive>` document. */
@@ -14310,7 +14321,7 @@ export function parseAddressDetails(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AddressDetails {
-  return rootOf(xml, adapter, N126, readAddressDetails, options);
+  return rootOf(xml, adapter, N127, readAddressDetails, options);
 }
 
 /** Builds a `<xal:AddressDetails>` document. */
@@ -14364,7 +14375,7 @@ export function parseAlias(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Alias {
-  return rootOf(xml, adapter, N80, readAlias, options);
+  return rootOf(xml, adapter, N81, readAlias, options);
 }
 
 /** Builds a `<kml:Alias>` document. */
@@ -14382,7 +14393,7 @@ export function parseAltitudeMode(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AltitudeMode {
-  return rootOf(xml, adapter, N55, readAltitudeMode, options);
+  return rootOf(xml, adapter, N56, readAltitudeMode, options);
 }
 
 /** Builds a `<kml:altitudeMode>` document. */
@@ -14400,7 +14411,7 @@ export function parseAltitudeModeElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AltitudeModeElement {
-  return rootOf(xml, adapter, N56, readAltitudeModeElement, options);
+  return rootOf(xml, adapter, N57, readAltitudeModeElement, options);
 }
 
 /** Builds a `<gx:altitudeMode>` document. */
@@ -14418,7 +14429,7 @@ export function parseAltitudeOffset(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AltitudeOffset {
-  return rootOf(xml, adapter, N170, readAltitudeOffset, options);
+  return rootOf(xml, adapter, N171, readAltitudeOffset, options);
 }
 
 /** Builds a `<gx:altitudeOffset>` document. */
@@ -14436,7 +14447,7 @@ export function parseAnimatedUpdate(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.AnimatedUpdate {
-  return rootOf(xml, adapter, N99, readAnimatedUpdate, options);
+  return rootOf(xml, adapter, N100, readAnimatedUpdate, options);
 }
 
 /** Builds a `<gx:AnimatedUpdate>` document. */
@@ -14454,7 +14465,7 @@ export function parseAuthor(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Author {
-  return rootOf(xml, adapter, N123, readAuthor, options);
+  return rootOf(xml, adapter, N124, readAuthor, options);
 }
 
 /** Builds a `<atom:author>` document. */
@@ -14472,7 +14483,7 @@ export function parseBalloonStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.BalloonStyle {
-  return rootOf(xml, adapter, N94, readBalloonStyle, options);
+  return rootOf(xml, adapter, N95, readBalloonStyle, options);
 }
 
 /** Builds a `<kml:BalloonStyle>` document. */
@@ -14490,7 +14501,7 @@ export function parseBalloonVisibility(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.BalloonVisibility {
-  return rootOf(xml, adapter, N134, readBalloonVisibility, options);
+  return rootOf(xml, adapter, N135, readBalloonVisibility, options);
 }
 
 /** Builds a `<gx:balloonVisibility>` document. */
@@ -14508,7 +14519,7 @@ export function parseCamera(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Camera {
-  return rootOf(xml, adapter, N58, readCamera, options);
+  return rootOf(xml, adapter, N59, readCamera, options);
 }
 
 /** Builds a `<kml:Camera>` document. */
@@ -14526,7 +14537,7 @@ export function parseChange(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Change {
-  return rootOf(xml, adapter, N265, readChange, options);
+  return rootOf(xml, adapter, N266, readChange, options);
 }
 
 /** Builds a `<kml:Change>` document. */
@@ -14562,7 +14573,7 @@ export function parseCreate(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Create {
-  return rootOf(xml, adapter, N263, readCreate, options);
+  return rootOf(xml, adapter, N264, readCreate, options);
 }
 
 /** Builds a `<kml:Create>` document. */
@@ -14580,7 +14591,7 @@ export function parseData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Data {
-  return rootOf(xml, adapter, N60, readData, options);
+  return rootOf(xml, adapter, N61, readData, options);
 }
 
 /** Builds a `<kml:Data>` document. */
@@ -14598,7 +14609,7 @@ export function parseDelete(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Delete {
-  return rootOf(xml, adapter, N264, readDelete, options);
+  return rootOf(xml, adapter, N265, readDelete, options);
 }
 
 /** Builds a `<kml:Delete>` document. */
@@ -14616,7 +14627,7 @@ export function parseDepartment(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Department {
-  return rootOf(xml, adapter, N138, readDepartment, options);
+  return rootOf(xml, adapter, N139, readDepartment, options);
 }
 
 /** Builds a `<xal:Department>` document. */
@@ -14634,7 +14645,7 @@ export function parseDocument(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Document {
-  return rootOf(xml, adapter, N61, readDocument, options);
+  return rootOf(xml, adapter, N62, readDocument, options);
 }
 
 /** Builds a `<kml:Document>` document. */
@@ -14652,7 +14663,7 @@ export function parseDrawOrderElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.DrawOrderElement {
-  return rootOf(xml, adapter, N171, readDrawOrderElement, options);
+  return rootOf(xml, adapter, N172, readDrawOrderElement, options);
 }
 
 /** Builds a `<gx:drawOrder>` document. */
@@ -14688,7 +14699,7 @@ export function parseExtendedData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ExtendedData {
-  return rootOf(xml, adapter, N133, readExtendedData, options);
+  return rootOf(xml, adapter, N134, readExtendedData, options);
 }
 
 /** Builds a `<kml:ExtendedData>` document. */
@@ -14706,7 +14717,7 @@ export function parseFlyTo(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.FlyTo {
-  return rootOf(xml, adapter, N100, readFlyTo, options);
+  return rootOf(xml, adapter, N101, readFlyTo, options);
 }
 
 /** Builds a `<gx:FlyTo>` document. */
@@ -14724,7 +14735,7 @@ export function parseFolder(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Folder {
-  return rootOf(xml, adapter, N62, readFolder, options);
+  return rootOf(xml, adapter, N63, readFolder, options);
 }
 
 /** Builds a `<kml:Folder>` document. */
@@ -14742,7 +14753,7 @@ export function parseGroundOverlay(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.GroundOverlay {
-  return rootOf(xml, adapter, N81, readGroundOverlay, options);
+  return rootOf(xml, adapter, N82, readGroundOverlay, options);
 }
 
 /** Builds a `<kml:GroundOverlay>` document. */
@@ -14778,7 +14789,7 @@ export function parseHotSpot(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.HotSpot {
-  return rootOf(xml, adapter, N152, readHotSpot, options);
+  return rootOf(xml, adapter, N153, readHotSpot, options);
 }
 
 /** Builds a `<kml:hotSpot>` document. */
@@ -14796,7 +14807,7 @@ export function parseIcon(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Icon {
-  return rootOf(xml, adapter, N68, readIcon, options);
+  return rootOf(xml, adapter, N69, readIcon, options);
 }
 
 /** Builds a `<kml:Icon>` document. */
@@ -14814,7 +14825,7 @@ export function parseIconStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.IconStyle {
-  return rootOf(xml, adapter, N90, readIconStyle, options);
+  return rootOf(xml, adapter, N91, readIconStyle, options);
 }
 
 /** Builds a `<kml:IconStyle>` document. */
@@ -14832,7 +14843,7 @@ export function parseImagePyramid(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ImagePyramid {
-  return rootOf(xml, adapter, N86, readImagePyramid, options);
+  return rootOf(xml, adapter, N87, readImagePyramid, options);
 }
 
 /** Builds a `<kml:ImagePyramid>` document. */
@@ -14850,7 +14861,7 @@ export function parseInnerBoundaryIs(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.InnerBoundaryIs {
-  return rootOf(xml, adapter, N202, readInnerBoundaryIs, options);
+  return rootOf(xml, adapter, N203, readInnerBoundaryIs, options);
 }
 
 /** Builds a `<kml:innerBoundaryIs>` document. */
@@ -14868,7 +14879,7 @@ export function parseItemIcon(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ItemIcon {
-  return rootOf(xml, adapter, N96, readItemIcon, options);
+  return rootOf(xml, adapter, N97, readItemIcon, options);
 }
 
 /** Builds a `<kml:ItemIcon>` document. */
@@ -14886,7 +14897,7 @@ export function parseKml(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Kml {
-  return rootOf(xml, adapter, N273, readKml, options);
+  return rootOf(xml, adapter, N274, readKml, options);
 }
 
 /** Builds a `<kml:kml>` document. */
@@ -14904,7 +14915,7 @@ export function parseLabelStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LabelStyle {
-  return rootOf(xml, adapter, N91, readLabelStyle, options);
+  return rootOf(xml, adapter, N92, readLabelStyle, options);
 }
 
 /** Builds a `<kml:LabelStyle>` document. */
@@ -14922,7 +14933,7 @@ export function parseLatLonAltBox(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LatLonAltBox {
-  return rootOf(xml, adapter, N66, readLatLonAltBox, options);
+  return rootOf(xml, adapter, N67, readLatLonAltBox, options);
 }
 
 /** Builds a `<kml:LatLonAltBox>` document. */
@@ -14940,7 +14951,7 @@ export function parseLatLonBox(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LatLonBox {
-  return rootOf(xml, adapter, N82, readLatLonBox, options);
+  return rootOf(xml, adapter, N83, readLatLonBox, options);
 }
 
 /** Builds a `<kml:LatLonBox>` document. */
@@ -14958,7 +14969,7 @@ export function parseLatLonQuad(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LatLonQuad {
-  return rootOf(xml, adapter, N106, readLatLonQuad, options);
+  return rootOf(xml, adapter, N107, readLatLonQuad, options);
 }
 
 /** Builds a `<gx:LatLonQuad>` document. */
@@ -14994,7 +15005,7 @@ export function parseLineString(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LineString {
-  return rootOf(xml, adapter, N73, readLineString, options);
+  return rootOf(xml, adapter, N74, readLineString, options);
 }
 
 /** Builds a `<kml:LineString>` document. */
@@ -15012,7 +15023,7 @@ export function parseLineStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LineStyle {
-  return rootOf(xml, adapter, N92, readLineStyle, options);
+  return rootOf(xml, adapter, N93, readLineStyle, options);
 }
 
 /** Builds a `<kml:LineStyle>` document. */
@@ -15030,7 +15041,7 @@ export function parseLink(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Link {
-  return rootOf(xml, adapter, N124, readLink, options);
+  return rootOf(xml, adapter, N125, readLink, options);
 }
 
 /** Builds a `<atom:link>` document. */
@@ -15048,7 +15059,7 @@ export function parseLinkElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LinkElement {
-  return rootOf(xml, adapter, N69, readLinkElement, options);
+  return rootOf(xml, adapter, N70, readLinkElement, options);
 }
 
 /** Builds a `<kml:Link>` document. */
@@ -15066,7 +15077,7 @@ export function parseLinkSnippet(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LinkSnippet {
-  return rootOf(xml, adapter, N197, readLinkSnippet, options);
+  return rootOf(xml, adapter, N198, readLinkSnippet, options);
 }
 
 /** Builds a `<kml:linkSnippet>` document. */
@@ -15084,7 +15095,7 @@ export function parseListStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ListStyle {
-  return rootOf(xml, adapter, N95, readListStyle, options);
+  return rootOf(xml, adapter, N96, readListStyle, options);
 }
 
 /** Builds a `<kml:ListStyle>` document. */
@@ -15120,7 +15131,7 @@ export function parseLocation(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Location {
-  return rootOf(xml, adapter, N76, readLocation, options);
+  return rootOf(xml, adapter, N77, readLocation, options);
 }
 
 /** Builds a `<kml:Location>` document. */
@@ -15138,7 +15149,7 @@ export function parseLod(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Lod {
-  return rootOf(xml, adapter, N67, readLod, options);
+  return rootOf(xml, adapter, N68, readLod, options);
 }
 
 /** Builds a `<kml:Lod>` document. */
@@ -15156,7 +15167,7 @@ export function parseLookAt(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.LookAt {
-  return rootOf(xml, adapter, N57, readLookAt, options);
+  return rootOf(xml, adapter, N58, readLookAt, options);
 }
 
 /** Builds a `<kml:LookAt>` document. */
@@ -15174,7 +15185,7 @@ export function parseMetadata(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Metadata {
-  return rootOf(xml, adapter, N132, readMetadata, options);
+  return rootOf(xml, adapter, N133, readMetadata, options);
 }
 
 /** Builds a `<kml:Metadata>` document. */
@@ -15192,7 +15203,7 @@ export function parseModel(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Model {
-  return rootOf(xml, adapter, N75, readModel, options);
+  return rootOf(xml, adapter, N76, readModel, options);
 }
 
 /** Builds a `<kml:Model>` document. */
@@ -15210,7 +15221,7 @@ export function parseMultiGeometry(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.MultiGeometry {
-  return rootOf(xml, adapter, N71, readMultiGeometry, options);
+  return rootOf(xml, adapter, N72, readMultiGeometry, options);
 }
 
 /** Builds a `<kml:MultiGeometry>` document. */
@@ -15228,7 +15239,7 @@ export function parseMultiTrack(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.MultiTrack {
-  return rootOf(xml, adapter, N108, readMultiTrack, options);
+  return rootOf(xml, adapter, N109, readMultiTrack, options);
 }
 
 /** Builds a `<gx:MultiTrack>` document. */
@@ -15264,7 +15275,7 @@ export function parseNetworkLink(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.NetworkLink {
-  return rootOf(xml, adapter, N64, readNetworkLink, options);
+  return rootOf(xml, adapter, N65, readNetworkLink, options);
 }
 
 /** Builds a `<kml:NetworkLink>` document. */
@@ -15282,7 +15293,7 @@ export function parseNetworkLinkControl(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.NetworkLinkControl {
-  return rootOf(xml, adapter, N158, readNetworkLinkControl, options);
+  return rootOf(xml, adapter, N159, readNetworkLinkControl, options);
 }
 
 /** Builds a `<kml:NetworkLinkControl>` document. */
@@ -15300,7 +15311,7 @@ export function parseOption(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Option {
-  return rootOf(xml, adapter, N266, readOption, options);
+  return rootOf(xml, adapter, N267, readOption, options);
 }
 
 /** Builds a `<gx:option>` document. */
@@ -15318,7 +15329,7 @@ export function parseOrientation(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Orientation {
-  return rootOf(xml, adapter, N77, readOrientation, options);
+  return rootOf(xml, adapter, N78, readOrientation, options);
 }
 
 /** Builds a `<kml:Orientation>` document. */
@@ -15336,7 +15347,7 @@ export function parseOuterBoundaryIs(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OuterBoundaryIs {
-  return rootOf(xml, adapter, N201, readOuterBoundaryIs, options);
+  return rootOf(xml, adapter, N202, readOuterBoundaryIs, options);
 }
 
 /** Builds a `<kml:outerBoundaryIs>` document. */
@@ -15354,7 +15365,7 @@ export function parseOuterColor(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OuterColor {
-  return rootOf(xml, adapter, N175, readOuterColor, options);
+  return rootOf(xml, adapter, N176, readOuterColor, options);
 }
 
 /** Builds a `<gx:outerColor>` document. */
@@ -15372,7 +15383,7 @@ export function parseOuterWidth(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OuterWidth {
-  return rootOf(xml, adapter, N176, readOuterWidth, options);
+  return rootOf(xml, adapter, N177, readOuterWidth, options);
 }
 
 /** Builds a `<gx:outerWidth>` document. */
@@ -15390,7 +15401,7 @@ export function parseOverlayXY(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.OverlayXY {
-  return rootOf(xml, adapter, N235, readOverlayXY, options);
+  return rootOf(xml, adapter, N236, readOverlayXY, options);
 }
 
 /** Builds a `<kml:overlayXY>` document. */
@@ -15408,7 +15419,7 @@ export function parsePair(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Pair {
-  return rootOf(xml, adapter, N89, readPair, options);
+  return rootOf(xml, adapter, N90, readPair, options);
 }
 
 /** Builds a `<kml:Pair>` document. */
@@ -15426,7 +15437,7 @@ export function parsePhotoOverlay(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PhotoOverlay {
-  return rootOf(xml, adapter, N84, readPhotoOverlay, options);
+  return rootOf(xml, adapter, N85, readPhotoOverlay, options);
 }
 
 /** Builds a `<kml:PhotoOverlay>` document. */
@@ -15444,7 +15455,7 @@ export function parsePhysicalWidth(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PhysicalWidth {
-  return rootOf(xml, adapter, N177, readPhysicalWidth, options);
+  return rootOf(xml, adapter, N178, readPhysicalWidth, options);
 }
 
 /** Builds a `<gx:physicalWidth>` document. */
@@ -15462,7 +15473,7 @@ export function parsePlacemark(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Placemark {
-  return rootOf(xml, adapter, N63, readPlacemark, options);
+  return rootOf(xml, adapter, N64, readPlacemark, options);
 }
 
 /** Builds a `<kml:Placemark>` document. */
@@ -15480,7 +15491,7 @@ export function parsePlaylist(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Playlist {
-  return rootOf(xml, adapter, N101, readPlaylist, options);
+  return rootOf(xml, adapter, N102, readPlaylist, options);
 }
 
 /** Builds a `<gx:Playlist>` document. */
@@ -15498,7 +15509,7 @@ export function parsePoint(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Point {
-  return rootOf(xml, adapter, N72, readPoint, options);
+  return rootOf(xml, adapter, N73, readPoint, options);
 }
 
 /** Builds a `<kml:Point>` document. */
@@ -15516,7 +15527,7 @@ export function parsePolygon(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Polygon {
-  return rootOf(xml, adapter, N74, readPolygon, options);
+  return rootOf(xml, adapter, N75, readPolygon, options);
 }
 
 /** Builds a `<kml:Polygon>` document. */
@@ -15534,7 +15545,7 @@ export function parsePolyStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PolyStyle {
-  return rootOf(xml, adapter, N93, readPolyStyle, options);
+  return rootOf(xml, adapter, N94, readPolyStyle, options);
 }
 
 /** Builds a `<kml:PolyStyle>` document. */
@@ -15570,7 +15581,7 @@ export function parsePostBox(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PostBox {
-  return rootOf(xml, adapter, N115, readPostBox, options);
+  return rootOf(xml, adapter, N116, readPostBox, options);
 }
 
 /** Builds a `<xal:PostBox>` document. */
@@ -15606,7 +15617,7 @@ export function parsePremise(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Premise {
-  return rootOf(xml, adapter, N118, readPremise, options);
+  return rootOf(xml, adapter, N119, readPremise, options);
 }
 
 /** Builds a `<xal:Premise>` document. */
@@ -15624,7 +15635,7 @@ export function parsePremiseNumber(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PremiseNumber {
-  return rootOf(xml, adapter, N221, readPremiseNumber, options);
+  return rootOf(xml, adapter, N222, readPremiseNumber, options);
 }
 
 /** Builds a `<xal:PremiseNumber>` document. */
@@ -15642,7 +15653,7 @@ export function parsePremiseNumberPrefix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PremiseNumberPrefix {
-  return rootOf(xml, adapter, N223, readPremiseNumberPrefix, options);
+  return rootOf(xml, adapter, N224, readPremiseNumberPrefix, options);
 }
 
 /** Builds a `<xal:PremiseNumberPrefix>` document. */
@@ -15660,7 +15671,7 @@ export function parsePremiseNumberSuffix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.PremiseNumberSuffix {
-  return rootOf(xml, adapter, N224, readPremiseNumberSuffix, options);
+  return rootOf(xml, adapter, N225, readPremiseNumberSuffix, options);
 }
 
 /** Builds a `<xal:PremiseNumberSuffix>` document. */
@@ -15678,7 +15689,7 @@ export function parseRank(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Rank {
-  return rootOf(xml, adapter, N135, readRank, options);
+  return rootOf(xml, adapter, N136, readRank, options);
 }
 
 /** Builds a `<gx:rank>` document. */
@@ -15696,7 +15707,7 @@ export function parseRegion(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Region {
-  return rootOf(xml, adapter, N65, readRegion, options);
+  return rootOf(xml, adapter, N66, readRegion, options);
 }
 
 /** Builds a `<kml:Region>` document. */
@@ -15714,7 +15725,7 @@ export function parseResourceMap(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ResourceMap {
-  return rootOf(xml, adapter, N79, readResourceMap, options);
+  return rootOf(xml, adapter, N80, readResourceMap, options);
 }
 
 /** Builds a `<kml:ResourceMap>` document. */
@@ -15732,7 +15743,7 @@ export function parseRotationXY(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.RotationXY {
-  return rootOf(xml, adapter, N237, readRotationXY, options);
+  return rootOf(xml, adapter, N238, readRotationXY, options);
 }
 
 /** Builds a `<kml:rotationXY>` document. */
@@ -15750,7 +15761,7 @@ export function parseScaleElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ScaleElement {
-  return rootOf(xml, adapter, N78, readScaleElement, options);
+  return rootOf(xml, adapter, N79, readScaleElement, options);
 }
 
 /** Builds a `<kml:Scale>` document. */
@@ -15768,7 +15779,7 @@ export function parseSchema(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Schema {
-  return rootOf(xml, adapter, N136, readSchema, options);
+  return rootOf(xml, adapter, N137, readSchema, options);
 }
 
 /** Builds a `<kml:Schema>` document. */
@@ -15786,7 +15797,7 @@ export function parseSchemaData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SchemaData {
-  return rootOf(xml, adapter, N59, readSchemaData, options);
+  return rootOf(xml, adapter, N60, readSchemaData, options);
 }
 
 /** Builds a `<kml:SchemaData>` document. */
@@ -15804,7 +15815,7 @@ export function parseScreenOverlay(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ScreenOverlay {
-  return rootOf(xml, adapter, N83, readScreenOverlay, options);
+  return rootOf(xml, adapter, N84, readScreenOverlay, options);
 }
 
 /** Builds a `<kml:ScreenOverlay>` document. */
@@ -15822,7 +15833,7 @@ export function parseScreenXY(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ScreenXY {
-  return rootOf(xml, adapter, N236, readScreenXY, options);
+  return rootOf(xml, adapter, N237, readScreenXY, options);
 }
 
 /** Builds a `<kml:screenXY>` document. */
@@ -15840,7 +15851,7 @@ export function parseSimpleArrayData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleArrayData {
-  return rootOf(xml, adapter, N234, readSimpleArrayData, options);
+  return rootOf(xml, adapter, N235, readSimpleArrayData, options);
 }
 
 /** Builds a `<gx:SimpleArrayData>` document. */
@@ -15858,7 +15869,7 @@ export function parseSimpleArrayField(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleArrayField {
-  return rootOf(xml, adapter, N232, readSimpleArrayField, options);
+  return rootOf(xml, adapter, N233, readSimpleArrayField, options);
 }
 
 /** Builds a `<gx:SimpleArrayField>` document. */
@@ -15876,7 +15887,7 @@ export function parseSimpleData(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleData {
-  return rootOf(xml, adapter, N233, readSimpleData, options);
+  return rootOf(xml, adapter, N234, readSimpleData, options);
 }
 
 /** Builds a `<kml:SimpleData>` document. */
@@ -15894,7 +15905,7 @@ export function parseSimpleField(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SimpleField {
-  return rootOf(xml, adapter, N231, readSimpleField, options);
+  return rootOf(xml, adapter, N232, readSimpleField, options);
 }
 
 /** Builds a `<kml:SimpleField>` document. */
@@ -15912,7 +15923,7 @@ export function parseSize(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Size {
-  return rootOf(xml, adapter, N238, readSize, options);
+  return rootOf(xml, adapter, N239, readSize, options);
 }
 
 /** Builds a `<kml:size>` document. */
@@ -15930,7 +15941,7 @@ export function parseSnippetElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SnippetElement {
-  return rootOf(xml, adapter, N128, readSnippetElement, options);
+  return rootOf(xml, adapter, N129, readSnippetElement, options);
 }
 
 /** Builds a `<kml:Snippet>` document. */
@@ -15948,7 +15959,7 @@ export function parseSoundCue(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.SoundCue {
-  return rootOf(xml, adapter, N102, readSoundCue, options);
+  return rootOf(xml, adapter, N103, readSoundCue, options);
 }
 
 /** Builds a `<gx:SoundCue>` document. */
@@ -15966,7 +15977,7 @@ export function parseStyle(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Style {
-  return rootOf(xml, adapter, N87, readStyle, options);
+  return rootOf(xml, adapter, N88, readStyle, options);
 }
 
 /** Builds a `<kml:Style>` document. */
@@ -15984,7 +15995,7 @@ export function parseStyleMap(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.StyleMap {
-  return rootOf(xml, adapter, N88, readStyleMap, options);
+  return rootOf(xml, adapter, N89, readStyleMap, options);
 }
 
 /** Builds a `<kml:StyleMap>` document. */
@@ -16020,7 +16031,7 @@ export function parseThoroughfareNumber(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ThoroughfareNumber {
-  return rootOf(xml, adapter, N245, readThoroughfareNumber, options);
+  return rootOf(xml, adapter, N246, readThoroughfareNumber, options);
 }
 
 /** Builds a `<xal:ThoroughfareNumber>` document. */
@@ -16038,7 +16049,7 @@ export function parseThoroughfareNumberPrefix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ThoroughfareNumberPrefix {
-  return rootOf(xml, adapter, N247, readThoroughfareNumberPrefix, options);
+  return rootOf(xml, adapter, N248, readThoroughfareNumberPrefix, options);
 }
 
 /** Builds a `<xal:ThoroughfareNumberPrefix>` document. */
@@ -16056,7 +16067,7 @@ export function parseThoroughfareNumberSuffix(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ThoroughfareNumberSuffix {
-  return rootOf(xml, adapter, N248, readThoroughfareNumberSuffix, options);
+  return rootOf(xml, adapter, N249, readThoroughfareNumberSuffix, options);
 }
 
 /** Builds a `<xal:ThoroughfareNumberSuffix>` document. */
@@ -16074,7 +16085,7 @@ export function parseTimeSpan(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeSpan {
-  return rootOf(xml, adapter, N98, readTimeSpan, options);
+  return rootOf(xml, adapter, N99, readTimeSpan, options);
 }
 
 /** Builds a `<kml:TimeSpan>` document. */
@@ -16092,7 +16103,7 @@ export function parseTimeSpanElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeSpanElement {
-  return rootOf(xml, adapter, N47, readTimeSpanElement, options);
+  return rootOf(xml, adapter, N48, readTimeSpanElement, options);
 }
 
 /** Builds a `<gx:TimeSpan>` document. */
@@ -16110,7 +16121,7 @@ export function parseTimeStamp(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeStamp {
-  return rootOf(xml, adapter, N97, readTimeStamp, options);
+  return rootOf(xml, adapter, N98, readTimeStamp, options);
 }
 
 /** Builds a `<kml:TimeStamp>` document. */
@@ -16128,7 +16139,7 @@ export function parseTimeStampElement(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TimeStampElement {
-  return rootOf(xml, adapter, N46, readTimeStampElement, options);
+  return rootOf(xml, adapter, N47, readTimeStampElement, options);
 }
 
 /** Builds a `<gx:TimeStamp>` document. */
@@ -16146,7 +16157,7 @@ export function parseTour(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Tour {
-  return rootOf(xml, adapter, N103, readTour, options);
+  return rootOf(xml, adapter, N104, readTour, options);
 }
 
 /** Builds a `<gx:Tour>` document. */
@@ -16164,7 +16175,7 @@ export function parseTourControl(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.TourControl {
-  return rootOf(xml, adapter, N104, readTourControl, options);
+  return rootOf(xml, adapter, N105, readTourControl, options);
 }
 
 /** Builds a `<gx:TourControl>` document. */
@@ -16182,7 +16193,7 @@ export function parseTrack(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Track {
-  return rootOf(xml, adapter, N107, readTrack, options);
+  return rootOf(xml, adapter, N108, readTrack, options);
 }
 
 /** Builds a `<gx:Track>` document. */
@@ -16236,7 +16247,7 @@ export function parseUrl(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Url {
-  return rootOf(xml, adapter, N70, readUrl, options);
+  return rootOf(xml, adapter, N71, readUrl, options);
 }
 
 /** Builds a `<kml:Url>` document. */
@@ -16254,7 +16265,7 @@ export function parseViewerOptions(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ViewerOptions {
-  return rootOf(xml, adapter, N48, readViewerOptions, options);
+  return rootOf(xml, adapter, N49, readViewerOptions, options);
 }
 
 /** Builds a `<gx:ViewerOptions>` document. */
@@ -16272,7 +16283,7 @@ export function parseViewVolume(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.ViewVolume {
-  return rootOf(xml, adapter, N85, readViewVolume, options);
+  return rootOf(xml, adapter, N86, readViewVolume, options);
 }
 
 /** Builds a `<kml:ViewVolume>` document. */
@@ -16308,7 +16319,7 @@ export function parseWait(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.Wait {
-  return rootOf(xml, adapter, N105, readWait, options);
+  return rootOf(xml, adapter, N106, readWait, options);
 }
 
 /** Builds a `<gx:Wait>` document. */
@@ -16326,7 +16337,7 @@ export function parseXAL(
   adapter: XmlAdapter,
   options: XmlReadOptions = {},
 ): $kml22_gx.XAL {
-  return rootOf(xml, adapter, N274, readXAL, options);
+  return rootOf(xml, adapter, N275, readXAL, options);
 }
 
 /** Builds a `<xal:xAL>` document. */
