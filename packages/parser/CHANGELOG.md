@@ -1,5 +1,17 @@
 # @kml-ts/parser
 
+## 0.8.0
+
+### Minor Changes
+
+- 5b84d11: `@kml-ts/parser/kml22-gx` and `@kml-ts/parser/kml23` have `parseKmlStream` too. It gives the `Kml` elements of that version, from KML or KMZ, without the code for the other version.
+- 5b84d11: `parseKmlStream` unpacks the KML file of a KMZ while it reads it, which takes much less memory. The zip adapters give the files of an archive in chunks with the new method `stream`. It is optional: an adapter of your own works without it, and then the file is unpacked first, as before. The error for a file above `maxKmlBytes` can now come after some pieces.
+
+### Patch Changes
+
+- @kml-ts/kml22-gx@0.8.0
+  - @kml-ts/kml23@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
