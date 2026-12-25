@@ -1,10 +1,38 @@
-import type { KmzArchive, ReadKmzOptions, ZipAdapter } from "../../kmz-types.js";
+import type { KmzArchive, ReadKmzOptions, ZipAdapter, ZipEntry } from "../../kmz-types.js";
 import { decodeXml } from "./decode-xml.js";
 import { KmzError } from "./error.js";
 import { fileLookup } from "./file-lookup.js";
 import { limitOf, readWithin } from "./limits.js";
 
 const KML_FILE = /\.kml$/i;
+
+/** An archive with its main KML file uncompressed. */
+interface OpenKmz {
+  readonly main: ZipEntry;
+  /** The content of `main`. */
+  readonly bytes: Uint8Array;
+  /** The other files. */
+  readonly files: readonly ZipEntry[];
+}
+
+/** Opens an archive and uncompresses its main KML file: see {@link readKmz}. */
+export async function openKmz(
+  kmz: Uint8Array | ArrayBuffer,
+  zip: ZipAdapter,
+  options?: ReadKmzOptions,
+): Promise<OpenKmz> {
+  const limit = limitOf("maxKmlBytes", options);
+  const entries = await zip.read(kmz instanceof ArrayBuffer ? new Uint8Array(kmz) : kmz);
+  const main = entries.find((entry) => KML_FILE.test(entry.path));
+  if (main === undefined) {
+    throw new KmzError("the KMZ archive has no .kml file");
+  }
+  return {
+    main,
+    bytes: await readWithin(main, limit),
+    files: entries.filter((entry) => entry !== main),
+  };
+}
 
 /**
  * Opens a KMZ archive: finds its main KML file and reads it as text, without
@@ -41,16 +69,10 @@ export async function readKmz(
   zip: ZipAdapter,
   options?: ReadKmzOptions,
 ): Promise<KmzArchive> {
-  const limit = limitOf("maxKmlBytes", options);
-  const entries = await zip.read(kmz instanceof ArrayBuffer ? new Uint8Array(kmz) : kmz);
-  const main = entries.find((entry) => KML_FILE.test(entry.path));
-  if (main === undefined) {
-    throw new KmzError("the KMZ archive has no .kml file");
-  }
-  const files = entries.filter((entry) => entry !== main);
+  const { main, files, bytes } = await openKmz(kmz, zip, options);
   return {
     path: main.path,
-    xml: decodeXml(await readWithin(main, limit)),
+    xml: decodeXml(bytes),
     files,
     file: fileLookup(main.path, files),
   };
