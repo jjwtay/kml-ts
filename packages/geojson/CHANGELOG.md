@@ -1,5 +1,18 @@
 # @kml-ts/geojson
 
+## 0.9.0
+
+### Minor Changes
+
+- 1580451: `parseCoordinates`, and with it `toGeoJson`, reads coordinates with a comma after each position, such as `1,2,3, 4,5,6,`, which were an error. Where the numbers can be read in more than one way, as in `1,2, 4,5,`, it still throws a `CoordinatesError`.
+
+### Patch Changes
+
+- Updated dependencies [1580451]
+- Updated dependencies [c8545ed]
+- Updated dependencies [711b86e]
+  - @kml-ts/parser@0.9.0
+
 ## 0.8.1
 
 ### Patch Changes
