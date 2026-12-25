@@ -45,6 +45,6 @@ export function cascadingStyleReplacements({
   namespaceAliases,
 }: KmlReadOptions): Replacements {
   return cascadingStyles === "style"
-    ? { [`{${GX_NAMESPACE}}CascadingStyle`]: styleOfCascadingStyle(namespaceAliases) }
+    ? { [`{${GX_NAMESPACE}}CascadingStyle`]: { replace: styleOfCascadingStyle(namespaceAliases) } }
     : {};
 }

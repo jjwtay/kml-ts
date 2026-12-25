@@ -74,7 +74,7 @@ export function misplacedTrackReplacements({
   if (tracks !== "anyNamespace") {
     return {};
   }
-  const replacement = trackInGx(namespaceAliases);
+  const replacement = { replace: trackInGx(namespaceAliases) };
   const names = TRACKS.flatMap((name) => [gxName(name), ...kmlNames(name, namespaceAliases)]);
   return Object.fromEntries(names.map((name) => [name, replacement]));
 }
