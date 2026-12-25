@@ -1,5 +1,13 @@
 # @kml-ts/zip-adapter-jszip
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [d8edc45]
+- Updated dependencies [855288b]
+  - @kml-ts/parser@0.8.1
+
 ## 0.8.0
 
 ### Minor Changes

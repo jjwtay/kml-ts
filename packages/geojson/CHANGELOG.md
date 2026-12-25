@@ -1,5 +1,14 @@
 # @kml-ts/geojson
 
+## 0.8.1
+
+### Patch Changes
+
+- 855288b: `parseCoordinates` and `parseCoord` are faster, and with them `toGeoJson` for long lines and tracks. A very long number with a mistake after it no longer takes them many seconds.
+- Updated dependencies [d8edc45]
+- Updated dependencies [855288b]
+  - @kml-ts/parser@0.8.1
+
 ## 0.8.0
 
 ### Patch Changes

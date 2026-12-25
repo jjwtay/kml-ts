@@ -1,5 +1,11 @@
 # @kml-ts/kml23
 
+## 0.8.1
+
+### Patch Changes
+
+- d8edc45: The packages accept version 0.17 of `@xmlez/adapter` as well. With it comes `@xmlez/adapter-sax`: its `saxAdapter` makes `parseKml` faster than with `fastXmlParserAdapter`, and works in web workers. The README of `@kml-ts/parser` says when to use which adapter.
+
 ## 0.8.0
 
 No changes in this release.

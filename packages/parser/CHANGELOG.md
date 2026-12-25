@@ -1,5 +1,15 @@
 # @kml-ts/parser
 
+## 0.8.1
+
+### Patch Changes
+
+- d8edc45: The packages accept version 0.17 of `@xmlez/adapter` as well. With it comes `@xmlez/adapter-sax`: its `saxAdapter` makes `parseKml` faster than with `fastXmlParserAdapter`, and works in web workers. The README of `@kml-ts/parser` says when to use which adapter.
+- 855288b: `parseCoordinates` and `parseCoord` are faster, and with them `toGeoJson` for long lines and tracks. A very long number with a mistake after it no longer takes them many seconds.
+- Updated dependencies [d8edc45]
+  - @kml-ts/kml22-gx@0.8.1
+  - @kml-ts/kml23@0.8.1
+
 ## 0.8.0
 
 ### Minor Changes
