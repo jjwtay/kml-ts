@@ -1,15 +1,19 @@
-/** Times on large files. Run it with nothing else running. */
-import { toGeoJson } from "@kml-ts/geojson";
-import { buildKml, parseKml } from "@kml-ts/parser";
+/**
+ * Times on large files, of our checkout, our published packages and the other
+ * libraries. Every task runs once in each round, so that what else the computer
+ * does slows all of them down and not only the one that runs at that time.
+ */
 import { DOMParser } from "@xmldom/xmldom";
 import { DOMParser as LinkeDomParser } from "linkedom";
 
+import * as published from "../published/kml-ts.mjs";
 import { acKit } from "./ac-kit.mjs";
-import { adapters } from "./adapters.mjs";
 import { isInstalled } from "./installed.mjs";
+import * as checkout from "./kml-ts.mjs";
 
 const { kml } = isInstalled("@tmcw/togeojson") ? await import("@tmcw/togeojson") : {};
-const RUNS = 7;
+/** The first round is not counted: the code is not compiled yet. */
+const ROUNDS = 8;
 
 const file = (content) =>
   `<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Style id="s"><LineStyle><color>ff0000ff</color><width>3</width></LineStyle></Style>${content}</Document></kml>`;
@@ -37,28 +41,48 @@ const inputs = {
   ),
 };
 
-function time(run) {
-  const times = list(RUNS, () => {
-    const start = performance.now();
-    run();
-    return performance.now() - start;
-  }).toSorted((a, b) => a - b);
-  return { median: Math.round(times[Math.floor(RUNS / 2)]), fastest: Math.round(times[0]) };
+/** The times of each task, in ms, without those of the first round. */
+function timeInTurns(tasks) {
+  const names = Object.keys(tasks);
+  const times = Object.fromEntries(names.map((name) => [name, []]));
+  for (let round = 0; round < ROUNDS; round++) {
+    // Back and forth, so that no task always runs after the same other one.
+    for (const name of round % 2 === 0 ? names : names.toReversed()) {
+      const start = performance.now();
+      tasks[name]();
+      times[name].push(performance.now() - start);
+    }
+  }
+  return Object.fromEntries(names.map((name) => [name, summary(times[name].slice(1))]));
+}
+
+function summary(times) {
+  const sorted = times.toSorted((a, b) => a - b);
+  return {
+    median: Math.round(sorted[Math.floor(sorted.length / 2)]),
+    fastest: Math.round(sorted[0]),
+  };
+}
+
+/** Reading, writing and reading to GeoJSON with one installation of our packages. */
+function ourTasks({ adapters, buildKml, parseKml, toGeoJson }, xml, suffix) {
+  return Object.fromEntries(
+    Object.entries(adapters).flatMap(([name, adapter]) => {
+      const document = parseKml(xml, adapter);
+      return [
+        [`${name}${suffix}: read`, () => parseKml(xml, adapter)],
+        [`${name}${suffix}: write`, () => buildKml(document, adapter)],
+        [`${name}${suffix}: read to GeoJSON`, () => toGeoJson(parseKml(xml, adapter))],
+      ];
+    }),
+  );
 }
 
 for (const [input, xml] of Object.entries(inputs)) {
   const theirs = acKit?.parseKml(xml).document;
   const tasks = {
-    ...Object.fromEntries(
-      Object.entries(adapters).flatMap(([name, adapter]) => {
-        const document = parseKml(xml, adapter);
-        return [
-          [`${name}: read`, () => parseKml(xml, adapter)],
-          [`${name}: write`, () => buildKml(document, adapter)],
-          [`${name}: read to GeoJSON`, () => toGeoJson(parseKml(xml, adapter))],
-        ];
-      }),
-    ),
+    ...ourTasks(checkout, xml, ""),
+    ...ourTasks(published, xml, ", published"),
     ...(acKit && {
       "ac-kit: read": () => acKit.parseKml(xml),
       "ac-kit: write": () => acKit.printKml(theirs),
@@ -69,6 +93,6 @@ for (const [input, xml] of Object.entries(inputs)) {
       "togeojson with linkedom": () => kml(new LinkeDomParser().parseFromString(xml, "text/xml")),
     }),
   };
-  console.log(`${input}, ${(xml.length / 1e6).toFixed(1)} MB, in ms (${RUNS} runs)`);
-  console.table(Object.fromEntries(Object.entries(tasks).map(([name, run]) => [name, time(run)])));
+  console.log(`${input}, ${(xml.length / 1e6).toFixed(1)} MB, in ms (${ROUNDS - 1} rounds)`);
+  console.table(timeInTurns(tasks));
 }
