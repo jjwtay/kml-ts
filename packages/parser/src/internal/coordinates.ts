@@ -18,7 +18,19 @@ export class CoordinatesError extends Error {
   override readonly name: string = "CoordinatesError";
 }
 
-const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+// `\d+\.?\d*` would match the same, but takes very long for many digits with a mistake after them.
+const DIGITS = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?`;
+const NUMBER = new RegExp(`^${DIGITS}$`, "i");
+
+/** Two to four numbers with `separator` between them. */
+function numbersWith(separator: string): RegExp {
+  const number = `(${DIGITS})`;
+  const optional = `(?:${separator}${number})?`;
+  return new RegExp(`^${number}${separator}${number}${optional}${optional}$`, "i");
+}
+
+const WITH_COMMAS = numbersWith(",");
+const WITH_SPACES = numbersWith(" ");
 
 /** The number `text` is, or `NaN`. `Number` alone also takes an empty text and `0x10`. */
 function numberOf(text: string): number {
@@ -44,6 +56,51 @@ function positionOf(parts: readonly string[], text: string, canHaveFourth: boole
 }
 
 /**
+ * The position in `text` when it has the usual form, `form`. Files can have
+ * hundreds of thousands of positions, and this is much faster than `positionOf`.
+ */
+function usualPositionOf(text: string, form: RegExp): Position | undefined {
+  const match = form.exec(text);
+  if (match === null) {
+    return undefined;
+  }
+  const longitude = Number(match[1]);
+  const latitude = Number(match[2]);
+  const altitude = match[3] === undefined ? undefined : Number(match[3]);
+  if (
+    !Number.isFinite(longitude) ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(altitude ?? 0) ||
+    !Number.isFinite(Number(match[4] ?? 0))
+  ) {
+    return undefined;
+  }
+  return altitude === undefined ? [longitude, latitude] : [longitude, latitude, altitude];
+}
+
+/** The positions, or `undefined` when one of them does not have the usual form. */
+function usualPositionsOf(coordinates: readonly string[]): Position[] | undefined {
+  const positions: Position[] = [];
+  for (const text of coordinates) {
+    const position = usualPositionOf(text, WITH_COMMAS);
+    if (position === undefined) {
+      return undefined;
+    }
+    positions.push(position);
+  }
+  return positions;
+}
+
+/** The positions of a list in which some have spaces beside their commas, or a mistake. */
+function unusualPositionsOf(coordinates: readonly string[]): Position[] {
+  const text = coordinates.join(" ").replaceAll(/ ?, ?/g, ",").trim();
+  const asWritten = new Set(coordinates);
+  return text === ""
+    ? []
+    : text.split(/\s+/).map((tuple) => positionOf(tuple.split(","), tuple, asWritten.has(tuple)));
+}
+
+/**
  * Reads the `coordinates` of a point, line, ring or `gx:LatLonQuad` as numbers.
  *
  * Spaces beside a comma, as in `1, 2`, are not valid KML, but real files have
@@ -66,11 +123,8 @@ function positionOf(parts: readonly string[], text: string, canHaveFourth: boole
  * ```
  */
 export function parseCoordinates(coordinates: readonly string[] | undefined): Position[] {
-  const text = (coordinates ?? []).join(" ").replaceAll(/ ?, ?/g, ",").trim();
-  const asWritten = new Set(coordinates);
-  return text === ""
-    ? []
-    : text.split(/\s+/).map((tuple) => positionOf(tuple.split(","), tuple, asWritten.has(tuple)));
+  const items = coordinates ?? [];
+  return usualPositionsOf(items) ?? unusualPositionsOf(items);
 }
 
 /**
@@ -90,7 +144,9 @@ export function parseCoordinates(coordinates: readonly string[] | undefined): Po
  */
 export function parseCoord(coord: string): Position | undefined {
   const text = coord.trim();
-  return text === "" ? undefined : positionOf(text.split(/\s+/), text, true);
+  return text === ""
+    ? undefined
+    : (usualPositionOf(text, WITH_SPACES) ?? positionOf(text.split(/\s+/), text, true));
 }
 
 function written(position: Position, separator: string): string {
