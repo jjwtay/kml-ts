@@ -1,5 +1,13 @@
 # @kml-ts/zip-adapter-fflate
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [f539a39]
+- Updated dependencies [1c74262]
+  - @kml-ts/parser@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
