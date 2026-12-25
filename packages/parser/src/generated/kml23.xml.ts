@@ -2,7 +2,42 @@
 import { XmlDataError, createElement, createText, getAttributes, getChildren, getTagName, isXmlText, type XmlAdapter, type XmlElement, type XmlNode, type XmlReadOptions, type XmlReadReport, type XmlReadReportReason, type XmlWriteOptions } from "@xmlez/adapter";
 import type * as $kml23 from "@kml-ts/kml23";
 
-type Scalar<T> = (text: string, path: string, options: XmlReadOptions) => T;
+type Scalar<T> = (text: string, path: string, options: Reading) => T;
+
+interface Reading {
+  readonly given: XmlReadOptions;
+  readonly recovers: boolean;
+  readonly onReport: ((report: XmlReadReport) => void) | undefined;
+  readonly reports: XmlReadReport[];
+  depth: number;
+  readonly names: Map<string, Map<string, string>>;
+  readonly root: Scope;
+  readonly rootNames: Map<string, string>;
+}
+
+function readingOf(given: XmlReadOptions, root: Scope): Reading {
+  const reports: XmlReadReport[] = [];
+  const reading: Reading = {
+    given,
+    recovers: given.errors === "report" || given.errors === "ignore",
+    onReport:
+      given.onReport === undefined || given.errors === "ignore"
+        ? undefined
+        : (report) => {
+            if (reading.depth === 0) {
+              given.onReport?.(report);
+            } else {
+              reports.push(report);
+            }
+          },
+    reports,
+    depth: 0,
+    names: new Map(),
+    root,
+    rootNames: new Map(),
+  };
+  return reading;
+}
 
 type Scope = Readonly<Record<string, string>>;
 
@@ -10,7 +45,7 @@ type Read<T> = (
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ) => T;
 
 interface Child {
@@ -80,7 +115,7 @@ function exactly<T>(read: Scalar<T>): Scalar<T> {
       return fail(path, 'expected a finite number, got "' + text + '"');
     }
     return !Number.isFinite(value) ||
-      (options.inexactIntegers !== "round" &&
+      (options.given.inexactIntegers !== "round" &&
         /^[+-]?[0-9]+$/.test(text.trim()) &&
         BigInt(text) !== BigInt(value))
       ? fail(path, text.trim() + " cannot be read exactly as a number")
@@ -95,7 +130,7 @@ const integerText = (value: number | string): string =>
 
 const scalarBoolean: Scalar<boolean> = (text, path, options) => {
   const trimmed = text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
-  const value = options.booleans === "ignoreCase" ? trimmed.toLowerCase() : trimmed;
+  const value = options.given.booleans === "ignoreCase" ? trimmed.toLowerCase() : trimmed;
   if (value === "true" || value === "1") {
     return true;
   }
@@ -117,7 +152,7 @@ function scalarEnum<const T extends string>(values: readonly T[]): Scalar<T> {
 
 function orAbsent<T>(read: Scalar<T>): Scalar<T | undefined> {
   return (text, path, options) =>
-    options.emptyScalars === "absent" && /^[ \t\r\n]*$/.test(text)
+    options.given.emptyScalars === "absent" && /^[ \t\r\n]*$/.test(text)
       ? undefined
       : read(text, path, options);
 }
@@ -143,24 +178,28 @@ function filled<T extends { readonly length: number }>(values: T): T | undefined
 }
 
 function scopeOf(element: XmlElement, parent: Scope): Scope {
+  const attributes = element[":@"];
+  if (attributes === undefined) {
+    return parent;
+  }
   let scope = parent;
-  for (const [name, value] of Object.entries(getAttributes(element))) {
-    if (name === "xmlns") {
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key === "@_xmlns") {
       scope = { ...scope, "": value };
-    } else if (name.startsWith("xmlns:")) {
-      scope = { ...scope, [name.slice(6)]: value };
+    } else if (key.startsWith("@_xmlns:")) {
+      scope = { ...scope, [key.slice(8)]: value };
     }
   }
   return scope;
 }
 
-function namespaceOf(scope: Scope, prefix: string, options: XmlReadOptions): string {
+function namespaceOf(scope: Scope, prefix: string, options: Reading): string {
   const uri = ownValue(scope, prefix) ?? "";
-  const alias = uri === "" && prefix !== "" ? undefined : options.namespaceAliases?.[uri];
+  const alias = uri === "" && prefix !== "" ? undefined : options.given.namespaceAliases?.[uri];
   return typeof alias === "string" ? alias : uri;
 }
 
-function clarkName(tag: string, scope: Scope, options: XmlReadOptions): string {
+function clarkName(tag: string, scope: Scope, options: Reading): string {
   const colon = tag.indexOf(":");
   const prefix = colon === -1 ? "" : tag.slice(0, colon);
   return "{" + namespaceOf(scope, prefix, options) + "}" + tag.slice(colon + 1);
@@ -182,17 +221,21 @@ function named(
   children: readonly Child[],
   readers: Readonly<Record<string, unknown>>,
 ): Child[] {
-  return children.flatMap((child) => {
+  const found: Child[] = [];
+  for (const child of children) {
     const name = nameIn(child, readers);
-    return name === undefined ? [] : [name === child.name ? child : { ...child, name }];
-  });
+    if (name !== undefined) {
+      found.push(name === child.name ? child : { ...child, name });
+    }
+  }
+  return found;
 }
 
 function matches(
   element: XmlElement,
   scope: Scope,
   name: string,
-  options: XmlReadOptions,
+  options: Reading,
 ): boolean {
   const tag = getTagName(element);
   return tag === name || clarkName(tag, scope, options) === name;
@@ -203,12 +246,34 @@ function localName(name: string): string {
 }
 
 function textOf(element: XmlElement): string {
-  return getChildren(element)
-    .map((node) => (isXmlText(node) ? node["#text"] : ""))
-    .join("");
+  let text = "";
+  for (const node of getChildren(element)) {
+    if (isXmlText(node)) {
+      text += node["#text"];
+    }
+  }
+  return text;
 }
 
-function childElements(element: XmlElement, scope: Scope, options: XmlReadOptions): Child[] {
+function fullName(key: string, scope: Scope, options: Reading): string {
+  const inRoot = scope === options.root ? options.rootNames.get(key) : undefined;
+  if (inRoot !== undefined) {
+    return inRoot;
+  }
+  const start = key.startsWith("@_") ? 2 : 0;
+  const colon = key.indexOf(":");
+  const uri = namespaceOf(scope, colon === -1 ? "" : key.slice(start, colon), options);
+  const names = options.names.get(uri) ?? new Map<string, string>();
+  options.names.set(uri, names);
+  const name = names.get(key) ?? "{" + uri + "}" + key.slice(colon === -1 ? start : colon + 1);
+  names.set(key, name);
+  if (scope === options.root) {
+    options.rootNames.set(key, name);
+  }
+  return name;
+}
+
+function childElements(element: XmlElement, scope: Scope, options: Reading): Child[] {
   const children: Child[] = [];
   for (const node of getChildren(element)) {
     if (!isXmlText(node)) {
@@ -218,7 +283,7 @@ function childElements(element: XmlElement, scope: Scope, options: XmlReadOption
         element: node,
         scope: childScope,
         tag,
-        name: clarkName(tag, childScope, options),
+        name: fullName(tag, childScope, options),
       });
     }
   }
@@ -238,10 +303,10 @@ function attributeValue<T>(
   path: string,
   name: string,
   read: Scalar<T>,
-  options: XmlReadOptions,
+  options: Reading,
   needed: boolean,
 ): T | undefined {
-  const readRaw = (inner: XmlReadOptions): T => {
+  const readRaw = (inner: Reading): T => {
     const value = read(raw, path, inner);
     if (value === undefined) {
       reportEmpty(path, name, inner);
@@ -256,10 +321,11 @@ function attribute<T>(
   name: string,
   path: string,
   read: Scalar<T>,
-  options: XmlReadOptions,
+  options: Reading,
   needed = false,
 ): T | undefined {
-  const raw = ownValue(getAttributes(element), name);
+  const attributes = element[":@"];
+  const raw = attributes === undefined ? undefined : ownValue(attributes, "@_" + name);
   return raw === undefined
     ? undefined
     : attributeValue(raw, path + "/@" + name, name, read, options, needed);
@@ -278,26 +344,50 @@ function otherAttributes(
   );
 }
 
-function attributeName(name: string, scope: Scope, options: XmlReadOptions): string {
+function attributeName(name: string, scope: Scope, options: Reading): string {
   const colon = name.indexOf(":");
   return colon === -1
     ? name
     : "{" + namespaceOf(scope, name.slice(0, colon), options) + "}" + name.slice(colon + 1);
 }
 
+function prefixedAttribute(
+  element: XmlElement,
+  scope: Scope,
+  name: string,
+  options: Reading,
+): string | undefined {
+  const attributes = element[":@"];
+  if (attributes === undefined) {
+    return undefined;
+  }
+  for (const [key, value] of Object.entries(attributes)) {
+    if (
+      key.startsWith("@_") &&
+      key.includes(":") &&
+      fullName(key, scope, options) === name
+    ) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 function xsiTypeOf(
   element: XmlElement,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): string | undefined {
-  const found = Object.entries(getAttributes(element)).find(
-    ([raw]) =>
-      attributeName(raw, scope, options) === "{http://www.w3.org/2001/XMLSchema-instance}type",
+  const raw = prefixedAttribute(
+    element,
+    scope,
+    "{http://www.w3.org/2001/XMLSchema-instance}type",
+    options,
   );
-  if (found === undefined) {
+  if (raw === undefined) {
     return undefined;
   }
-  const value = found[1].trim();
+  const value = raw.trim();
   const colon = value.indexOf(":");
   const uri = namespaceOf(scope, colon === -1 ? "" : value.slice(0, colon), options);
   return uri === "" ? value.slice(colon + 1) : "{" + uri + "}" + value.slice(colon + 1);
@@ -321,7 +411,7 @@ function optionalText<T>(
   element: XmlElement,
   path: string,
   read: Scalar<T>,
-  options: XmlReadOptions,
+  options: Reading,
 ): T | undefined {
   const text = textOf(element);
   return text === ""
@@ -347,7 +437,7 @@ function one<T>(
   path: string,
   name: string,
   read: Read<T>,
-  options: XmlReadOptions,
+  options: Reading,
   needed = false,
 ): T | undefined {
   let first: Child | undefined;
@@ -363,7 +453,7 @@ function one<T>(
   }
   const tooMany = (): XmlDataError =>
     new XmlDataError(path, "expected at most one <" + localName(name) + ">, found " + count);
-  if (options.errors === "report") {
+  if (options.recovers && count > 1) {
     return firstReadable(
       children.filter((child) => is(child, name)).map((child) => ({ ...child, name })),
       path,
@@ -376,7 +466,14 @@ function one<T>(
   if (count > 1) {
     throw tooMany();
   }
-  return read(first.element, path + "/" + localName(name), first.scope, options);
+  const { element, scope } = first;
+  const at = path + "/" + localName(name);
+  if (needed) {
+    return neededOne((inner) => read(element, at, scope, inner), at, name, options);
+  }
+  return options.recovers
+    ? kept((inner) => read(element, at, scope, inner), at, name, options)[0]
+    : read(element, at, scope, options);
 }
 
 function many<T>(
@@ -384,16 +481,20 @@ function many<T>(
   path: string,
   name: string,
   read: Read<T>,
-  options: XmlReadOptions,
+  options: Reading,
 ): T[] {
   const values: T[] = [];
   let index = 0;
   for (const child of children) {
     if (is(child, name)) {
       const at = path + "/" + localName(name) + "[" + index++ + "]";
-      values.push(
-        ...kept((inner) => read(child.element, at, child.scope, inner), at, name, options),
-      );
+      if (options.recovers) {
+        values.push(
+          ...kept((inner) => read(child.element, at, child.scope, inner), at, name, options),
+        );
+      } else {
+        values.push(read(child.element, at, child.scope, options));
+      }
     }
   }
   return values;
@@ -403,13 +504,22 @@ function choice<T>(
   children: readonly Child[],
   path: string,
   readers: Readonly<Record<string, Read<T>>>,
-  options: XmlReadOptions,
+  options: Reading,
 ): T[] {
-  return named(children, readers).flatMap((child, index) => {
+  const values: T[] = [];
+  let index = 0;
+  for (const child of named(children, readers)) {
     const read = readers[child.name] ?? fail(path, "no reader for " + child.name);
-    const at = path + "/" + localName(child.name) + "[" + index + "]";
-    return kept((inner) => read(child.element, at, child.scope, inner), at, child.name, options);
-  });
+    const at = path + "/" + localName(child.name) + "[" + index++ + "]";
+    if (options.recovers) {
+      values.push(
+        ...kept((inner) => read(child.element, at, child.scope, inner), at, child.name, options),
+      );
+    } else {
+      values.push(read(child.element, at, child.scope, options));
+    }
+  }
+  return values;
 }
 
 function distinctName(name: string, names: readonly string[]): string {
@@ -421,14 +531,24 @@ function oneOf<T>(
   children: readonly Child[],
   path: string,
   readers: Readonly<Record<string, Read<T>>>,
-  options: XmlReadOptions,
+  options: Reading,
   needed = false,
 ): T | undefined {
-  const names = Object.keys(readers);
   const found = named(children, readers);
+  const [only] = found;
+  if (only !== undefined && found.length === 1 && options.recovers) {
+    const { element, scope, name } = only;
+    const at = path + "/" + localName(name);
+    const readOnly = (inner: Reading): T =>
+      (readers[name] ?? fail(at, "no reader for " + name))(element, at, scope, inner);
+    return needed
+      ? neededOne(readOnly, at, name, options)
+      : kept(readOnly, at, name, options)[0];
+  }
+  const names = Object.keys(readers);
   const preferred =
     found.length > 1
-      ? found.filter((child) => options.preferElements?.includes(child.name) === true)
+      ? found.filter((child) => options.given.preferElements?.includes(child.name) === true)
       : found;
   const tooMany = (): XmlDataError =>
     new XmlDataError(
@@ -438,7 +558,7 @@ function oneOf<T>(
         ", found " +
         found.length,
     );
-  if (options.errors === "report") {
+  if (options.recovers) {
     return firstReadable(
       [...preferred, ...found.filter((child) => !preferred.includes(child))],
       path,
@@ -470,7 +590,7 @@ function mixed<T>(
   children: readonly Child[],
   path: string,
   readers: Readonly<Record<string, Read<T>>>,
-  options: XmlReadOptions,
+  options: Reading,
 ): (string | T)[] {
   let index = 0;
   let next = 0;
@@ -580,8 +700,9 @@ function rootOf<T>(
   checkOptions(options);
   const [root] = adapter.parse(xml);
   const scope = scopeOf(root, XML_SCOPE);
-  return matches(root, scope, name, options)
-    ? read(root, "/" + localName(name), scope, options)
+  const reading = readingOf(options, scope);
+  return matches(root, scope, name, reading)
+    ? read(root, "/" + localName(name), scope, reading)
     : fail("/", "expected root <" + name + ">, got <" + getTagName(root) + ">");
 }
 
@@ -595,14 +716,14 @@ function undeclaredPrefix(name: string, scope: Scope): string | undefined {
   return prefix === "" || (ownValue(scope, prefix) ?? "") !== "" ? undefined : prefix;
 }
 
-function elementName(element: XmlElement, scope: Scope, options: XmlReadOptions): string {
+function elementName(element: XmlElement, scope: Scope, options: Reading): string {
   const tag = getTagName(element);
   const colon = tag.indexOf(":");
   const uri = namespaceOf(scope, tag.slice(0, Math.max(colon, 0)), options);
   return uri === "" ? tag : "{" + uri + "}" + tag.slice(colon + 1);
 }
 
-function reportEmpty(path: string, name: string, options: XmlReadOptions): void {
+function reportEmpty(path: string, name: string, options: Reading): void {
   options.onReport?.({ reason: "emptyValue", path, name, message: "no value" });
 }
 
@@ -611,7 +732,7 @@ function reportElements(
   found: readonly Pick<Child, "name" | "scope">[],
   path: string,
   message: string,
-  options: XmlReadOptions,
+  options: Reading,
 ): void {
   const names = found.map((child) => child.name);
   const seen = new Map<string, number>();
@@ -638,9 +759,17 @@ function reportAttributes(
   path: string,
   scope: Scope,
   declared: readonly string[],
-  options: XmlReadOptions,
+  options: Reading,
 ): void {
-  for (const raw of Object.keys(getAttributes(element))) {
+  const attributes = element[":@"];
+  if (attributes === undefined) {
+    return;
+  }
+  for (const key of Object.keys(attributes)) {
+    if (!key.startsWith("@_")) {
+      continue;
+    }
+    const raw = key.slice(2);
     const prefix = undeclaredPrefix(raw, scope);
     const name = prefix === undefined ? attributeName(raw, scope, options) : raw;
     if (
@@ -671,7 +800,7 @@ function reportUnread(
   elements: readonly string[] | "any",
   attributes: readonly string[] | "any",
   text: boolean,
-  options: XmlReadOptions,
+  options: Reading,
 ): void {
   if (attributes !== "any") {
     reportAttributes(element, path, scope, attributes, options);
@@ -682,31 +811,43 @@ function reportUnread(
   if (elements === "any") {
     return;
   }
-  const unknown = children
-    .filter((child) => !elements.some((name) => is(child, name)))
-    .map((child) => ({
-      name: elementName(child.element, child.scope, options),
-      scope: child.scope,
-    }));
-  reportElements("unknownElement", unknown, path, "unknown element", options);
+  const unknown: Pick<Child, "name" | "scope">[] = [];
+  for (const child of children) {
+    if (!elements.some((name) => is(child, name))) {
+      unknown.push({
+        name: elementName(child.element, child.scope, options),
+        scope: child.scope,
+      });
+    }
+  }
+  if (unknown.length > 0) {
+    reportElements("unknownElement", unknown, path, "unknown element", options);
+  }
 }
 
 function attempt<T>(
-  read: (options: XmlReadOptions) => T,
-  options: XmlReadOptions,
+  read: (options: Reading) => T,
+  options: Reading,
 ): { readonly value: T } | { readonly error: XmlDataError } {
-  const reports: XmlReadReport[] = [];
+  const { reports } = options;
+  const start = reports.length;
   let value: T;
+  options.depth++;
   try {
-    value = read({ ...options, onReport: (report) => reports.push(report) });
+    value = read(options);
   } catch (error) {
+    reports.length = start;
     if (error instanceof XmlDataError) {
       return { error };
     }
     throw error;
+  } finally {
+    options.depth--;
   }
-  for (const report of reports) {
-    options.onReport?.(report);
+  if (options.depth === 0 && reports.length > 0) {
+    for (const report of reports.splice(0)) {
+      options.given.onReport?.(report);
+    }
   }
   return { value };
 }
@@ -716,7 +857,7 @@ function reportError(
   error: XmlDataError,
   path: string,
   name: string | undefined,
-  options: XmlReadOptions,
+  options: Reading,
 ): void {
   options.onReport?.({
     reason,
@@ -728,12 +869,12 @@ function reportError(
 }
 
 function kept<T>(
-  read: (options: XmlReadOptions) => T,
+  read: (options: Reading) => T,
   path: string,
   name: string | undefined,
-  options: XmlReadOptions,
+  options: Reading,
 ): readonly T[] {
-  if (options.errors !== "report") {
+  if (!options.recovers) {
     return [read(options)];
   }
   const result = attempt(read, options);
@@ -744,13 +885,30 @@ function kept<T>(
   return [];
 }
 
+function neededOne<T>(
+  read: (options: Reading) => T,
+  path: string,
+  name: string,
+  options: Reading,
+): T {
+  if (!options.recovers) {
+    return read(options);
+  }
+  const result = attempt(read, options);
+  if ("value" in result) {
+    return result.value;
+  }
+  reportError("invalid", result.error, path, name, options);
+  throw result.error;
+}
+
 function firstReadable<T>(
   found: readonly Child[],
   path: string,
-  read: (child: Child, path: string, options: XmlReadOptions) => T,
+  read: (child: Child, path: string, options: Reading) => T,
   tooMany: (() => XmlDataError) | undefined,
   needed: boolean,
-  options: XmlReadOptions,
+  options: Reading,
 ): T | undefined {
   const names = found.map((child) => child.name);
   const seen = new Map<string, number>();
@@ -1451,7 +1609,7 @@ function readAddressDetails(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetails {
   const v15 = otherAttributes(element, scope, ["AddressType", "CurrentStatus", "ValidFromDate", "ValidToDate", "Usage", "Code", "AddressDetailsKey"]);
   const keptScope = keeping(v15, scope);
@@ -1553,7 +1711,7 @@ function readAddressDetailsType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsType {
   const v15 = otherAttributes(element, scope, ["AddressType", "CurrentStatus", "ValidFromDate", "ValidToDate", "Usage", "Code", "AddressDetailsKey"]);
   const keptScope = keeping(v15, scope);
@@ -1654,7 +1812,7 @@ function readAddressDetailsTypeAddress(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypeAddress {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -1693,7 +1851,7 @@ function readAddressDetailsTypeCountry(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypeCountry {
   const v7 = otherAttributes(element, scope, []);
   const keptScope = keeping(v7, scope);
@@ -1760,7 +1918,7 @@ function readAddressDetailsTypeCountryCountryNameCode(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypeCountryCountryNameCode {
   const v3 = otherAttributes(element, scope, ["Scheme", "Code"]);
   if (options.onReport !== undefined) {
@@ -1799,7 +1957,7 @@ function readAddressDetailsTypePostalServiceElements(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElements {
   const v12 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v12, scope);
@@ -1889,7 +2047,7 @@ function readAddressDetailsTypePostalServiceElementsAddressIdentifier(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsAddressIdentifier {
   const v4 = otherAttributes(element, scope, ["IdentifierType", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -1933,7 +2091,7 @@ function readAddressDetailsTypePostalServiceElementsAddressLatitude(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsAddressLatitude {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -1972,7 +2130,7 @@ function readAddressDetailsTypePostalServiceElementsAddressLatitudeDirection(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsAddressLatitudeDirection {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2011,7 +2169,7 @@ function readAddressDetailsTypePostalServiceElementsAddressLongitude(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsAddressLongitude {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2050,7 +2208,7 @@ function readAddressDetailsTypePostalServiceElementsAddressLongitudeDirection(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsAddressLongitudeDirection {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2089,7 +2247,7 @@ function readAddressDetailsTypePostalServiceElementsBarcode(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsBarcode {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2128,7 +2286,7 @@ function readAddressDetailsTypePostalServiceElementsEndorsementLineCode(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsEndorsementLineCode {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2167,7 +2325,7 @@ function readAddressDetailsTypePostalServiceElementsKeyLineCode(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsKeyLineCode {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2206,7 +2364,7 @@ function readAddressDetailsTypePostalServiceElementsSortingCode(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsSortingCode {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], ["Type", "Code"], false, options);
@@ -2235,7 +2393,7 @@ function readAddressDetailsTypePostalServiceElementsSupplementaryPostalServiceDa
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressDetailsTypePostalServiceElementsSupplementaryPostalServiceData {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2274,7 +2432,7 @@ function readAddressLine(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressLine {
   const v4 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2314,7 +2472,7 @@ function readAddressLinesType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AddressLinesType {
   const v2 = otherAttributes(element, scope, []);
   const keptScope = keeping(v2, scope);
@@ -2350,7 +2508,7 @@ function readAdministrativeArea(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AdministrativeArea {
   const v11 = otherAttributes(element, scope, ["Type", "UsageType", "Indicator"]);
   const keptScope = keeping(v11, scope);
@@ -2431,7 +2589,7 @@ function readAdministrativeAreaAdministrativeAreaName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AdministrativeAreaAdministrativeAreaName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2470,7 +2628,7 @@ function readAdministrativeAreaSubAdministrativeArea(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AdministrativeAreaSubAdministrativeArea {
   const v9 = otherAttributes(element, scope, ["Type", "UsageType", "Indicator"]);
   const keptScope = keeping(v9, scope);
@@ -2545,7 +2703,7 @@ function readAdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AdministrativeAreaSubAdministrativeAreaSubAdministrativeAreaName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -2584,7 +2742,7 @@ function readAlias(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Alias {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -2631,7 +2789,7 @@ function readAliasType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AliasType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -2677,7 +2835,7 @@ function readAnimatedUpdate(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AnimatedUpdate {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -2729,7 +2887,7 @@ function readAtomPersonConstruct(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.AtomPersonConstruct {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
@@ -2766,7 +2924,7 @@ function readAuthor(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Author {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
@@ -2804,7 +2962,7 @@ function readBalloonStyle(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.BalloonStyle {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -2871,7 +3029,7 @@ function readBalloonStyleType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.BalloonStyleType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -2937,7 +3095,7 @@ function readBasicLinkTypeDefault(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.BasicLinkTypeDefault {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -2983,7 +3141,7 @@ function readBgColor(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.BgColor {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
@@ -3006,7 +3164,7 @@ function readBoundaryType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.BoundaryType {
   const v1 = otherAttributes(element, scope, []);
   const keptScope = keeping(v1, scope);
@@ -3037,7 +3195,7 @@ function readBuildingNameType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.BuildingNameType {
   const v4 = otherAttributes(element, scope, ["Type", "TypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
@@ -3081,7 +3239,7 @@ function readCamera(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Camera {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -3178,7 +3336,7 @@ function readChange(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Change {
   const v1 = otherAttributes(element, scope, []);
   const keptScope = keeping(v1, scope);
@@ -3372,7 +3530,7 @@ function readColor(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Color {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
@@ -3395,7 +3553,7 @@ function readCountryName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.CountryName {
   const v4 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -3435,7 +3593,7 @@ function readCreate(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Create {
   const v3 = otherAttributes(element, scope, []);
   const keptScope = keeping(v3, scope);
@@ -3490,7 +3648,7 @@ function readData(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Data {
   const v6 = otherAttributes(element, scope, ["id", "targetId", "name", "uom"]);
   const keptScope = keeping(v6, scope);
@@ -3545,7 +3703,7 @@ function readDataType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.DataType {
   const v6 = otherAttributes(element, scope, ["id", "targetId", "name", "uom"]);
   const keptScope = keeping(v6, scope);
@@ -3599,7 +3757,7 @@ function readDelete(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Delete {
   const v2 = otherAttributes(element, scope, []);
   const keptScope = keeping(v2, scope);
@@ -3690,7 +3848,7 @@ function readDepartment(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Department {
   const v7 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v7, scope);
@@ -3751,7 +3909,7 @@ function readDepartmentDepartmentName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.DepartmentDepartmentName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -3790,7 +3948,7 @@ function readDependentLocalityType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.DependentLocalityType {
   const v16 = otherAttributes(element, scope, ["Type", "UsageType", "Connector", "Indicator"]);
   const keptScope = keeping(v16, scope);
@@ -3900,7 +4058,7 @@ function readDependentLocalityTypeDependentLocalityName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.DependentLocalityTypeDependentLocalityName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -3939,7 +4097,7 @@ function readDependentLocalityTypeDependentLocalityNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.DependentLocalityTypeDependentLocalityNumber {
   const v3 = otherAttributes(element, scope, ["NameNumberOccurrence", "Code"]);
   if (options.onReport !== undefined) {
@@ -3978,7 +4136,7 @@ function readDocument(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Document {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -4188,7 +4346,7 @@ function readEmail(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Email {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
@@ -4211,7 +4369,7 @@ function readExtendedData(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ExtendedData {
   const v3 = otherAttributes(element, scope, []);
   const keptScope = keeping(v3, scope);
@@ -4257,7 +4415,7 @@ function readExtendedDataType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ExtendedDataType {
   const v3 = otherAttributes(element, scope, []);
   const keptScope = keeping(v3, scope);
@@ -4302,7 +4460,7 @@ function readFirmType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.FirmType {
   const v7 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v7, scope);
@@ -4369,7 +4527,7 @@ function readFirmTypeFirmName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.FirmTypeFirmName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -4408,7 +4566,7 @@ function readFlyTo(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.FlyTo {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -4470,7 +4628,7 @@ function readFolder(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Folder {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -4673,7 +4831,7 @@ function readGroundOverlay(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.GroundOverlay {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -4892,7 +5050,7 @@ function readHotSpot(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.HotSpot {
   const v4 = otherAttributes(element, scope, ["x", "y", "xunits", "yunits"]);
   if (options.onReport !== undefined) {
@@ -4937,7 +5095,7 @@ function readIcon(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Icon {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5014,7 +5172,7 @@ function readIconStyle(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.IconStyle {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5092,7 +5250,7 @@ function readIconStyleType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.IconStyleType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5169,7 +5327,7 @@ function readImagePyramid(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ImagePyramid {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5226,7 +5384,7 @@ function readImagePyramidType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ImagePyramidType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5282,7 +5440,7 @@ function readInnerBoundaryIs(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.InnerBoundaryIs {
   const v1 = otherAttributes(element, scope, []);
   const keptScope = keeping(v1, scope);
@@ -5314,7 +5472,7 @@ function readItemIcon(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ItemIcon {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5361,7 +5519,7 @@ function readItemIconType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ItemIconType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5407,7 +5565,7 @@ function readKml(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Kml {
   const v4 = otherAttributes(element, scope, ["hint", "version"]);
   const keptScope = keeping(v4, scope);
@@ -5482,7 +5640,7 @@ function readLabelStyle(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LabelStyle {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5534,7 +5692,7 @@ function readLabelStyleType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LabelStyleType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5585,7 +5743,7 @@ function readLargeMailUserType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LargeMailUserType {
   const v10 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v10, scope);
@@ -5667,7 +5825,7 @@ function readLargeMailUserTypeLargeMailUserIdentifier(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LargeMailUserTypeLargeMailUserIdentifier {
   const v4 = otherAttributes(element, scope, ["Type", "Indicator", "Code"]);
   if (options.onReport !== undefined) {
@@ -5711,7 +5869,7 @@ function readLargeMailUserTypeLargeMailUserName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LargeMailUserTypeLargeMailUserName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -5750,7 +5908,7 @@ function readLatLonAltBox(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LatLonAltBox {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5827,7 +5985,7 @@ function readLatLonBox(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LatLonBox {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5889,7 +6047,7 @@ function readLatLonQuad(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LatLonQuad {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5931,7 +6089,7 @@ function readLinearRing(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LinearRing {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -5998,7 +6156,7 @@ function readLinearRingType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LinearRingType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6064,7 +6222,7 @@ function readLineString(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LineString {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6131,7 +6289,7 @@ function readLineStyle(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LineStyle {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6183,7 +6341,7 @@ function readLineStyleType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LineStyleType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6234,7 +6392,7 @@ function readLink(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Link {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], ["href", "rel", "type", "hreflang", "title", "length"], false, options);
@@ -6282,7 +6440,7 @@ function readLinkElement(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LinkElement {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6359,7 +6517,7 @@ function readLinkSnippet(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LinkSnippet {
   const v2 = otherAttributes(element, scope, ["maxLines"]);
   if (options.onReport !== undefined) {
@@ -6392,7 +6550,7 @@ function readLinkType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LinkType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6468,7 +6626,7 @@ function readLinkTypeTyped(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LinkTypeTyped {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6546,7 +6704,7 @@ function readListStyle(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ListStyle {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6605,7 +6763,7 @@ function readListStyleType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ListStyleType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6663,7 +6821,7 @@ function readLocality(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Locality {
   const v15 = otherAttributes(element, scope, ["Type", "UsageType", "Indicator"]);
   const keptScope = keeping(v15, scope);
@@ -6764,7 +6922,7 @@ function readLocalityLocalityName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LocalityLocalityName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -6803,7 +6961,7 @@ function readLocation(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Location {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6855,7 +7013,7 @@ function readLocationType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LocationType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6906,7 +7064,7 @@ function readLod(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Lod {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -6963,7 +7121,7 @@ function readLodType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LodType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7019,7 +7177,7 @@ function readLookAt(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.LookAt {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7116,7 +7274,7 @@ function readMailStopType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.MailStopType {
   const v5 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v5, scope);
@@ -7169,7 +7327,7 @@ function readMailStopTypeMailStopName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.MailStopTypeMailStopName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -7208,7 +7366,7 @@ function readMailStopTypeMailStopNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.MailStopTypeMailStopNumber {
   const v3 = otherAttributes(element, scope, ["NameNumberSeparator", "Code"]);
   if (options.onReport !== undefined) {
@@ -7247,7 +7405,7 @@ function readMetadata(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Metadata {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
@@ -7273,7 +7431,7 @@ function readModel(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Model {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7345,7 +7503,7 @@ function readModelType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ModelType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7416,7 +7574,7 @@ function readMultiGeometry(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.MultiGeometry {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7485,7 +7643,7 @@ function readMultiGeometryType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.MultiGeometryType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7553,7 +7711,7 @@ function readMultiTrack(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.MultiTrack {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7612,7 +7770,7 @@ function readMultiTrackType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.MultiTrackType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7670,7 +7828,7 @@ function readName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Name {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
@@ -7693,7 +7851,7 @@ function readNetworkLink(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.NetworkLink {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -7889,7 +8047,7 @@ function readNetworkLinkControl(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.NetworkLinkControl {
   const v10 = otherAttributes(element, scope, []);
   const keptScope = keeping(v10, scope);
@@ -7976,7 +8134,7 @@ function readNetworkLinkControlType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.NetworkLinkControlType {
   const v10 = otherAttributes(element, scope, []);
   const keptScope = keeping(v10, scope);
@@ -8062,7 +8220,7 @@ function readOrientation(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Orientation {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8114,7 +8272,7 @@ function readOrientationType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.OrientationType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8165,7 +8323,7 @@ function readOuterBoundaryIs(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.OuterBoundaryIs {
   const v1 = otherAttributes(element, scope, []);
   const keptScope = keeping(v1, scope);
@@ -8197,7 +8355,7 @@ function readOverlayXY(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.OverlayXY {
   const v4 = otherAttributes(element, scope, ["x", "y", "xunits", "yunits"]);
   if (options.onReport !== undefined) {
@@ -8242,7 +8400,7 @@ function readPair(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Pair {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8304,7 +8462,7 @@ function readPairType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PairType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8365,7 +8523,7 @@ function readPhotoOverlay(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PhotoOverlay {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8576,7 +8734,7 @@ function readPlacemark(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Placemark {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8780,7 +8938,7 @@ function readPlaylist(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Playlist {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8840,7 +8998,7 @@ function readPlaylistType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PlaylistType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8899,7 +9057,7 @@ function readPoint(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Point {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -8956,7 +9114,7 @@ function readPointType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PointType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -9012,7 +9170,7 @@ function readPolygon(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Polygon {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -9081,7 +9239,7 @@ function readPolyStyle(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PolyStyle {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -9138,7 +9296,7 @@ function readPolyStyleType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PolyStyleType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -9194,7 +9352,7 @@ function readPostalCode(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalCode {
   const v7 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v7, scope);
@@ -9257,7 +9415,7 @@ function readPostalCodePostalCodeNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalCodePostalCodeNumber {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -9296,7 +9454,7 @@ function readPostalCodePostalCodeNumberExtension(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalCodePostalCodeNumberExtension {
   const v4 = otherAttributes(element, scope, ["Type", "NumberExtensionSeparator", "Code"]);
   if (options.onReport !== undefined) {
@@ -9340,7 +9498,7 @@ function readPostalCodePostTown(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalCodePostTown {
   const v4 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v4, scope);
@@ -9390,7 +9548,7 @@ function readPostalCodePostTownPostTownName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalCodePostTownPostTownName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -9429,7 +9587,7 @@ function readPostalCodePostTownPostTownSuffix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalCodePostTownPostTownSuffix {
   const v2 = otherAttributes(element, scope, ["Code"]);
   if (options.onReport !== undefined) {
@@ -9463,7 +9621,7 @@ function readPostalRouteType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalRouteType {
   const v6 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v6, scope);
@@ -9523,7 +9681,7 @@ function readPostalRouteTypePostalRouteName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalRouteTypePostalRouteName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -9562,7 +9720,7 @@ function readPostalRouteTypePostalRouteNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostalRouteTypePostalRouteNumber {
   const v2 = otherAttributes(element, scope, ["Code"]);
   if (options.onReport !== undefined) {
@@ -9596,7 +9754,7 @@ function readPostBox(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostBox {
   const v11 = otherAttributes(element, scope, ["Type", "Indicator"]);
   const keptScope = keeping(v11, scope);
@@ -9673,7 +9831,7 @@ function readPostBoxPostBoxNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostBoxPostBoxNumber {
   const v2 = otherAttributes(element, scope, ["Code"]);
   if (options.onReport !== undefined) {
@@ -9707,7 +9865,7 @@ function readPostBoxPostBoxNumberExtension(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostBoxPostBoxNumberExtension {
   const v2 = otherAttributes(element, scope, ["NumberExtensionSeparator"]);
   if (options.onReport !== undefined) {
@@ -9741,7 +9899,7 @@ function readPostBoxPostBoxNumberPrefix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostBoxPostBoxNumberPrefix {
   const v3 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Code"]);
   if (options.onReport !== undefined) {
@@ -9780,7 +9938,7 @@ function readPostBoxPostBoxNumberSuffix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostBoxPostBoxNumberSuffix {
   const v3 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Code"]);
   if (options.onReport !== undefined) {
@@ -9819,7 +9977,7 @@ function readPostOffice(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostOffice {
   const v10 = otherAttributes(element, scope, ["Type", "Indicator"]);
   const keptScope = keeping(v10, scope);
@@ -9895,7 +10053,7 @@ function readPostOfficePostOfficeName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostOfficePostOfficeName {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -9934,7 +10092,7 @@ function readPostOfficePostOfficeNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PostOfficePostOfficeNumber {
   const v4 = otherAttributes(element, scope, ["Indicator", "IndicatorOccurrence", "Code"]);
   if (options.onReport !== undefined) {
@@ -9978,7 +10136,7 @@ function readPremise(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Premise {
   const v19 = otherAttributes(element, scope, ["Type", "PremiseDependency", "PremiseDependencyType", "PremiseThoroughfareConnector"]);
   const keptScope = keeping(v19, scope);
@@ -10109,7 +10267,7 @@ function readPremiseNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremiseNumber {
   const v8 = otherAttributes(element, scope, ["NumberType", "Type", "Indicator", "IndicatorOccurrence", "NumberTypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
@@ -10169,7 +10327,7 @@ function readPremiseNumberPrefix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremiseNumberPrefix {
   const v5 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -10212,7 +10370,7 @@ function readPremiseNumberSuffix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremiseNumberSuffix {
   const v5 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -10257,7 +10415,7 @@ function readPremisePremiseLocation(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremisePremiseLocation {
   const v2 = otherAttributes(element, scope, ["Code"]);
   if (options.onReport !== undefined) {
@@ -10291,7 +10449,7 @@ function readPremisePremiseName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremisePremiseName {
   const v4 = otherAttributes(element, scope, ["Type", "TypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
@@ -10335,7 +10493,7 @@ function readPremisePremiseNumberRange(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremisePremiseNumberRange {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
@@ -10391,7 +10549,7 @@ function readPremisePremiseNumberRangePremiseNumberRangeFrom(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremisePremiseNumberRangePremiseNumberRangeFrom {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
@@ -10437,7 +10595,7 @@ function readPremisePremiseNumberRangePremiseNumberRangeTo(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.PremisePremiseNumberRangePremiseNumberRangeTo {
   const children = childElements(element, scope, options);
   if (options.onReport !== undefined) {
@@ -10483,7 +10641,7 @@ function readRegion(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Region {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -10543,7 +10701,7 @@ function readRegionType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.RegionType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -10602,7 +10760,7 @@ function readResourceMap(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ResourceMap {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -10646,7 +10804,7 @@ function readResourceMapType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ResourceMapType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -10689,7 +10847,7 @@ function readRotationXY(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.RotationXY {
   const v4 = otherAttributes(element, scope, ["x", "y", "xunits", "yunits"]);
   if (options.onReport !== undefined) {
@@ -10734,7 +10892,7 @@ function readScaleElement(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ScaleElement {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -10786,7 +10944,7 @@ function readScaleType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ScaleType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -10837,7 +10995,7 @@ function readSchema(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Schema {
   const v4 = otherAttributes(element, scope, ["name", "id"]);
   const keptScope = keeping(v4, scope);
@@ -10888,7 +11046,7 @@ function readSchemaData(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SchemaData {
   const v5 = otherAttributes(element, scope, ["id", "targetId", "schemaUrl"]);
   const keptScope = keeping(v5, scope);
@@ -10944,7 +11102,7 @@ function readSchemaDataType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SchemaDataType {
   const v5 = otherAttributes(element, scope, ["id", "targetId", "schemaUrl"]);
   const keptScope = keeping(v5, scope);
@@ -10999,7 +11157,7 @@ function readSchemaType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SchemaType {
   const v4 = otherAttributes(element, scope, ["name", "id"]);
   const keptScope = keeping(v4, scope);
@@ -11049,7 +11207,7 @@ function readScreenOverlay(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ScreenOverlay {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -11260,7 +11418,7 @@ function readScreenXY(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ScreenXY {
   const v4 = otherAttributes(element, scope, ["x", "y", "xunits", "yunits"]);
   if (options.onReport !== undefined) {
@@ -11305,7 +11463,7 @@ function readSimpleArrayData(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleArrayData {
   const v2 = otherAttributes(element, scope, ["id", "targetId", "name"]);
   const keptScope = keeping(v2, scope);
@@ -11354,7 +11512,7 @@ function readSimpleArrayDataType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleArrayDataType {
   const v2 = otherAttributes(element, scope, ["id", "targetId", "name"]);
   const keptScope = keeping(v2, scope);
@@ -11402,7 +11560,7 @@ function readSimpleArrayField(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleArrayField {
   const v4 = otherAttributes(element, scope, ["type", "name", "uom"]);
   const keptScope = keeping(v4, scope);
@@ -11449,7 +11607,7 @@ function readSimpleArrayFieldType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleArrayFieldType {
   const v4 = otherAttributes(element, scope, ["type", "name", "uom"]);
   const keptScope = keeping(v4, scope);
@@ -11495,7 +11653,7 @@ function readSimpleData(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleData {
   const v2 = otherAttributes(element, scope, ["name"]);
   if (options.onReport !== undefined) {
@@ -11526,7 +11684,7 @@ function readSimpleDataType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleDataType {
   const v2 = otherAttributes(element, scope, ["name"]);
   if (options.onReport !== undefined) {
@@ -11556,7 +11714,7 @@ function readSimpleField(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleField {
   const v4 = otherAttributes(element, scope, ["type", "name", "uom"]);
   const keptScope = keeping(v4, scope);
@@ -11603,7 +11761,7 @@ function readSimpleFieldType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SimpleFieldType {
   const v4 = otherAttributes(element, scope, ["type", "name", "uom"]);
   const keptScope = keeping(v4, scope);
@@ -11649,7 +11807,7 @@ function readSize(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Size {
   const v4 = otherAttributes(element, scope, ["x", "y", "xunits", "yunits"]);
   if (options.onReport !== undefined) {
@@ -11694,7 +11852,7 @@ function readSnippet(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Snippet {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
@@ -11717,7 +11875,7 @@ function readSnippetElement(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SnippetElement {
   const v2 = otherAttributes(element, scope, ["maxLines"]);
   if (options.onReport !== undefined) {
@@ -11750,7 +11908,7 @@ function readSnippetType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SnippetType {
   const v2 = otherAttributes(element, scope, ["maxLines"]);
   if (options.onReport !== undefined) {
@@ -11782,7 +11940,7 @@ function readSoundCue(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SoundCue {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -11829,7 +11987,7 @@ function readStyle(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Style {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -11896,7 +12054,7 @@ function readStyleMap(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.StyleMap {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -11940,7 +12098,7 @@ function readSubPremiseType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SubPremiseType {
   const v13 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v13, scope);
@@ -12043,7 +12201,7 @@ function readSubPremiseTypeSubPremiseLocation(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SubPremiseTypeSubPremiseLocation {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], ["Code"], true, options);
@@ -12072,7 +12230,7 @@ function readSubPremiseTypeSubPremiseName(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SubPremiseTypeSubPremiseName {
   const v4 = otherAttributes(element, scope, ["Type", "TypeOccurrence", "Code"]);
   if (options.onReport !== undefined) {
@@ -12116,7 +12274,7 @@ function readSubPremiseTypeSubPremiseNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SubPremiseTypeSubPremiseNumber {
   const v7 = otherAttributes(element, scope, ["Indicator", "IndicatorOccurrence", "NumberTypeOccurrence", "PremiseNumberSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12175,7 +12333,7 @@ function readSubPremiseTypeSubPremiseNumberPrefix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SubPremiseTypeSubPremiseNumberPrefix {
   const v4 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12219,7 +12377,7 @@ function readSubPremiseTypeSubPremiseNumberSuffix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.SubPremiseTypeSubPremiseNumberSuffix {
   const v4 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12263,7 +12421,7 @@ function readThoroughfare(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Thoroughfare {
   const v21 = otherAttributes(element, scope, ["Type", "DependentThoroughfares", "DependentThoroughfaresIndicator", "DependentThoroughfaresConnector", "DependentThoroughfaresType"]);
   const keptScope = keeping(v21, scope);
@@ -12407,7 +12565,7 @@ function readThoroughfareDependentThoroughfare(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareDependentThoroughfare {
   const v8 = otherAttributes(element, scope, ["Type"]);
   const keptScope = keeping(v8, scope);
@@ -12477,7 +12635,7 @@ function readThoroughfareLeadingTypeType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareLeadingTypeType {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12516,7 +12674,7 @@ function readThoroughfareNameType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareNameType {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12555,7 +12713,7 @@ function readThoroughfareNumber(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareNumber {
   const v8 = otherAttributes(element, scope, ["NumberType", "Type", "Indicator", "IndicatorOccurrence", "NumberOccurrence", "Code"]);
   if (options.onReport !== undefined) {
@@ -12615,7 +12773,7 @@ function readThoroughfareNumberPrefix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareNumberPrefix {
   const v5 = otherAttributes(element, scope, ["NumberPrefixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12660,7 +12818,7 @@ function readThoroughfareNumberSuffix(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareNumberSuffix {
   const v5 = otherAttributes(element, scope, ["NumberSuffixSeparator", "Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12705,7 +12863,7 @@ function readThoroughfarePostDirectionType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfarePostDirectionType {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12744,7 +12902,7 @@ function readThoroughfarePreDirectionType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfarePreDirectionType {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -12783,7 +12941,7 @@ function readThoroughfareThoroughfareNumberRange(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareThoroughfareNumberRange {
   const v11 = otherAttributes(element, scope, ["RangeType", "Indicator", "Separator", "IndicatorOccurrence", "NumberRangeOccurrence", "Type", "Code"]);
   const keptScope = keeping(v11, scope);
@@ -12858,7 +13016,7 @@ function readThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareThoroughfareNumberRangeThoroughfareNumberFrom {
   const v2 = otherAttributes(element, scope, ["Code"]);
   const keptScope = keeping(v2, scope);
@@ -12913,7 +13071,7 @@ function readThoroughfareThoroughfareNumberRangeThoroughfareNumberTo(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareThoroughfareNumberRangeThoroughfareNumberTo {
   const v2 = otherAttributes(element, scope, ["Code"]);
   const keptScope = keeping(v2, scope);
@@ -12968,7 +13126,7 @@ function readThoroughfareTrailingTypeType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ThoroughfareTrailingTypeType {
   const v3 = otherAttributes(element, scope, ["Type", "Code"]);
   if (options.onReport !== undefined) {
@@ -13007,7 +13165,7 @@ function readTimeSpan(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.TimeSpan {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13054,7 +13212,7 @@ function readTimeStamp(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.TimeStamp {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13096,7 +13254,7 @@ function readTour(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Tour {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13272,7 +13430,7 @@ function readTourControl(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.TourControl {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13314,7 +13472,7 @@ function readTrack(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Track {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13402,7 +13560,7 @@ function readTrackType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.TrackType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13489,7 +13647,7 @@ function readUpdate(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Update {
   const v2 = otherAttributes(element, scope, []);
   const keptScope = keeping(v2, scope);
@@ -13534,7 +13692,7 @@ function readUpdateType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.UpdateType {
   const v2 = otherAttributes(element, scope, []);
   const keptScope = keeping(v2, scope);
@@ -13578,7 +13736,7 @@ function readUri(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Uri {
   if (options.onReport !== undefined) {
     reportUnread(element, childElements(element, scope, options), path, scope, [], [], true, options);
@@ -13601,7 +13759,7 @@ function readUrl(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Url {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13678,7 +13836,7 @@ function readVec2Type(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Vec2Type {
   const v4 = otherAttributes(element, scope, ["x", "y", "xunits", "yunits"]);
   if (options.onReport !== undefined) {
@@ -13722,7 +13880,7 @@ function readViewVolume(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ViewVolume {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13784,7 +13942,7 @@ function readViewVolumeType(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.ViewVolumeType {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13845,7 +14003,7 @@ function readWait(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.Wait {
   const v2 = otherAttributes(element, scope, ["id", "targetId"]);
   const keptScope = keeping(v2, scope);
@@ -13887,7 +14045,7 @@ function readXAL(
   element: XmlElement,
   path: string,
   scope: Scope,
-  options: XmlReadOptions,
+  options: Reading,
 ): $kml23.XAL {
   const v4 = otherAttributes(element, scope, ["Version"]);
   const keptScope = keeping(v4, scope);

@@ -35,7 +35,7 @@ The XML is parsed once.
 
 The examples here use `fastXmlParserAdapter`. Any `XmlAdapter` of
 [xmlez](https://github.com/jjwtay/xmlez) can be passed in its place, and gives
-the same documents:
+the same documents. Use version 0.18 or later of the `@xmlez` packages:
 
 | Where the code runs | Adapter                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,9 +56,9 @@ import { domParserAdapter } from "@xmlez/adapter-domparser";
 const document = parseKml(xml, domParserAdapter);
 ```
 
-- **`saxAdapter` makes `parseKml` faster.** A file with 10,000 placemarks took
-  about 165 ms in place of 240 ms with `fastXmlParserAdapter`, in Node.js 24. It
-  needs Node.js 22 or later, and version 0.17 or later of the `@xmlez` packages.
+- **`saxAdapter` makes `parseKml` faster.** Reading a file with 10,000
+  placemarks took about a third less time than with `fastXmlParserAdapter`, in
+  Node.js 24. It needs Node.js 22 or later.
 - **`fastXmlParserAdapter` can fail to load in a browser,** with
   `Buffer is not defined`. As of version 0.13.0 one of its dependencies needs the
   `Buffer` of Node.js. Production builds of Vite 8 and webpack 5 leave that part
@@ -91,7 +91,7 @@ const document = parseKml(xml, domParserAdapter);
   | An entity of HTML, such as `&nbsp;`, or `<` in an attribute    | read                         | error                        | error              |
 
   `saxAdapter` reads some valid documents that `fastXmlParserAdapter` does not,
-  such as one that starts with `<?xml-stylesheet …?>`. The
+  such as one whose DOCTYPE declares an external entity that it does not use. The
   [README of `@xmlez/adapter-sax`](https://www.npmjs.com/package/@xmlez/adapter-sax)
   lists all differences.
 
