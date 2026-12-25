@@ -53,7 +53,7 @@
   "dependencies": {
     "@kml-ts/kml22-gx": "0.10.0",
     "@kml-ts/kml23": "0.10.0",
-    "@xmlez/adapter": "^0.18.0 || ^0.19.0"
+    "@xmlez/adapter": ">=0.18.0 <1.0.0"
   },
   "engines": {
     "node": ">=20"
