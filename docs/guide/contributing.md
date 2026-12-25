@@ -45,7 +45,7 @@ version, review what it changes, update the hash and generate again.
 
 Where a schema is narrower than its publisher's documentation and real files,
 `scripts/generate/schema-amendments.ts` changes it before the types are
-generated. So far that is the values of `gx:altitudeMode`.
+generated. So far that is the values of `gx:altitudeMode`, and `gx:fovy`.
 
 ## Releasing
 
