@@ -1,5 +1,19 @@
 # @kml-ts/parser
 
+## 0.10.0
+
+### Minor Changes
+
+- 832962f: `<LookAt>` and `<Camera>` of KML 2.2 have `fovy`, for the `<gx:fovy>` that Google Earth on the web writes, such as in tours. It was left out, and is now read and written. As for other elements, a value that is not a number, or a second `<gx:fovy>` in one view, throws an `XmlDataError`, or is reported with `errors: "report"`.
+
+### Patch Changes
+
+- 9ea202d: The packages accept version 0.19 of `@xmlez/adapter` as well. With the adapters of 0.19, npm installed two copies of it, so that `error instanceof XmlParseError` could be `false` for an error of that name.
+- Updated dependencies [832962f]
+- Updated dependencies [9ea202d]
+  - @kml-ts/kml22-gx@0.10.0
+  - @kml-ts/kml23@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes
