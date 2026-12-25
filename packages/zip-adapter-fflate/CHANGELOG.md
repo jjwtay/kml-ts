@@ -1,5 +1,17 @@
 # @kml-ts/zip-adapter-fflate
 
+## 0.8.0
+
+### Minor Changes
+
+- 5b84d11: `parseKmlStream` unpacks the KML file of a KMZ while it reads it, which takes much less memory. The zip adapters give the files of an archive in chunks with the new method `stream`. It is optional: an adapter of your own works without it, and then the file is unpacked first, as before. The error for a file above `maxKmlBytes` can now come after some pieces.
+
+### Patch Changes
+
+- Updated dependencies [5b84d11]
+- Updated dependencies [5b84d11]
+  - @kml-ts/parser@0.8.0
+
 ## 0.7.0
 
 ### Patch Changes

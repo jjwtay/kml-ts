@@ -1,5 +1,13 @@
 # @kml-ts/geojson
 
+## 0.8.0
+
+### Patch Changes
+
+- Updated dependencies [5b84d11]
+- Updated dependencies [5b84d11]
+  - @kml-ts/parser@0.8.0
+
 ## 0.7.0
 
 ### Patch Changes
