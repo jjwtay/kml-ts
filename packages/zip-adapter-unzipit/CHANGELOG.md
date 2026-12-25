@@ -1,5 +1,14 @@
 # @kml-ts/zip-adapter-unzipit
 
+## 0.9.0
+
+### Patch Changes
+
+- Updated dependencies [1580451]
+- Updated dependencies [c8545ed]
+- Updated dependencies [711b86e]
+  - @kml-ts/parser@0.9.0
+
 ## 0.8.1
 
 ### Patch Changes
