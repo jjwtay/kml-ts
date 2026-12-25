@@ -1,5 +1,20 @@
 # @kml-ts/parser
 
+## 0.7.0
+
+### Minor Changes
+
+- 1c74262: `parseKmlStream` reads KML and KMZ files that are too large for the memory. It takes a stream, chunks of text or bytes, or the bytes of a KMZ, and gives the file in pieces: small documents with the next features, the folders they are in, and the shared styles read so far. `featuresOf`, `styleResolver`, `buildKml` and `toGeoJson` work with each piece.
+
+  The package now needs `@xmlez/adapter` 0.16. Upgrade `@xmlez/adapter-fast-xml-parser` or `@xmlez/adapter-domparser` to 0.16 with it, so that there is one copy of `@xmlez/adapter`.
+
+### Patch Changes
+
+- f539a39: Reading documents with many features is faster, and bundles are smaller: with `domParserAdapter`, `parseKml` and `buildKml` for both versions take about 61 kB with gzip in place of 65 kB. What is read and written, the errors and the reports stay the same.
+- Updated dependencies [6cbc2b0]
+  - @kml-ts/kml22-gx@0.7.0
+  - @kml-ts/kml23@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
