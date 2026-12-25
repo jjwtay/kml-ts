@@ -1,15 +1,22 @@
 /** Reads and writes every file with each library, and tells what is not there any more. */
 import { buildKml, parseKml } from "@kml-ts/parser";
-import { fastXmlParserAdapter as adapter } from "@xmlez/adapter-fast-xml-parser";
 
 import { acKit } from "./ac-kit.mjs";
+import { adapters } from "./adapters.mjs";
 import { kmlFiles, lost } from "./files.mjs";
 
 /** How each library writes a file that it has read. It calls `warn` for what it reports. */
 const libraries = {
-  "kml-ts, default": (xml, warn) => buildKml(parseKml(xml, adapter, { onReport: warn }), adapter),
-  'kml-ts, errors: "report"': (xml, warn) =>
-    buildKml(parseKml(xml, adapter, { errors: "report", onReport: warn }), adapter),
+  ...Object.fromEntries(
+    Object.entries(adapters).flatMap(([name, adapter]) => [
+      [name, (xml, warn) => buildKml(parseKml(xml, adapter, { onReport: warn }), adapter)],
+      [
+        `${name}, errors: "report"`,
+        (xml, warn) =>
+          buildKml(parseKml(xml, adapter, { errors: "report", onReport: warn }), adapter),
+      ],
+    ]),
+  ),
   ...(acKit === undefined
     ? {}
     : {

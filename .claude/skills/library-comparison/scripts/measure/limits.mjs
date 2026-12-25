@@ -2,10 +2,10 @@
 import { toGeoJson } from "@kml-ts/geojson";
 import { parseKml } from "@kml-ts/parser";
 import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
-import { fastXmlParserAdapter as adapter } from "@xmlez/adapter-fast-xml-parser";
 import { zipSync } from "fflate";
 
 import { acKit } from "./ac-kit.mjs";
+import { adapters } from "./adapters.mjs";
 
 const file = (content) => `<kml xmlns="http://www.opengis.net/kml/2.2">${content}</kml>`;
 const nested = (depth) => file("<Folder>".repeat(depth) + "</Folder>".repeat(depth));
@@ -28,20 +28,26 @@ const data = file(
   '<Placemark><ExtendedData><Data name="__proto__"><value>x</value></Data></ExtendedData></Placemark>',
 );
 
+/** What our packages do, with each adapter. */
+const ours = (read) =>
+  Object.fromEntries(
+    Object.entries(adapters).map(([name, adapter]) => [name, () => read(adapter)]),
+  );
+
 const cases = {
   "5,000 folders in each other": {
-    "kml-ts": () => parseKml(nested(5000), adapter),
+    ...ours((adapter) => parseKml(nested(5000), adapter)),
     "ac-kit": () => acKit.parseKml(nested(5000)),
   },
   "entities that grow to 20 MB": {
-    "kml-ts": () => parseKml(entityBomb, adapter),
+    ...ours((adapter) => parseKml(entityBomb, adapter)),
     "ac-kit": () => acKit.parseKml(entityBomb),
   },
   [`a KMZ of ${Math.round(kmz.length / 1000)} kB with ${megabytes} MB in it`]: {
-    "kml-ts": () => parseKml(kmz, adapter, { zip: fflateAdapter }),
+    ...ours((adapter) => parseKml(kmz, adapter, { zip: fflateAdapter })),
   },
   "data named __proto__": {
-    "kml-ts": () => toGeoJson(parseKml(data, adapter)),
+    ...ours((adapter) => toGeoJson(parseKml(data, adapter))),
   },
 };
 
@@ -57,7 +63,7 @@ for (const [name, libraries] of Object.entries(cases)) {
     }
     const time = Math.round(performance.now() - start);
     const memory = Math.round((process.memoryUsage().rss - before) / 1e6);
-    console.log(`  ${library.padEnd(8)} ${time} ms, ${memory} MB more, ${result}`);
+    console.log(`  ${library.padEnd(23)} ${time} ms, ${memory} MB more, ${result}`);
   }
 }
 console.log(`Object.prototype is ${"x" in {} ? "CHANGED" : "not changed"}`);

@@ -49,6 +49,8 @@ node .claude/skills/library-comparison/scripts/run.mjs <directory> keep size    
 | `limits`  | Whether files that are made to take all memory are refused                                                                                       |
 | `speed`   | The time to read and write large files                                                                                                           |
 
+`keep`, `size`, `limits` and `speed` measure our packages with `fast-xml-parser`, which reads the most files, and with `sax`, which is the fastest. `geojson` and `broken` only use `fast-xml-parser`. `size` has the `DOMParser` of web pages as well.
+
 `keep`, `size` and `speed` also run with our packages from npm ("published"), on the same computer. That shows what changed since the last release.
 
 The results stay in `<directory>/results/`. When a measurement says FAILED, find out why. An option or function of another library may have changed its name: fix the script, and do not count it against that library.
