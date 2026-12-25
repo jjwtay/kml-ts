@@ -68,12 +68,13 @@ function rejectFeature(
  * next piece.
  *
  * @example
+ * In a web page:
  * ```ts
- * import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
+ * import { domParserAdapter } from "@xmlez/adapter-domparser";
  * import { featuresOf, parseKmlStream, styleResolver } from "@kml-ts/parser";
  *
  * const response = await fetch("https://example.com/large.kml");
- * for await (const piece of parseKmlStream(response.body ?? [], fastXmlParserAdapter)) {
+ * for await (const piece of parseKmlStream(response.body ?? [], domParserAdapter)) {
  *   const styleOf = styleResolver(piece);
  *   for (const { feature, parents } of featuresOf(piece)) {
  *     if (feature.kind === "Placemark") {
@@ -84,8 +85,9 @@ function rejectFeature(
  * ```
  *
  * @example
- * A file with its styles at the end, read twice:
+ * A file with its styles at the end, read twice in Node.js:
  * ```ts
+ * import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
  * import { createReadStream } from "node:fs";
  *
  * let last: KmlDocument | undefined;
