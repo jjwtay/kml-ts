@@ -1,4 +1,5 @@
 /** The numbers in `<coordinates>` and in the `<coord>` of a track. */
+import { groupsOf } from "./coordinate-groups.js";
 
 /**
  * A place on the globe, in the order KML has: longitude and latitude in
@@ -37,6 +38,10 @@ function numberOf(text: string): number {
   return NUMBER.test(text) ? Number(text) : Number.NaN;
 }
 
+function notAPosition(text: string): CoordinatesError {
+  return new CoordinatesError(`expected a position of two or three numbers, got "${text}"`);
+}
+
 /**
  * The position with the numbers `parts`, which were written as `text`. Some
  * programs write a fourth number, which has no meaning in KML.
@@ -52,7 +57,7 @@ function positionOf(parts: readonly string[], text: string, canHaveFourth: boole
   ) {
     return altitude === undefined ? [longitude, latitude] : [longitude, latitude, altitude];
   }
-  throw new CoordinatesError(`expected a position of two or three numbers, got "${text}"`);
+  throw notAPosition(text);
 }
 
 /**
@@ -91,13 +96,36 @@ function usualPositionsOf(coordinates: readonly string[]): Position[] | undefine
   return positions;
 }
 
+/** Stands for a comma with a space beside it. XML does not allow this character. */
+const SPACED_COMMA = "\u0001";
+
+/** The positions in `text`, which has no spaces: `SPACED_COMMA` is where they were. */
+function positionsIn(text: string): Position[] {
+  const asText = text.replaceAll(SPACED_COMMA, ",");
+  const parts = asText.split(",");
+  if (parts.length <= 3 && parts.at(-1) !== "") {
+    return [positionOf(parts, asText, false)]; // so few numbers can only be one position
+  }
+  // The two commas have the same length, so this removes either one.
+  const pieces = (asText.endsWith(",") ? text.slice(0, -1) : text)
+    .split(SPACED_COMMA)
+    .map((piece) => piece.split(","));
+  const groups = groupsOf(pieces.map((piece) => piece.length));
+  if (groups === undefined) {
+    throw notAPosition(asText);
+  }
+  return groups.map(({ start, end }) =>
+    positionOf(pieces.slice(start, end).flat(), asText, end - start === 1),
+  );
+}
+
 /** The positions of a list in which some have spaces beside their commas, or a mistake. */
 function unusualPositionsOf(coordinates: readonly string[]): Position[] {
-  const text = coordinates.join(" ").replaceAll(/ ?, ?/g, ",").trim();
-  const asWritten = new Set(coordinates);
-  return text === ""
-    ? []
-    : text.split(/\s+/).map((tuple) => positionOf(tuple.split(","), tuple, asWritten.has(tuple)));
+  const text = coordinates
+    .join(" ")
+    .replaceAll(/ ?, ?/g, (comma) => (comma === "," ? comma : SPACED_COMMA))
+    .trim();
+  return text === "" ? [] : text.split(/\s+/).flatMap(positionsIn);
 }
 
 /**
@@ -111,6 +139,9 @@ function unusualPositionsOf(coordinates: readonly string[]): Position[] {
  * With spaces beside its commas it is an error, since `1,2, 3,4` can be two
  * positions.
  *
+ * A comma after a position, as in `1,2,3, 4,5,6,`, is ignored where there is
+ * only one way to read the numbers.
+ *
  * @param coordinates - The `coordinates` of a parsed element, such as `["-122.08,37.42,0"]`.
  * @returns The positions, in the same order. Empty when there are no coordinates.
  * @throws {@link CoordinatesError} When one does not have two or three numbers, or four as
@@ -120,6 +151,7 @@ function unusualPositionsOf(coordinates: readonly string[]): Position[] {
  * ```ts
  * parseCoordinates(["-122.08,37.42,0", "-122.09,37.43"]); // [[-122.08, 37.42, 0], [-122.09, 37.43]]
  * parseCoordinates(["-122.08,", "37.42"]); // [[-122.08, 37.42]]
+ * parseCoordinates(["-122.08,37.42,0,", "-122.09,37.43,0,"]); // [[-122.08, 37.42, 0], [-122.09, 37.43, 0]]
  * ```
  */
 export function parseCoordinates(coordinates: readonly string[] | undefined): Position[] {
