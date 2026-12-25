@@ -12,18 +12,29 @@ import {
 
 import type { KmlReadOptions, KmlVersion } from "../types.js";
 import { GX_NAMESPACE, kmlNames } from "./namespace.js";
-import type { Replacements } from "./replacing-adapter.js";
+import { localNameOf, type Replacements } from "./replacing-adapter.js";
 
 const GEOMETRIES = ["Point", "LineString", "LinearRing", "Polygon", "MultiGeometry", "Model"];
 const TRACKS = ["Track", "MultiTrack"];
+const LOCAL_NAMES: ReadonlySet<string> = new Set([...GEOMETRIES, ...TRACKS]);
 
 /** Of no element of KML, so that the parser leaves out what is in it and reports it. */
 const LEFT_OUT_NAMESPACE = "urn:kml-ts:empty-geometry";
 
 /** An element that the parser leaves out in the place of `element`, and reports with its path. */
 function leftOut(element: XmlElement): XmlElement {
-  const name = getTagName(element);
-  return createElement(name.slice(name.indexOf(":") + 1), { xmlns: LEFT_OUT_NAMESPACE });
+  return createElement(localNameOf(element), { xmlns: LEFT_OUT_NAMESPACE });
+}
+
+/** Whether an element has several geometries directly in it, in any namespace. */
+function hasSeveralGeometries(element: XmlElement): boolean {
+  let count = 0;
+  for (const child of getChildren(element)) {
+    if (!isXmlText(child) && LOCAL_NAMES.has(localNameOf(child))) {
+      count += 1;
+    }
+  }
+  return count > 1;
 }
 
 /** Leaves out geometries of a `<Placemark>` that has several: see {@link KmlReadOptions.emptyGeometries}. */
@@ -82,7 +93,10 @@ export function emptyGeometryReplacements(
   if (emptyGeometries !== "leaveOut") {
     return {};
   }
-  const replacement = withoutEmptyGeometries(namespaceAliases, version);
+  const replacement = {
+    replace: withoutEmptyGeometries(namespaceAliases, version),
+    mayReplace: hasSeveralGeometries,
+  };
   return Object.fromEntries(
     kmlNames("Placemark", namespaceAliases).map((name) => [name, replacement]),
   );

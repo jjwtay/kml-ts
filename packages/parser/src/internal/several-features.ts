@@ -86,6 +86,6 @@ export function severalFeatureReplacements(
   if (severalFeatures !== "document" || !hasSeveralElements(root)) {
     return {};
   }
-  const replacement = withOneFeature(namespaceAliases, version);
+  const replacement = { replace: withOneFeature(namespaceAliases, version) };
   return Object.fromEntries(kmlNames("kml", namespaceAliases).map((name) => [name, replacement]));
 }
