@@ -19,6 +19,7 @@ for await (const piece of parseKmlStream(response.body ?? [], domParserAdapter))
 ```
 
 This is for a web page. In Node.js and in web workers, which have no `DOMParser`, use
+`saxAdapter` of `@xmlez/adapter-sax`, which is the fastest, or in Node.js
 `fastXmlParserAdapter`; see
 [Choosing an XML adapter](/packages/parser#choosing-an-xml-adapter).
 

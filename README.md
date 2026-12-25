@@ -33,7 +33,8 @@ if (document.version === "2.3") {
 ```
 
 In a web page use `domParserAdapter` of `@xmlez/adapter-domparser`: it uses the
-XML parser of the browser, and the bundle is much smaller. See
+XML parser of the browser, and the bundle is much smaller. In a web worker, or for
+speed in Node.js 22 or later, use `saxAdapter` of `@xmlez/adapter-sax`. See
 [Choosing an XML adapter](packages/parser#choosing-an-xml-adapter).
 
 Files that are not quite valid KML are read too: an old

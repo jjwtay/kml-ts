@@ -8,7 +8,8 @@ npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser
 ```
 
 The second package is the XML adapter that reads and writes the XML itself. In
-a browser use `@xmlez/adapter-domparser` instead: see
+a web page use `@xmlez/adapter-domparser` instead, and for speed
+`@xmlez/adapter-sax`: see
 [Choosing an XML adapter](#choosing-an-xml-adapter).
 
 ## Parsing
@@ -36,11 +37,11 @@ The examples here use `fastXmlParserAdapter`. Any `XmlAdapter` of
 [xmlez](https://github.com/jjwtay/xmlez) can be passed in its place, and gives
 the same documents:
 
-| Where the code runs | Adapter                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------- |
-| A web page          | `domParserAdapter` of `@xmlez/adapter-domparser`, which uses the [`DOMParser`][domparser] of the browser |
-| Node.js             | `fastXmlParserAdapter` of `@xmlez/adapter-fast-xml-parser`                                               |
-| A web worker        | `fastXmlParserAdapter`, if needed with a setting (see below): workers have no `DOMParser`                |
+| Where the code runs | Adapter                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A web page          | `domParserAdapter` of `@xmlez/adapter-domparser`, which uses the [`DOMParser`][domparser] of the browser                            |
+| Node.js             | `saxAdapter` of `@xmlez/adapter-sax`, the fastest, or `fastXmlParserAdapter` of `@xmlez/adapter-fast-xml-parser`, the most tolerant |
+| A web worker        | `saxAdapter`: workers have no `DOMParser`                                                                                           |
 
 [domparser]: https://developer.mozilla.org/docs/Web/API/DOMParser
 
@@ -55,11 +56,14 @@ import { domParserAdapter } from "@xmlez/adapter-domparser";
 const document = parseKml(xml, domParserAdapter);
 ```
 
+- **`saxAdapter` makes `parseKml` faster.** A file with 10,000 placemarks took
+  about 165 ms in place of 240 ms with `fastXmlParserAdapter`, in Node.js 24. It
+  needs Node.js 22 or later, and version 0.17 or later of the `@xmlez` packages.
 - **`fastXmlParserAdapter` can fail to load in a browser,** with
   `Buffer is not defined`. As of version 0.13.0 one of its dependencies needs the
   `Buffer` of Node.js. Production builds of Vite 8 and webpack 5 leave that part
   out and work; bundles of esbuild and Rollup do not. If yours fails and you
-  cannot use `domParserAdapter`, as in a web worker, have your application
+  cannot use another adapter, have your application
   install an older version of that dependency, which does not need it. Add this
   to its `package.json` and install again:
 
@@ -69,20 +73,27 @@ const document = parseKml(xml, domParserAdapter);
   | pnpm 10         | `"pnpm": { "overrides": { "detailed-xml-validator": "2.1.0" } }` |
   | Yarn 1          | `"resolutions": { "detailed-xml-validator": "2.1.0" }`           |
 
-- **`domParserAdapter` makes a much smaller bundle**, because the browser brings
+- **`domParserAdapter` makes the smallest bundle**, because the browser brings
   the XML parser. Minified and compressed with gzip, about:
 
-  | What is imported                                | `fastXmlParserAdapter` | `domParserAdapter` |
-  | ----------------------------------------------- | ---------------------- | ------------------ |
-  | `parseKml` for [one version](#one-version-only) | 69 kB                  | 19 kB              |
-  | `parseKml` and `buildKml` for one version       | 82 kB                  | 32 kB              |
-  | `parseKml` and `buildKml` of `@kml-ts/parser`   | 111 kB                 | 61 kB              |
+  | What is imported                                | `fastXmlParserAdapter` | `saxAdapter` | `domParserAdapter` |
+  | ----------------------------------------------- | ---------------------- | ------------ | ------------------ |
+  | `parseKml` for [one version](#one-version-only) | 68 kB                  | 29 kB        | 18 kB              |
+  | `parseKml` and `buildKml` for one version       | 80 kB                  | 41 kB        | 30 kB              |
+  | `parseKml` and `buildKml` of `@kml-ts/parser`   | 110 kB                 | 72 kB        | 60 kB              |
 
-- **`domParserAdapter` is stricter about the XML.** A browser rejects a document
-  that uses a prefix it does not declare, such as `<gx:Track>` without
-  `xmlns:gx`, or an entity of HTML such as `&nbsp;`. It throws an
-  `XmlParseError`. `fastXmlParserAdapter` reads such documents, but leaves out
-  the elements whose prefix is not declared.
+- **`fastXmlParserAdapter` is the most tolerant of mistakes in the XML.** The
+  others throw an `XmlParseError` for some documents that it reads:
+
+  | Mistake in the document                                        | `fastXmlParserAdapter`       | `saxAdapter`                 | `domParserAdapter` |
+  | -------------------------------------------------------------- | ---------------------------- | ---------------------------- | ------------------ |
+  | A prefix that is not declared: `<gx:Track>` without `xmlns:gx` | read, without these elements | read, without these elements | error              |
+  | An entity of HTML, such as `&nbsp;`, or `<` in an attribute    | read                         | error                        | error              |
+
+  `saxAdapter` reads some valid documents that `fastXmlParserAdapter` does not,
+  such as one that starts with `<?xml-stylesheet …?>`. The
+  [README of `@xmlez/adapter-sax`](https://www.npmjs.com/package/@xmlez/adapter-sax)
+  lists all differences.
 
 ## Coordinates as numbers
 

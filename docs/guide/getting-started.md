@@ -7,11 +7,13 @@ works.
 ```sh
 npm install @kml-ts/parser @xmlez/adapter-domparser       # for a web page
 npm install @kml-ts/parser @xmlez/adapter-fast-xml-parser # for Node.js
+npm install @kml-ts/parser @xmlez/adapter-sax             # for web workers, and faster in Node.js
 ```
 
 They give the same documents. The one for web pages uses the XML parser of the
-browser, which makes the bundle much smaller, and the other can fail to load in a
-browser. See
+browser, which makes the bundle much smaller. The one for Node.js can fail to load
+in a browser, and reads some files with mistakes in the XML that the others reject.
+`@xmlez/adapter-sax` needs Node.js 22 or later. See
 [Choosing an XML adapter](/packages/parser#choosing-an-xml-adapter).
 
 ## Parse a document
