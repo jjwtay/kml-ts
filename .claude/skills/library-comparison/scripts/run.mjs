@@ -54,8 +54,8 @@ await Promise.all(
 // Memory and time are measured alone.
 for (const [name, install] of [
   ["limits", "checkout"],
+  // This one measures the published packages too, in turns with the checkout.
   ["speed", "checkout"],
-  ["speed", "published"],
 ]) {
   if (wanted(name)) {
     await measure(name, install);

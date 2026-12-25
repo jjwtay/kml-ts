@@ -36,7 +36,7 @@ node .claude/skills/library-comparison/scripts/npm.mjs     # versions, dates and
 Let nothing else run in the meantime, since it changes the times:
 
 ```sh
-node .claude/skills/library-comparison/scripts/run.mjs <directory>              # all, about a minute
+node .claude/skills/library-comparison/scripts/run.mjs <directory>              # all, about two minutes
 node .claude/skills/library-comparison/scripts/run.mjs <directory> keep size    # only some
 ```
 
@@ -51,7 +51,7 @@ node .claude/skills/library-comparison/scripts/run.mjs <directory> keep size    
 
 `keep`, `size`, `limits` and `speed` measure our packages with `fast-xml-parser`, which reads the most files, and with `sax`, which is the fastest. `geojson` and `broken` only use `fast-xml-parser`. `size` has the `DOMParser` of web pages as well.
 
-`keep`, `size` and `speed` also run with our packages from npm ("published"), on the same computer. That shows what changed since the last release.
+`keep`, `size` and `speed` also measure our packages from npm ("published"), on the same computer. That shows what changed since the last release. `speed` runs all libraries in turns, so that another program slows all of them down alike: compare the times within one table, and not with those of another run.
 
 The results stay in `<directory>/results/`. When a measurement says FAILED, find out why. An option or function of another library may have changed its name: fix the script, and do not count it against that library.
 
@@ -59,7 +59,7 @@ The results stay in `<directory>/results/`. When a measurement says FAILED, find
 
 - **Look at the files behind a number,** above all when it is good for us. Is a value that counts as lost really lost, or only written in another way or place? Is that as strict for the others as for us?
 - **Explain each difference with the last time.** The KML files are fixed to a commit, so with the same files a change comes from a library, or from the scripts. Times of another day cannot be compared: use the published packages as the yardstick.
-- **Repeat what is close.** Times differ by 10 to 20% between runs. Call nothing faster because of less.
+- **Repeat what is close,** and everything when the computer was busy (`cat /proc/loadavg`). Times differ by 10 to 20% between runs. Call nothing faster because of less.
 - **Compare like with like:** togeojson only gives GeoJSON, and ac-kit has geometries without styles.
 - Some of the files are in our own tests as well, which favors us.
 - **Look at what the scripts do not cover** and the user cares about, such as types, documentation, KML 2.3, KMZ, maintenance and the number of dependencies.
