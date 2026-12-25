@@ -1,6 +1,6 @@
 {
   "name": "@kml-ts/geojson",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Converts KML 2.2 (with gx) and KML 2.3 documents of @kml-ts/parser to GeoJSON and back, with their styles.",
   "keywords": [
     "converter",
@@ -45,7 +45,7 @@
     "@types/geojson": "^7946.0.16"
   },
   "peerDependencies": {
-    "@kml-ts/parser": "^0.9.0"
+    "@kml-ts/parser": "^0.10.0"
   },
   "engines": {
     "node": ">=20"
