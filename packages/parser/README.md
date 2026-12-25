@@ -288,9 +288,10 @@ file that is too large for that, `parseKmlStream` reads it in pieces:
 
 ```ts
 import { featuresOf, parseKmlStream, styleResolver } from "@kml-ts/parser";
+import { domParserAdapter } from "@xmlez/adapter-domparser"; // for a web page
 
 const response = await fetch("https://example.com/large.kml");
-for await (const piece of parseKmlStream(response.body ?? [], fastXmlParserAdapter)) {
+for await (const piece of parseKmlStream(response.body ?? [], domParserAdapter)) {
   const styleOf = styleResolver(piece);
   for (const { feature, parents } of featuresOf(piece)) {
     // feature, styleOf(feature).style, and the folders it is in

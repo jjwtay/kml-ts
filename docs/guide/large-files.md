@@ -6,11 +6,11 @@ string of more than about 500 MB. `parseKmlStream` reads a file in pieces, so th
 memory depends on the size of a piece and of the shared styles, not on that of the file.
 
 ```ts
-import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
+import { domParserAdapter } from "@xmlez/adapter-domparser";
 import { featuresOf, parseKmlStream, styleResolver } from "@kml-ts/parser";
 
 const response = await fetch("https://example.com/large.kml");
-for await (const piece of parseKmlStream(response.body ?? [], fastXmlParserAdapter)) {
+for await (const piece of parseKmlStream(response.body ?? [], domParserAdapter)) {
   const styleOf = styleResolver(piece);
   for (const { feature, parents } of featuresOf(piece)) {
     // feature, styleOf(feature).style, and the folders it is in
@@ -18,8 +18,12 @@ for await (const piece of parseKmlStream(response.body ?? [], fastXmlParserAdapt
 }
 ```
 
-It takes a stream, what `createReadStream` of Node.js gives, or other chunks of
-text or bytes. The first features come before the rest of the file is there. Use
+This is for a web page. In Node.js and in web workers, which have no `DOMParser`, use
+`fastXmlParserAdapter`; see
+[Choosing an XML adapter](/packages/parser#choosing-an-xml-adapter).
+
+`parseKmlStream` takes a stream, such as `file.stream()` of a `File`, what
+`createReadStream` of Node.js gives, or other chunks of text or bytes. The first features come before the rest of the file is there. Use
 `parseKml` for files of a usual size: it is simpler, and a little faster.
 
 ## What a piece has
@@ -35,7 +39,7 @@ So all that takes a document takes a piece, such as `toGeoJson`:
 ```ts
 import { toGeoJson } from "@kml-ts/geojson";
 
-for await (const piece of parseKmlStream(stream, fastXmlParserAdapter)) {
+for await (const piece of parseKmlStream(stream, adapter)) {
   addToMap(toGeoJson(piece).features);
 }
 ```
@@ -51,6 +55,7 @@ links in `missing`. The last piece has all shared styles, so read the file twice
 
 ```ts
 import { createReadStream } from "node:fs";
+import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
 import { parseKmlStream, styleResolver, type KmlDocument } from "@kml-ts/parser";
 
 let last: KmlDocument | undefined;
@@ -73,7 +78,7 @@ only known in the piece with that placemark.
 Pass the bytes of the archive and a [zip adapter](./kmz.md), as for `parseKml`:
 
 ```ts
-const pieces = parseKmlStream(bytes, fastXmlParserAdapter, {
+const pieces = parseKmlStream(bytes, adapter, {
   zip: fflateAdapter,
   maxKmlBytes: 1_000_000_000, // 50 MB unless you set it
 });
