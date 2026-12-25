@@ -303,7 +303,7 @@ Each piece is a small document with the next features. It also has the documents
 folders that they are in, and the shared styles and schemas read so far, so
 `featuresOf`, `styleResolver`, `buildKml` and `toGeoJson` of `@kml-ts/geojson` work
 with it. For a KMZ, pass its bytes and `zip` as for `parseKml`, and a higher
-`maxKmlBytes`. See [Large files](https://jjwtay.github.io/kml-ts/guide/large-files) for
+`maxKmlBytes`; its KML file is unpacked while it is read. See [Large files](https://jjwtay.github.io/kml-ts/guide/large-files) for
 styles at the end of a file, limits, and what cannot be cut.
 
 ## Keeping a parsed KMZ
@@ -632,7 +632,8 @@ const kml = parseKml(xml, fastXmlParserAdapter); // Kml of @kml-ts/kml23
 
 Both read with the same [read options](#files-that-are-not-valid-kml) and take
 `{ read, errors, onReport }` as their third argument. `buildKml` takes `{ prefix }` there, as in
-[Prefixes](#prefixes). Each also exports `defaultReadOptions`,
+[Prefixes](#prefixes). `parseKmlStream` gives `Kml` elements of the version, and takes a KMZ too.
+Each also exports `defaultReadOptions`,
 `strictReadOptions`, `parseCoordinates`, `parseCoord`, `parseColor`, their reverses
 `formatCoordinates`, `formatCoord` and `formatColor`, and a
 `styleResolver` and a `featuresOf` that take the `Kml` of that version.

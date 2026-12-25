@@ -46,14 +46,43 @@ export function decodeXml(bytes: Uint8Array): string {
   return decoderFor(encodingOf(bytes)).decode(bytes);
 }
 
-/**
- * The text that {@link decodeXml} gives, in chunks. The text as a whole can be
- * too long for a string.
- */
-export function* decodeXmlInChunks(bytes: Uint8Array): Generator<string, void, undefined> {
-  const decoder = decoderFor(encodingOf(bytes));
-  for (let start = 0; start < bytes.length; start += CHUNK_LENGTH) {
-    yield decoder.decode(bytes.subarray(start, start + CHUNK_LENGTH), { stream: true });
+/** `chunks` in pieces of at most {@link CHUNK_LENGTH} bytes, but with the head of the file in one. */
+async function* withWholeHead(
+  chunks: AsyncIterable<Uint8Array>,
+): AsyncGenerator<Uint8Array, void, undefined> {
+  let head: Uint8Array | undefined = new Uint8Array(0);
+  for await (const chunk of chunks) {
+    let rest = chunk;
+    if (head !== undefined) {
+      rest = new Uint8Array(head.length + chunk.length);
+      rest.set(head);
+      rest.set(chunk, head.length);
+      if (rest.length < HEAD_LENGTH) {
+        head = rest;
+        continue;
+      }
+      head = undefined;
+    }
+    for (let start = 0; start < rest.length; start += CHUNK_LENGTH) {
+      yield rest.subarray(start, start + CHUNK_LENGTH);
+    }
   }
-  yield decoder.decode();
+  if (head !== undefined) {
+    yield head;
+  }
+}
+
+/**
+ * The text that {@link decodeXml} gives, in chunks, from chunks of bytes of any
+ * length. The text as a whole can be too long for a string.
+ */
+export async function* decodeXmlInChunks(
+  chunks: AsyncIterable<Uint8Array>,
+): AsyncGenerator<string, void, undefined> {
+  let decoder: Decoder | undefined;
+  for await (const bytes of withWholeHead(chunks)) {
+    decoder ??= decoderFor(encodingOf(bytes));
+    yield decoder.decode(bytes, { stream: true });
+  }
+  yield decoder?.decode() ?? "";
 }

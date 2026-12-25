@@ -20,6 +20,9 @@ describeZipAdapter("myZipAdapter", myZipAdapter);
 - for an adapter that writes, `describeZipWriter("myZipAdapter", myZipAdapter)`:
   archives it writes are read back by itself and by another library, and a
   KMZ goes through `parseKml`, `buildKmz` and `parseKml` again unchanged;
+- for an adapter whose files have `stream`, `describeZipStreams("myZipAdapter", myZipAdapter)`:
+  the chunks are the content of the file, reading can be stopped, and a limit, damaged
+  data and sizes written after the files are handled;
 - KMZ files of libkml in [`fixtures/libkml`](fixtures/libkml), made by other
   zip tools, read on their own and through `parseKml` of `@kml-ts/parser`.
 

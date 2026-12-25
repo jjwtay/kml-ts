@@ -1,7 +1,7 @@
 import type { WritableZipAdapter } from "@kml-ts/parser";
 import JSZip from "jszip";
 
-import { readWithin } from "./read-within.js";
+import { chunksOf, readWithin } from "./read-within.js";
 
 /**
  * A {@link WritableZipAdapter} backed by [JSZip](https://stuk.github.io/jszip/),
@@ -26,6 +26,7 @@ export const jszipAdapter: WritableZipAdapter = {
         path: file.name,
         bytes: ({ maxBytes = Infinity } = {}) =>
           maxBytes === Infinity ? file.async("uint8array") : readWithin(file, maxBytes),
+        stream: ({ maxBytes = Infinity } = {}) => chunksOf(file, maxBytes),
       }));
   },
   write(files) {
