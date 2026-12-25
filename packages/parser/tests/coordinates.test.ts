@@ -68,6 +68,28 @@ describe("parseCoordinates", () => {
     ]);
   });
 
+  it("reads usual and unusual positions in one list", () => {
+    expect(parseCoordinates(["1,2,3", "4,", "5"])).toEqual([
+      [1, 2, 3],
+      [4, 5],
+    ]);
+    expect(parseCoordinates(["1,2", ",3", "4,5,6,7"])).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]);
+    expect(parseCoordinates(["", " 1,2\n3,4 ", "5,6"])).toEqual([
+      [1, 2],
+      [3, 4],
+      [5, 6],
+    ]);
+  });
+
+  it("finds a mistake after very many digits without delay", () => {
+    const digits = "1".repeat(200_000);
+    expect(() => parseCoordinates([`${digits}x,2`])).toThrow(CoordinatesError);
+    expect(() => parseCoord(`${digits}x 2`)).toThrow(CoordinatesError);
+  });
+
   it("gives no positions for no coordinates", () => {
     expect(parseCoordinates([])).toEqual([]);
     expect(parseCoordinates(undefined)).toEqual([]);
@@ -88,6 +110,9 @@ describe("parseCoordinates", () => {
     [["0x10,2"], "0x10,2"],
     [["1,Infinity"], "1,Infinity"],
     [["1,1e999"], "1,1e999"],
+    [[`1,${"9".repeat(400)}`], `1,${"9".repeat(400)}`],
+    [["1,2,3,1e999"], "1,2,3,1e999"],
+    [["1,2,3", "4,north", "5,6"], "4,north"],
   ])("throws for %j, naming the position", (coordinates, position) => {
     expect(() => parseCoordinates(coordinates)).toThrow(CoordinatesError);
     expect(() => parseCoordinates(coordinates)).toThrow(`"${position}"`);
