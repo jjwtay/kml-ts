@@ -84,9 +84,36 @@ const pieces = parseKmlStream(bytes, adapter, {
 });
 ```
 
-The archive and the bytes of the unpacked KML file are in memory, but not its text
-or the whole document. The other files of the archive are not read: get them with
-`fflateAdapter.read(bytes)`.
+The archive is in memory, but its KML file is unpacked while it is read. All zip
+adapters of `@kml-ts` do that. One of your own can too, with
+[`stream`](./kmz.md#another-zip-library); without it, the unpacked bytes of the KML
+file are in memory as a whole. When the file has more than `maxKmlBytes`, the error can
+come after some pieces.
+
+A few programs write the size of a file after it in the archive. `fflateAdapter` unpacks
+the KML file of such an archive as a whole; the other adapters do not.
+
+The other files of the archive are not read: get them with `fflateAdapter.read(bytes)`.
+
+## Stopping a download
+
+Leaving the loop, such as with `break`, cancels the stream, and with it the download of
+a `fetch`. In a web worker, Firefox goes on with the download all the same, so
+stop it there with an `AbortController`:
+
+```ts
+const download = new AbortController();
+const response = await fetch(url, { signal: download.signal });
+for await (const piece of parseKmlStream(response.body ?? [], fastXmlParserAdapter)) {
+  if (hasEnough(piece)) {
+    break;
+  }
+}
+download.abort();
+```
+
+Safari does not slow down a download that is faster than the reading. What has arrived
+and is not read yet is then in memory.
 
 ## The size of a piece
 
@@ -97,6 +124,22 @@ or the whole document. The other files of the archive are not read: get them wit
 
 A single feature is never cut. So a file that is one long track takes as much memory
 as with `parseKml`, and `maxPieceLength` keeps such a feature from filling it.
+
+## When you know the version
+
+`@kml-ts/parser/kml22-gx` and `@kml-ts/parser/kml23` have a `parseKmlStream` too. Its
+pieces are `Kml` elements of that version, for the `featuresOf` and `styleResolver` of the same
+entry point. It takes a KMZ as well:
+
+```ts
+import { featuresOf, parseKmlStream } from "@kml-ts/parser/kml23";
+
+for await (const kml of parseKmlStream(response.body ?? [], domParserAdapter)) {
+  for (const { feature } of featuresOf(kml)) {
+    // typed by @kml-ts/kml23
+  }
+}
+```
 
 ## Errors
 

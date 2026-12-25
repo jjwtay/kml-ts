@@ -15,7 +15,7 @@ import {
 } from "@xmlez/adapter";
 
 import type { ParseKmlStreamOptions } from "../../stream-types.js";
-import type { KmlReadOptions } from "../../types.js";
+import type { KmlReadOptions, KmlVersion } from "../../types.js";
 import { featureNames } from "../feature-names.js";
 import { kmlNames } from "../namespace.js";
 import { defaultReadOptions } from "../read-options.js";
@@ -94,11 +94,15 @@ function countBefore({ continued }: XmlSlice, names: ReadonlySet<string>): numbe
   return count;
 }
 
-/** The slices of a KML document, each when it is asked for. */
+/**
+ * The slices of a KML document, each when it is asked for. It is read as
+ * `onlyVersion`, or as the version it says it is.
+ */
 export async function* slicesOf(
   input: XmlInput,
   adapter: XmlAdapter,
   options: ParseKmlStreamOptions | undefined,
+  onlyVersion?: KmlVersion,
 ): AsyncGenerator<Slice, void, undefined> {
   const read = options?.read ?? defaultReadOptions;
   const slices = splitXml(input, {
@@ -109,7 +113,7 @@ export async function* slicesOf(
   for await (const slice of slices) {
     const document = adapter.parse(slice.xml);
     const [root] = document;
-    const version = versionOf(document);
+    const version = onlyVersion ?? versionOf(document);
     const depth = Math.max(slice.continued.length - 1, 0);
     yield {
       document: slice.continued.length === 0 ? document : [withoutReadAttributes(root, depth)],

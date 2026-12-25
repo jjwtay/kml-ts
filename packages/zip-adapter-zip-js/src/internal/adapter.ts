@@ -1,6 +1,8 @@
 import type { WritableZipAdapter, ZipEntry } from "@kml-ts/parser";
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from "@zip.js/zip.js";
 
+import { chunksOf } from "./chunks.js";
+
 /** Collects a file, and stops when it has more than `maxBytes` bytes. */
 class LimitedWriter extends Uint8ArrayWriter {
   readonly #error: RangeError;
@@ -55,6 +57,7 @@ export const zipJsAdapter: WritableZipAdapter = {
               path: entry.filename,
               bytes: ({ maxBytes = Infinity } = {}) =>
                 entry.getData(new LimitedWriter(entry.filename, maxBytes)),
+              stream: ({ maxBytes = Infinity } = {}) => chunksOf(entry, maxBytes),
             },
           ],
     );

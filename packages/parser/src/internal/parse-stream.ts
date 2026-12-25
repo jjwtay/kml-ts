@@ -1,29 +1,9 @@
-import { XmlDataError, type XmlAdapter, type XmlInput } from "@xmlez/adapter";
+import type { XmlAdapter, XmlInput } from "@xmlez/adapter";
 
 import type { ParseKmlStreamOptions, ParseKmzStreamOptions } from "../stream-types.js";
 import type { KmlDocument } from "../types.js";
-import { decodeXmlInChunks } from "./kmz/decode-xml.js";
-import { openKmz } from "./kmz/read.js";
-import { zipOf } from "./kmz/zip-of.js";
 import { readKmlDocument } from "./parse-text.js";
-import { defaultReadOptions } from "./read-options.js";
-import { Carry } from "./stream/carry.js";
-import { slicesOf, type Slice } from "./stream/slices.js";
-
-/** Throws or reports a feature after the first in `<kml>`, for `severalFeatures: "error"`. */
-function rejectFeature(
-  { depth, hasSeveral }: Slice,
-  options: ParseKmlStreamOptions | undefined,
-): void {
-  const error = new XmlDataError("/kml", "expected at most one feature, found more");
-  if (options?.errors !== "report") {
-    throw error;
-  }
-  // One that goes on was reported when it began.
-  if (depth === 0 || hasSeveral) {
-    options.onReport?.({ reason: "tooMany", path: "/kml", message: error.message, error });
-  }
-}
+import { piecesOf, type StreamInput } from "./stream/pieces.js";
 
 /**
  * Reads a KML document in pieces, for files that are too large for the memory
@@ -108,12 +88,13 @@ export function parseKmlStream(
   options?: ParseKmlStreamOptions,
 ): AsyncGenerator<KmlDocument, void, undefined>;
 /**
- * Reads the main KML file of a KMZ archive in pieces. The archive and the bytes of
- * that file are in memory, but not its text or the whole document. The other
- * files are not read: get them with the `read` of the zip adapter.
+ * Reads the main KML file of a KMZ archive in pieces. The archive is in memory,
+ * and the file is unpacked while it is read, when the zip adapter has
+ * {@link ZipEntry.stream}, as those of `@kml-ts` do. The other files are not
+ * read: get them with the `read` of the zip adapter.
  *
  * `maxKmlBytes` is 50 MB unless you set it, as for {@link parseKml}, so a larger
- * file needs a higher one.
+ * file needs a higher one. The error can come after some pieces.
  *
  * @param kmz - The bytes of the archive. A stream of a KMZ is not taken: collect its bytes first.
  * @param adapter - Parses the XML.
@@ -141,25 +122,15 @@ export function parseKmlStream(
   adapter: XmlAdapter,
   options: ParseKmzStreamOptions,
 ): AsyncGenerator<KmlDocument, void, undefined>;
-export async function* parseKmlStream(
-  input: XmlInput | Uint8Array | ArrayBuffer,
+export function parseKmlStream(
+  input: StreamInput,
   adapter: XmlAdapter,
   options?: ParseKmlStreamOptions,
 ): AsyncGenerator<KmlDocument, void, undefined> {
-  const xml =
-    input instanceof Uint8Array || input instanceof ArrayBuffer
-      ? decodeXmlInChunks((await openKmz(input, zipOf(options), options)).bytes)
-      : input;
-  const takesOne = (options?.read ?? defaultReadOptions).severalFeatures !== "document";
-  const carry = new Carry();
-  for await (const slice of slicesOf(xml, adapter, options)) {
-    if (takesOne && slice.featuresBefore > 0) {
-      rejectFeature(slice, options);
-      continue;
-    }
-    const document = readKmlDocument(slice.document, adapter, options);
-    yield document.version === "2.3"
-      ? { version: "2.3", kml: carry.add(document.kml, slice) }
-      : { version: "2.2", kml: carry.add(document.kml, slice) };
-  }
+  return piecesOf(input, adapter, options, (xml, add): KmlDocument => {
+    const document = readKmlDocument(xml, adapter, options);
+    return document.version === "2.3"
+      ? { version: "2.3", kml: add(document.kml) }
+      : { version: "2.2", kml: add(document.kml) };
+  });
 }

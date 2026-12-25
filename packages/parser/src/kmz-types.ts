@@ -28,6 +28,18 @@ export interface ZipEntry {
    * rejects the promise.
    */
   bytes(options?: ReadBytesOptions): Promise<Uint8Array>;
+  /**
+   * Reads the content of the file in chunks, each uncompressed when it is asked
+   * for, so that a large file is never in memory as a whole. Optional:
+   * {@link parseKmlStream} uses it when it is there, and `bytes` otherwise. All
+   * `@kml-ts/zip-adapter-*` packages have it.
+   *
+   * @param options - Can limit how large the file is; see {@link ReadBytesOptions}.
+   * @returns The chunks, in order. Reading can be stopped, and begun again with
+   * another call. It rejects with a `RangeError` when the file has more than
+   * `maxBytes` bytes, and may have given some of them by then.
+   */
+  stream?(options?: ReadBytesOptions): AsyncIterable<Uint8Array>;
 }
 
 /**

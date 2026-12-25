@@ -1,6 +1,8 @@
 import type { ZipAdapter } from "@kml-ts/parser";
 import { unzipRaw } from "unzipit";
 
+import { chunksOf } from "./chunks.js";
+
 /**
  * A {@link ZipAdapter} backed by [unzipit](https://github.com/greggman/unzipit),
  * for reading KMZ archives with `@kml-ts/parser`. unzipit does not write
@@ -29,6 +31,7 @@ export const unzipitAdapter: ZipAdapter = {
           }
           return new Uint8Array(await entry.arrayBuffer());
         },
+        stream: ({ maxBytes = Infinity } = {}) => chunksOf(entry, maxBytes),
       }));
   },
 };

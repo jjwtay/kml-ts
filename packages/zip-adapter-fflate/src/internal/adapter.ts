@@ -1,6 +1,8 @@
 import type { WritableZipAdapter, ZipFile } from "@kml-ts/parser";
 import { unzipSync, zipSync, type Zippable } from "fflate";
 
+import { chunksOf } from "./chunks.js";
+
 /** The path of every entry of an archive, in archive order, without uncompressing any. */
 function entryPaths(data: Uint8Array): string[] {
   const paths: string[] = [];
@@ -63,11 +65,20 @@ function archiveOf(files: readonly ZipFile[]): Uint8Array {
  */
 export const fflateAdapter: WritableZipAdapter = {
   async read(data) {
-    return entryPaths(data)
+    const paths = entryPaths(data);
+    return paths
       .filter((path) => !path.endsWith("/"))
       .map((path) => ({
         path,
         bytes: async ({ maxBytes = Infinity } = {}) => fileOf(data, path, maxBytes),
+        async *stream({ maxBytes = Infinity } = {}) {
+          // Of several files with one name, `bytes` gives the last, and fflate streams the first.
+          const isOnly = paths.indexOf(path) === paths.lastIndexOf(path);
+          const isStreamed = isOnly && (yield* chunksOf(data, path, maxBytes));
+          if (!isStreamed) {
+            yield fileOf(data, path, maxBytes);
+          }
+        },
       }));
   },
   async write(files) {

@@ -7,6 +7,8 @@ import {
   parseKmlStream,
   type KmlDocument,
   type ParseKmzStreamOptions,
+  type ZipAdapter,
+  type ZipEntry,
 } from "../src/index.js";
 import { collect } from "./helpers/collect.js";
 import { fakeZip, utf8 } from "./helpers/fake-zip.js";
@@ -26,6 +28,85 @@ async function read(
 
 const namesOf = (pieces: readonly KmlDocument[]): unknown[] =>
   pieces.map((piece) => piece.kml.AbstractFeatureGroup?.name);
+
+/** A zip adapter whose `doc.kml` comes in chunks of `length` bytes, and what was read of it. */
+function streamingZip(
+  content: Uint8Array,
+  length: number,
+): { zip: ZipAdapter; limits: unknown[]; given: () => number; closed: () => boolean } {
+  const limits: unknown[] = [];
+  let given = 0;
+  let closed = false;
+  const entry: ZipEntry = {
+    path: "doc.kml",
+    bytes: () => Promise.reject(new Error("read as a whole")),
+    async *stream(options) {
+      limits.push(options?.maxBytes);
+      try {
+        for (let start = 0; start < content.length; start += length) {
+          given += 1;
+          yield content.subarray(start, start + length);
+        }
+      } finally {
+        closed = true;
+      }
+    },
+  };
+  return {
+    zip: { read: () => Promise.resolve([entry]) },
+    limits,
+    given: () => given,
+    closed: () => closed,
+  };
+}
+
+describe("parseKmlStream of a KMZ whose files come in chunks", () => {
+  it("reads the chunks as they are asked for, and stops", async () => {
+    const kml = KML.replace("</Document>", `${"<Placemark/>".repeat(1000)}</Document>`);
+    const { zip, given, closed } = streamingZip(utf8(kml), 10);
+    for await (const piece of parseKmlStream(KMZ, adapter, { zip, pieceLength: 1 })) {
+      expect(namesOf([piece])).toEqual(["é"]);
+      break;
+    }
+    expect(given()).toBeLessThan(50);
+    expect(closed()).toBe(true);
+  });
+
+  it("finds the encoding in chunks of any length", async () => {
+    const latin = Uint8Array.from(`${declared("windows-1252")}${KML}`, (c) => c.charCodeAt(0));
+    for (const content of [latin, utf8(`\uFEFF${KML}`), utf8("<kml/>")]) {
+      const whole = await read({ zip: fakeZip([["doc.kml", content]]) });
+      for (const length of [1, 7, 150, 100_000]) {
+        const { zip } = streamingZip(content, length);
+        expect(await read({ zip })).toStrictEqual(whole);
+      }
+    }
+  });
+
+  it("rejects above maxKmlBytes, whether the adapter counts or not", async () => {
+    const content = utf8(KML);
+    const { zip, limits } = streamingZip(content, 10);
+    expect(await read({ zip, maxKmlBytes: content.length })).toHaveLength(1);
+    expect(limits).toEqual([content.length]);
+    await expect(read({ zip, maxKmlBytes: content.length - 1 })).rejects.toThrow(KmzError);
+
+    const counting: ZipAdapter = {
+      read: () =>
+        Promise.resolve([
+          {
+            path: "doc.kml",
+            bytes: () => Promise.reject(new Error("read as a whole")),
+            stream: () => ({
+              [Symbol.asyncIterator]: () => ({
+                next: () => Promise.reject(new RangeError("too large")),
+              }),
+            }),
+          },
+        ]),
+    };
+    await expect(read({ zip: counting, maxKmlBytes: 5 })).rejects.toThrow(/maxKmlBytes \(5\)/);
+  });
+});
 
 describe("parseKmlStream of a KMZ", () => {
   it("reads the main KML file in pieces, and no other file", async () => {

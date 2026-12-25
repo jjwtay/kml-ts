@@ -308,6 +308,10 @@ library can unpack in pieces, count them and stop. An adapter that ignores
 `maxBytes` works too: `parseKml` checks the size of what it gets, but by then the
 whole file is unpacked.
 
+A file can also have a method `stream`, which takes `maxBytes` too and gives the content
+in chunks, as an `AsyncIterable<Uint8Array>`. [`parseKmlStream`](./large-files.md#kmz)
+uses it to read a large KML file without unpacking all of it first.
+
 ## Build a KMZ
 
 `buildKmz` takes a document and the files that go with it, and gives the

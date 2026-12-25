@@ -30,6 +30,13 @@ function limitError(path: string, { option, value }: Limit, options?: ErrorOptio
   );
 }
 
+/** What to throw for an `error` of a zip adapter that was given `limit`. */
+function errorFor(error: unknown, path: string, limit: Limit): unknown {
+  return error instanceof RangeError && limit.value !== Infinity
+    ? limitError(path, limit, { cause: error })
+    : error;
+}
+
 /**
  * Reads a file of an archive when it fits in `limit`, of which `used` bytes
  * are gone. A zip adapter stops early with a `RangeError`. One that does not
@@ -41,12 +48,39 @@ export async function readWithin(entry: ZipEntry, limit: Limit, used = 0): Promi
   try {
     bytes = await entry.bytes({ maxBytes });
   } catch (error) {
-    throw error instanceof RangeError && maxBytes !== Infinity
-      ? limitError(entry.path, limit, { cause: error })
-      : error;
+    throw errorFor(error, entry.path, limit);
   }
   if (bytes.length > maxBytes) {
     throw limitError(entry.path, limit);
   }
   return bytes;
+}
+
+/**
+ * Reads a file of an archive in chunks, as far as it fits in `limit`: with the
+ * `stream` of the zip adapter, or as one chunk when it has none.
+ */
+export async function* streamWithin(
+  entry: ZipEntry,
+  limit: Limit,
+): AsyncGenerator<Uint8Array, void, undefined> {
+  if (entry.stream === undefined) {
+    yield await readWithin(entry, limit);
+    return;
+  }
+  let length = 0;
+  try {
+    for await (const chunk of entry.stream({ maxBytes: limit.value })) {
+      length += chunk.length;
+      if (length > limit.value) {
+        break;
+      }
+      yield chunk;
+    }
+  } catch (error) {
+    throw errorFor(error, entry.path, limit);
+  }
+  if (length > limit.value) {
+    throw limitError(entry.path, limit);
+  }
 }
