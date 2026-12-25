@@ -356,7 +356,7 @@ describe("the read options", () => {
   it("are the read options of the generated parsers, and four of our own", () => {
     expectTypeOf<
       Omit<KmlReadOptions, "cascadingStyles" | "emptyGeometries" | "tracks" | "severalFeatures">
-    >().toEqualTypeOf<Omit<XmlReadOptions, "errors" | "onReport">>();
+    >().toEqualTypeOf<Omit<XmlReadOptions, "errors" | "onReport" | "unknownMembers">>();
     expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();
     expectTypeOf(strictReadOptions).toExtend<KmlReadOptions>();
     expectTypeOf<ParseKmlOptions["read"]>().toEqualTypeOf<KmlReadOptions | undefined>();
