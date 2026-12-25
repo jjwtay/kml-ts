@@ -2,7 +2,13 @@
 
 // The build has neither the DOM nor the Node types. `TextDecoder` is in every
 // browser and in Node; this is the part of it used here.
-declare const TextDecoder: new (label: string) => { decode(input: Uint8Array): string };
+interface Decoder {
+  decode(input?: Uint8Array, options?: { readonly stream: boolean }): string;
+}
+declare const TextDecoder: new (label: string) => Decoder;
+
+/** How many bytes {@link decodeXmlInChunks} decodes at a time. */
+const CHUNK_LENGTH = 65_536;
 
 /** How much of a file is searched for the XML declaration. */
 const HEAD_LENGTH = 200;
@@ -23,7 +29,7 @@ function encodingOf(bytes: Uint8Array): string {
 }
 
 /** A decoder for `encoding`, or for UTF-8 when the platform does not know it. */
-function decoderFor(encoding: string): { decode(input: Uint8Array): string } {
+function decoderFor(encoding: string): Decoder {
   try {
     return new TextDecoder(encoding);
   } catch {
@@ -38,4 +44,16 @@ function decoderFor(encoding: string): { decode(input: Uint8Array): string } {
  */
 export function decodeXml(bytes: Uint8Array): string {
   return decoderFor(encodingOf(bytes)).decode(bytes);
+}
+
+/**
+ * The text that {@link decodeXml} gives, in chunks. The text as a whole can be
+ * too long for a string.
+ */
+export function* decodeXmlInChunks(bytes: Uint8Array): Generator<string, void, undefined> {
+  const decoder = decoderFor(encodingOf(bytes));
+  for (let start = 0; start < bytes.length; start += CHUNK_LENGTH) {
+    yield decoder.decode(bytes.subarray(start, start + CHUNK_LENGTH), { stream: true });
+  }
+  yield decoder.decode();
 }

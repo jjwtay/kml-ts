@@ -1,4 +1,4 @@
-import type { XmlAdapter } from "@xmlez/adapter";
+import type { XmlAdapter, XmlDocument } from "@xmlez/adapter";
 
 import { parseKml as parseKml22Gx } from "../generated/kml22-gx.xml.js";
 import { parseKml as parseKml23 } from "../generated/kml23.xml.js";
@@ -17,9 +17,19 @@ export function parseKmlText(
   adapter: XmlAdapter,
   options?: ParseKmlTextOptions,
 ): KmlDocument {
+  return readKmlDocument(adapter.parse(xml), adapter, options);
+}
+
+/** Reads a KML document, whose XML is already parsed, as the version it is. */
+export function readKmlDocument(
+  document: XmlDocument,
+  adapter: XmlAdapter,
+  options?: ParseKmlTextOptions,
+): KmlDocument {
   const read = xmlReadOptions(options);
-  const document = adapter.parse(xml);
   const parsed = parsedAdapter(adapter, document);
+  // The adapter has the document already, and does not look at the text.
+  const xml = "";
   return versionOf(document) === "2.3"
     ? { version: "2.3", kml: parseKml23(xml, kml23Adapter(parsed, options?.read), read) }
     : {

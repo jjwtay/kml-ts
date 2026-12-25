@@ -20,6 +20,7 @@ export { filesFromDataUrls, filesToDataUrls } from "./internal/kmz/files-data-ur
 export { readKmz } from "./internal/kmz/read.js";
 export { fromStoredKmz, toStoredKmz } from "./internal/kmz/stored.js";
 export { parseKml } from "./internal/parse.js";
+export { parseKmlStream } from "./internal/parse-stream.js";
 export { defaultReadOptions, strictReadOptions } from "./internal/read-options.js";
 export { ColorError, formatColor, parseColor } from "./internal/style/color.js";
 export type { RgbaColor } from "./internal/style/color.js";
@@ -42,6 +43,7 @@ export type {
   ZipEntry,
   ZipFile,
 } from "./kmz-types.js";
+export type { ParseKmlStreamOptions, ParseKmzStreamOptions } from "./stream-types.js";
 export type {
   BuildKmlOptions,
   Kml22GxDocument,

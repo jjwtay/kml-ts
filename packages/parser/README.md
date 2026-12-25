@@ -281,6 +281,30 @@ and `filesToDataUrls` take `maxFilesBytes`. A file read with its own `bytes()` h
 limit unless you give one, `bytes({ maxBytes })`, and `buildKmz` reads all files
 without one.
 
+## Files too large for the memory
+
+`parseKml` needs the whole file as one string and gives the whole document. For a
+file that is too large for that, `parseKmlStream` reads it in pieces:
+
+```ts
+import { featuresOf, parseKmlStream, styleResolver } from "@kml-ts/parser";
+
+const response = await fetch("https://example.com/large.kml");
+for await (const piece of parseKmlStream(response.body ?? [], fastXmlParserAdapter)) {
+  const styleOf = styleResolver(piece);
+  for (const { feature, parents } of featuresOf(piece)) {
+    // feature, styleOf(feature).style, and the folders it is in
+  }
+}
+```
+
+Each piece is a small document with the next features. It also has the documents and
+folders that they are in, and the shared styles and schemas read so far, so
+`featuresOf`, `styleResolver`, `buildKml` and `toGeoJson` of `@kml-ts/geojson` work
+with it. For a KMZ, pass its bytes and `zip` as for `parseKml`, and a higher
+`maxKmlBytes`. See [Large files](https://jjwtay.github.io/kml-ts/guide/large-files) for
+styles at the end of a file, limits, and what cannot be cut.
+
 ## Keeping a parsed KMZ
 
 A parsed KMZ has functions and bytes in it, which `JSON.stringify` does not

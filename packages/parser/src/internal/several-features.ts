@@ -5,39 +5,57 @@ import {
   getChildren,
   getTagName,
   isXmlText,
+  replaceElements,
+  type XmlDocument,
   type XmlElement,
   type XmlNode,
   type XmlReplacement,
 } from "@xmlez/adapter";
 
 import type { KmlReadOptions, KmlVersion } from "../types.js";
-import { GX_NAMESPACE, kmlNames } from "./namespace.js";
+import { featureNames } from "./feature-names.js";
+import { kmlNames } from "./namespace.js";
 import type { Replacements } from "./replacing-adapter.js";
 
-const FEATURES = [
-  "Document",
-  "Folder",
-  "Placemark",
-  "NetworkLink",
-  "GroundOverlay",
-  "ScreenOverlay",
-  "PhotoOverlay",
-];
+/** Whether an element has several elements in it. */
+function hasSeveralElements(element: XmlElement): boolean {
+  return getChildren(element).filter((child) => !isXmlText(child)).length > 1;
+}
+
+/** Whether `<kml>`, the root of `document`, has several features in it. */
+export function hasSeveralFeatures(
+  document: XmlDocument,
+  aliases: KmlReadOptions["namespaceAliases"],
+  version: KmlVersion,
+): boolean {
+  let several = false;
+  const [root] = document;
+  if (hasSeveralElements(root)) {
+    const names = featureNames(aliases, version);
+    const count: XmlReplacement = (kml, { nameOf }) => {
+      several ||=
+        kml === root &&
+        getChildren(kml).filter((child) => !isXmlText(child) && names.has(nameOf(child))).length >
+          1;
+      return undefined;
+    };
+    replaceElements(
+      document,
+      Object.fromEntries(kmlNames("kml", aliases).map((name) => [name, count])),
+    );
+  }
+  return several;
+}
 
 /** Puts the features of `<kml>` in one `<Document>`: see {@link KmlReadOptions.severalFeatures}. */
 function withOneFeature(
   aliases: KmlReadOptions["namespaceAliases"],
   version: KmlVersion,
 ): XmlReplacement {
-  const featureNames = new Set([
-    ...FEATURES.flatMap((name) => kmlNames(name, aliases)),
-    ...(version === "2.3" ? kmlNames("Tour", aliases) : [`{${GX_NAMESPACE}}Tour`]),
-  ]);
+  const names = featureNames(aliases, version);
   return (kml, { nameOf }) => {
     const children = getChildren(kml);
-    const features = children.filter(
-      (child) => !isXmlText(child) && featureNames.has(nameOf(child)),
-    );
+    const features = children.filter((child) => !isXmlText(child) && names.has(nameOf(child)));
     const [first] = features;
     if (first === undefined || features.length === 1) {
       return undefined;
@@ -65,8 +83,7 @@ export function severalFeatureReplacements(
   root: XmlElement,
 ): Replacements {
   // Most files have one: they are not to pay for the names of all their elements.
-  const hasSeveral = getChildren(root).filter((child) => !isXmlText(child)).length > 1;
-  if (severalFeatures !== "document" || !hasSeveral) {
+  if (severalFeatures !== "document" || !hasSeveralElements(root)) {
     return {};
   }
   const replacement = withOneFeature(namespaceAliases, version);
