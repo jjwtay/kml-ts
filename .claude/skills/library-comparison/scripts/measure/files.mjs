@@ -60,12 +60,23 @@ function normal(value) {
     .join(" ");
 }
 
+const COLOR = /^(?:color|bgColor|textColor|outerColor)$/;
+
+/** The name that KML has now for an element with an older one. */
+function currentName(name, parent) {
+  if (name === "snippet") {
+    return "Snippet";
+  }
+  return name === "Url" && parent.endsWith("/NetworkLink") ? "Link" : name;
+}
+
 const FEATURE = /^(?:Document|Folder|Placemark|NetworkLink|\w+Overlay|Tour)$/;
 
 /**
  * Each value of a document with its path, and how often it is there. Several
  * features in `<kml>` count as those of one `<Document>`: kml-ts writes them so,
- * and nothing is lost by that.
+ * and nothing is lost by that. An element with an older name counts as the one
+ * that replaced it, and `FF` is `ff` in a color, whatever library wrote it.
  */
 function values(xml) {
   const found = new Map();
@@ -74,7 +85,7 @@ function values(xml) {
     found.set(key, (found.get(key) ?? 0) + 1);
   };
   const visit = (element, parent) => {
-    const path = `${parent}/${element.localName}`;
+    const path = `${parent}/${currentName(element.localName, parent)}`;
     if (parent !== "") {
       for (const attribute of Array.from(element.attributes)) {
         if (!attribute.nodeName.startsWith("xmlns") && attribute.localName !== "schemaLocation") {
@@ -85,7 +96,7 @@ function values(xml) {
     const children = Array.from(element.childNodes).filter((node) => node.nodeType === 1);
     const text = element.textContent ?? "";
     if (children.length === 0 && text.trim() !== "") {
-      add(path, text);
+      add(path, COLOR.test(element.localName) ? text.toLowerCase() : text);
     }
     const features = children.filter((child) => FEATURE.test(child.localName));
     const inDocument = parent === "" && features.length > 1 ? features : [];

@@ -7,6 +7,7 @@ import { isInstalled } from "./installed.mjs";
 
 const DOM = 'export { domParserAdapter } from "@xmlez/adapter-domparser";';
 const FAST = 'export { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";';
+const SAX = 'export { saxAdapter } from "@xmlez/adapter-sax";';
 
 const ours = {
   "kml-ts: read one version, DOMParser": `export { parseKml } from "@kml-ts/parser/kml22-gx";${DOM}`,
@@ -15,6 +16,9 @@ const ours = {
   "kml-ts: read one version, fast-xml-parser": `export { parseKml } from "@kml-ts/parser/kml22-gx";${FAST}`,
   "kml-ts: read and write one version, fast-xml-parser": `export { parseKml, buildKml } from "@kml-ts/parser/kml22-gx";${FAST}`,
   "kml-ts: read and write both versions, fast-xml-parser": `export { parseKml, buildKml } from "@kml-ts/parser";${FAST}`,
+  "kml-ts: read one version, sax": `export { parseKml } from "@kml-ts/parser/kml22-gx";${SAX}`,
+  "kml-ts: read and write one version, sax": `export { parseKml, buildKml } from "@kml-ts/parser/kml22-gx";${SAX}`,
+  "kml-ts: read and write both versions, sax": `export { parseKml, buildKml } from "@kml-ts/parser";${SAX}`,
   "kml-ts: read both versions to GeoJSON, DOMParser": `export { parseKml } from "@kml-ts/parser";export { toGeoJson } from "@kml-ts/geojson";${DOM}`,
 };
 

@@ -2,10 +2,10 @@
 import { toGeoJson } from "@kml-ts/geojson";
 import { buildKml, parseKml } from "@kml-ts/parser";
 import { DOMParser } from "@xmldom/xmldom";
-import { fastXmlParserAdapter as adapter } from "@xmlez/adapter-fast-xml-parser";
 import { DOMParser as LinkeDomParser } from "linkedom";
 
 import { acKit } from "./ac-kit.mjs";
+import { adapters } from "./adapters.mjs";
 import { isInstalled } from "./installed.mjs";
 
 const { kml } = isInstalled("@tmcw/togeojson") ? await import("@tmcw/togeojson") : {};
@@ -47,12 +47,18 @@ function time(run) {
 }
 
 for (const [input, xml] of Object.entries(inputs)) {
-  const document = parseKml(xml, adapter);
   const theirs = acKit?.parseKml(xml).document;
   const tasks = {
-    "kml-ts: read": () => parseKml(xml, adapter),
-    "kml-ts: write": () => buildKml(document, adapter),
-    "kml-ts: read to GeoJSON": () => toGeoJson(parseKml(xml, adapter)),
+    ...Object.fromEntries(
+      Object.entries(adapters).flatMap(([name, adapter]) => {
+        const document = parseKml(xml, adapter);
+        return [
+          [`${name}: read`, () => parseKml(xml, adapter)],
+          [`${name}: write`, () => buildKml(document, adapter)],
+          [`${name}: read to GeoJSON`, () => toGeoJson(parseKml(xml, adapter))],
+        ];
+      }),
+    ),
     ...(acKit && {
       "ac-kit: read": () => acKit.parseKml(xml),
       "ac-kit: write": () => acKit.printKml(theirs),
