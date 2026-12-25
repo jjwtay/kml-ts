@@ -119,6 +119,9 @@ order of GeoJSON.
 - Both leave out a fourth number, as in `1,2,3,20`, which some programs write and
   KML has no meaning for. The parsed document still has it. `1,2, 3,4`, with a
   space, throws, since it can be two positions.
+- `parseCoordinates` ignores a comma after a position, as in `1,2,3, 4,5,6,`, where
+  there is only one way to read the numbers. `1,2, 4,5,` throws: it can be one
+  position with a fourth number.
 - Both throw a `CoordinatesError` for anything else, naming the position.
 - `formatCoordinates` and `formatCoord` are the reverse: they write positions as
   KML has them.

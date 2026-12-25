@@ -49,6 +49,16 @@ describe.each(VERSIONS)("the geometry of a KML %s placemark", (version) => {
     expect(geometryOf(point("1,2,3"), version)).toEqual({ type: "Point", coordinates: [1, 2, 3] });
   });
 
+  it("is a line where a comma is after each position", () => {
+    expect(geometryOf(line("1,2,3, 4,5,6,"), version)).toEqual({
+      type: "LineString",
+      coordinates: [
+        [1, 2, 3],
+        [4, 5, 6],
+      ],
+    });
+  });
+
   it("is a line for a line and for a ring on its own", () => {
     const expected = {
       type: "LineString",
