@@ -1,5 +1,12 @@
 # @kml-ts/zip-adapter-zip-js
 
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies [cd34e30]
+  - @kml-ts/parser@0.10.1
+
 ## 0.10.0
 
 ### Patch Changes
