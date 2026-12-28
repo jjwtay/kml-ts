@@ -1,3 +1,5 @@
+<img src="docs/public/logo.svg" alt="kml-ts logo: a smiling map pin balancing on a small planet" width="160" height="160">
+
 # kml-ts
 
 Typed KML for TypeScript: types generated from the KML schemas, and a parser
