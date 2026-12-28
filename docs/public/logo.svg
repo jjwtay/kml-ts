@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">kml-ts: a smiling map pin with angle brackets for eyes, balancing on a small planet</title>
+  <defs>
+    <clipPath id="planet"><circle cx="128" cy="286" r="86" /></clipPath>
+    <clipPath id="frame"><rect width="256" height="250" rx="20" /></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <circle cx="128" cy="286" r="86" fill="#3178c6" />
+    <g clip-path="url(#planet)" fill="#5fd08a">
+      <path d="M36 262c10-34 34-54 56-56 16 0 20 12 10 20s-4 18-16 22-14 20-50 14z" />
+      <path d="M152 214c18-8 44 8 58 34v14c-16 2-22-10-34-10s-14-8-10-16-24-14-14-22z" />
+    </g>
+  </g>
+  <g transform="rotate(7 128 204)">
+    <g fill="none" stroke="#d9432f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M70 128Q42 134 28 108" />
+      <path d="M186 128Q214 126 224 96" />
+    </g>
+    <path d="M128 206C112 172 56 142 56 84a72 72 0 0 1 144 0c0 58-56 88-72 122z" fill="#ff5f45" />
+    <circle cx="128" cy="84" r="54" fill="#fff8ec" />
+    <g fill="none" stroke="#22314f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M110 60L93 75l17 15" />
+      <path d="M146 60l17 15-17 15" />
+    </g>
+    <path d="M110 101h36a18 18 0 0 1-36 0z" fill="#22314f" stroke="#22314f" stroke-width="5" stroke-linejoin="round" />
+    <path d="M118 114a11 11 0 0 1 20 0 17 17 0 0 1-20 0z" fill="#ff8d7a" />
+  </g>
+</svg>

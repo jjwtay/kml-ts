@@ -16,6 +16,7 @@ export default defineConfig({
   description:
     "Typed KML for TypeScript: types generated from the KML schemas, and a parser and builder that picks the right version.",
   base,
+  head: [["link", { rel: "icon", type: "image/svg+xml", href: `${base}logo.svg` }]],
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ["scripts/**", "tests/**", "README.md"],
@@ -40,6 +41,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    logo: "/logo.svg",
     nav,
     sidebar,
     outline: { level: [2, 3] },

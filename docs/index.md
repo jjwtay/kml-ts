@@ -5,6 +5,9 @@ hero:
   name: kml-ts
   text: Typed KML for TypeScript
   tagline: Types generated from the KML schemas, and a parser and builder that reads each document as the version it is.
+  image:
+    src: /logo.svg
+    alt: A smiling map pin with angle brackets for eyes, balancing on a small planet
   actions:
     - theme: brand
       text: Get started
