@@ -7,7 +7,7 @@ hero:
   tagline: Types generated from the KML schemas, and a parser and builder that reads each document as the version it is.
   image:
     src: /logo.svg
-    alt: A smiling map pin with angle brackets for eyes, balancing on a small planet
+    alt: kml-ts logo
   actions:
     - theme: brand
       text: Get started
