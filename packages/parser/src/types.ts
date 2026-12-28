@@ -79,6 +79,18 @@ export interface KmlReadOptions {
    */
   readonly namespaceAliases?: Readonly<Record<string, string>>;
   /**
+   * What happens when `<kml>`, the root element, is in a namespace that is not
+   * the one of KML and not in `namespaceAliases`, such as `http://opengis.net`,
+   * or in none. `"kml"` reads that namespace as the one of KML, in the whole
+   * document, as if `namespaceAliases` had it. `"error"` throws.
+   *
+   * A `<kml>` in the namespace of `gx` throws with either, and so does a root
+   * element with another name.
+   *
+   * @defaultValue `"error"`
+   */
+  readonly unknownRootNamespace?: "kml" | "error";
+  /**
    * `"exact"` reads `true`, `false`, `1` and `0` only, which is what KML
    * allows. `"ignoreCase"` also reads other capitalisations of `true` and
    * `false`, such as `True` and `TRUE`. White space around the value is read

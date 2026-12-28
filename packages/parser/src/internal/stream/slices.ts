@@ -19,6 +19,7 @@ import type { KmlReadOptions, KmlVersion } from "../../types.js";
 import { featureNames } from "../feature-names.js";
 import { kmlNames } from "../namespace.js";
 import { defaultReadOptions } from "../read-options.js";
+import { readOptionsFor, readOptionsForRoot } from "../root-namespace.js";
 import { hasSeveralFeatures } from "../several-features.js";
 import { versionOf } from "../version.js";
 
@@ -51,13 +52,18 @@ function lengthOf(
  * read once, and `carry.ts` adds it to the slices after: what `splitXml` repeats
  * would be read, and reported, again for each.
  */
-function rolesFor({ namespaceAliases }: KmlReadOptions): SplitXmlOptions["roleOf"] {
-  const roots = new Set(kmlNames("kml", namespaceAliases));
-  const containers = new Set(
-    ["Document", "Folder"].flatMap((name) => kmlNames(name, namespaceAliases)),
-  );
-  return ({ name }, parents) =>
-    (parents.length === 0 ? roots : containers).has(name) ? "enter" : "part";
+function rolesFor(read: KmlReadOptions): SplitXmlOptions["roleOf"] {
+  let containers: ReadonlySet<string> = new Set();
+  return ({ name }, parents) => {
+    if (parents.length > 0) {
+      return containers.has(name) ? "enter" : "part";
+    }
+    const { namespaceAliases } = readOptionsForRoot(name, read);
+    containers = new Set(
+      ["Document", "Folder"].flatMap((container) => kmlNames(container, namespaceAliases)),
+    );
+    return kmlNames("kml", namespaceAliases).includes(name) ? "enter" : "part";
+  };
 }
 
 function isNamespace(name: string): boolean {
@@ -113,13 +119,14 @@ export async function* slicesOf(
   for await (const slice of slices) {
     const document = adapter.parse(slice.xml);
     const [root] = document;
+    const { namespaceAliases } = readOptionsFor(document, read);
     const version = onlyVersion ?? versionOf(document);
     const depth = Math.max(slice.continued.length - 1, 0);
     yield {
       document: slice.continued.length === 0 ? document : [withoutReadAttributes(root, depth)],
       depth,
-      featuresBefore: countBefore(slice, featureNames(read.namespaceAliases, version)),
-      hasSeveral: hasSeveralFeatures(document, read.namespaceAliases, version),
+      featuresBefore: countBefore(slice, featureNames(namespaceAliases, version)),
+      hasSeveral: hasSeveralFeatures(document, namespaceAliases, version),
     };
   }
 }

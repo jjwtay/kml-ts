@@ -320,6 +320,7 @@ describe("the read options", () => {
         "http://earth.google.com/kml/2.1": KML_NAMESPACE,
         "http://earth.google.com/kml/2.2": KML_NAMESPACE,
       },
+      unknownRootNamespace: "kml",
       booleans: "ignoreCase",
       emptyScalars: "absent",
       inexactIntegers: "round",
@@ -335,6 +336,7 @@ describe("the read options", () => {
   it("are, when strict, what the schema says", () => {
     expect(strictReadOptions).toEqual({
       namespaceAliases: {},
+      unknownRootNamespace: "error",
       booleans: "exact",
       emptyScalars: "error",
       inexactIntegers: "error",
@@ -355,11 +357,16 @@ describe("the read options", () => {
     expect(Object.isFrozen(strictReadOptions.preferElements)).toBe(true);
   });
 
-  it("are the read options of the generated parsers, and five of our own", () => {
+  it("are the read options of the generated parsers, and six of our own", () => {
     expectTypeOf<
       Omit<
         KmlReadOptions,
-        "cascadingStyles" | "emptyGeometries" | "tracks" | "severalFeatures" | "severalHoles"
+        | "unknownRootNamespace"
+        | "cascadingStyles"
+        | "emptyGeometries"
+        | "tracks"
+        | "severalFeatures"
+        | "severalHoles"
       >
     >().toEqualTypeOf<Omit<XmlReadOptions, "errors" | "onReport" | "unknownMembers">>();
     expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();
