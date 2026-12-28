@@ -38,6 +38,27 @@ async function resolveFirst(files: Files, state?: "normal" | "highlight") {
   return styleOf(found?.feature ?? {}, state);
 }
 
+/** The icon of the first placemark, whose style is in `styles/s.kml` with the link `href`. */
+async function iconOf(href: string, main = "doc.kml", folder = "styles") {
+  const from = "../".repeat(main.split("/").length - 1);
+  const icons = `<IconStyle><Icon><href>${href}</href></Icon></IconStyle>
+    <ListStyle><ItemIcon><href>${href}</href></ItemIcon></ListStyle>`;
+  const kmz = await open([
+    [main, kml(placemark(`${from}${encodeURIComponent(folder)}/s.kml#a`))],
+    [`${folder}/s.kml`, kml(`<Style id="a">${icons}</Style>`)],
+    [`${folder}/pin.png`, "right"],
+    ["pin.png", "top"],
+  ]);
+  const styleOf = await kmzStyleResolver(kmz, adapter);
+  const [placed] = [...featuresOf(kmz.document)].filter(
+    ({ feature }) => feature.kind === "Placemark",
+  );
+  const { style: found } = styleOf(placed?.feature ?? {});
+  const link = found.IconStyle?.Icon?.href ?? "";
+  expect(found.ListStyle?.ItemIcon?.[0]?.href).toBe(link);
+  return { link, path: kmz.file(link)?.path };
+}
+
 describe("kmzStyleResolver", () => {
   it("finds a style in another file, under the feature's own style", async () => {
     const own = "<Style><LineStyle><width>9</width></LineStyle></Style>";
@@ -104,6 +125,53 @@ describe("kmzStyleResolver", () => {
       ["broken.kml", "<html/>"],
     ]);
     expect(resolved).toEqual({ style: { kind: "Style" }, missing: [missing] });
+  });
+
+  describe("the links to icons of a style in another folder", () => {
+    it("start from the main file, so that kmz.file finds them", async () => {
+      expect(await iconOf("pin.png")).toEqual({ link: "styles/pin.png", path: "styles/pin.png" });
+      expect((await iconOf("../pin.png")).path).toBe("pin.png");
+      expect((await iconOf("pin.png", "a/b/doc.kml")).path).toBe("styles/pin.png");
+      expect((await iconOf("pin.png", "doc.kml", "my 50%#1")).path).toBe("my 50%#1/pin.png");
+    });
+
+    it.each(["http://example.com/pin.png", "/pin.png", "data:image/png;base64,AA=="])(
+      "stay as they are when they do not start from a folder: %s",
+      async (href) => {
+        expect((await iconOf(href)).link).toBe(href);
+      },
+    );
+
+    it("start from the main file through a chain of files", async () => {
+      const icon = "<IconStyle><Icon><href>pin.png</href></Icon></IconStyle>";
+      const { style: found } = await resolveFirst([
+        ["doc.kml", kml(placemark("one/s.kml#m"))],
+        ["one/s.kml", kml(map("../two/t.kml#a"))],
+        ["two/t.kml", kml(`<Style id="a">${icon}</Style>`)],
+      ]);
+      expect(found.IconStyle?.Icon?.href).toBe("two/pin.png");
+    });
+  });
+
+  it.each([
+    ["a file that is not there", "more.kml#c", "styles/more.kml#c"],
+    ["a file without the style", "there.kml#c", "styles/there.kml#c"],
+    ["the file itself", "#c", "styles/s.kml#c"],
+    ["the web", "http://example.com/s.kml#c", "http://example.com/s.kml#c"],
+  ])("names what is missing from the main file: a link to %s", async (_, url, expected) => {
+    const { missing } = await resolveFirst([
+      ["doc.kml", kml(placemark("styles/s.kml#m"))],
+      ["styles/s.kml", kml(map(url))],
+      ["styles/there.kml", kml("")],
+    ]);
+    expect(missing).toEqual([expected]);
+  });
+
+  it("does not need the lookup of the KMZ", async () => {
+    const { document, path, files } = await open([["doc.kml", kml("")]]);
+    await expect(kmzStyleResolver({ document, path, files }, adapter)).resolves.toBeTypeOf(
+      "function",
+    );
   });
 
   it("reads each linked file once, and no other file", async () => {

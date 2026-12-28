@@ -10,6 +10,7 @@ import { resolverOf, type StyleResolver } from "../style/resolve.js";
 import { decodeXml } from "./decode-xml.js";
 import { fileLookup } from "./file-lookup.js";
 import { limitOf, readWithin } from "./limits.js";
+import { linkRebaser, withIconLinks } from "./rebase.js";
 
 /** Gives the style of a feature of a document of either version. */
 export type KmlStyleResolver = StyleResolver<Feature22 | Feature23, Style22 | Style23>;
@@ -24,7 +25,12 @@ export type KmlStyleResolver = StyleResolver<Feature22 | Feature23, Style22 | St
  * file it is in. A style in a file that is not in the archive, or that cannot
  * be read as KML, is listed in `missing`. Nothing is fetched.
  *
- * @param kmz - A parsed KMZ, as {@link parseKml} gives it.
+ * The links to icons in a style of another file, and those in `missing`, are
+ * changed to start from the main file: `pin.png` in `styles/s.kml` is given as
+ * `styles/pin.png`, which `kmz.file` finds. The text of a `<BalloonStyle>` is
+ * given as it is.
+ *
+ * @param kmz - A parsed KMZ, as {@link parseKml} gives it. Its `file` is not needed.
  * @param adapter - Parses the XML of the linked files.
  * @param options - How the linked files are read. They can have `maxKmlBytes`
  * bytes together.
@@ -43,7 +49,7 @@ export type KmlStyleResolver = StyleResolver<Feature22 | Feature23, Style22 | St
  * ```
  */
 export async function kmzStyleResolver(
-  kmz: ParsedKmz,
+  kmz: Pick<ParsedKmz, "document" | "path" | "files">,
   adapter: XmlAdapter,
   options?: ParseKmlTextOptions & ReadKmzOptions,
 ): Promise<KmlStyleResolver> {
@@ -61,7 +67,12 @@ export async function kmzStyleResolver(
       const file = fileOf(href);
       return file && resolvers.get(file);
     };
-    const resolver = resolverOf<Style22 | Style23>(root, { kind: "Style" }, resolverFor);
+    const rebase = linkRebaser(entry.path, kmz.path);
+    const resolver = resolverOf<Style22 | Style23>(
+      root,
+      { kind: "Style" },
+      { resolverFor, rebase, rebaseStyle: (style) => withIconLinks(style, rebase) },
+    );
     resolvers.set(entry, resolver);
     for (const href of linkedStyleFiles<Style22 | Style23>(root)) {
       const file = fileOf(href);

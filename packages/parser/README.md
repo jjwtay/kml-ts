@@ -182,6 +182,10 @@ styleOf(placemark); // for the features of kmz.document, as with styleResolver
 - Links in those files are followed as well, each from the folder of its file.
 - A style in a file that is not in the archive, or cannot be read as KML, is in
   `missing`. Nothing is fetched.
+- Links to icons in the styles of those files are changed to start from the main
+  file, so `kmz.file` finds them: `pin.png` in `styles/s.kml` is given as
+  `styles/pin.png`. So are the links in `missing`. The text of a `<BalloonStyle>`
+  is given as it is.
 - The linked files can have `maxKmlBytes` together, 50 MB by default. Above that
   the promise is rejected with a `KmzError`.
 

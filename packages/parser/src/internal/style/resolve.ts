@@ -65,11 +65,18 @@ export interface AnyFeatureTree<S> extends AnyFeature<S> {
   readonly AbstractFeatureGroup?: readonly AnyFeatureTree<S>[];
 }
 
-/**
- * Gives the resolver of another file, by the part of a `styleUrl` before `#`,
- * or `undefined` when it does not have that file.
- */
-export type LinkedStyles<S> = (file: string) => StyleResolver<AnyFeature<S>, S> | undefined;
+/** What a resolver needs to work with those of other files. */
+export interface LinkedStyles<S> {
+  /**
+   * Gives the resolver of another file, by the part of a `styleUrl` before
+   * `#`, or `undefined` when it does not have that file.
+   */
+  readonly resolverFor: (file: string) => StyleResolver<AnyFeature<S>, S> | undefined;
+  /** Turns a link in this file into one that starts from the main file. */
+  readonly rebase: (link: string) => string;
+  /** Does the same with the links in a style of this file. */
+  readonly rebaseStyle: (style: S) => S;
+}
 
 /** The styles of a document that have an id. */
 interface StylesById<S> {
@@ -132,7 +139,7 @@ export function resolverOf<S extends AnyStyle>(
 
   function ofSelector(selector: S | AnyStyleMap<S>, state: StyleState): ResolvedStyle<S> {
     if (selector.kind === "Style") {
-      return { style: selector, missing: [] };
+      return { style: linked?.rebaseStyle(selector) ?? selector, missing: [] };
     }
     const pairs = (selector.Pair ?? []).filter(({ key }) => (key ?? "normal") === state);
     return merged(
@@ -142,18 +149,20 @@ export function resolverOf<S extends AnyStyle>(
     );
   }
 
-  /** A style of another file. What is missing there is named as seen from here. */
+  /** A style of another file. A link in `missing` that starts with `#` is of that file. */
   function ofLinked(url: string, state: StyleState): ResolvedStyle<S> | undefined {
     const hash = url.indexOf("#");
     if (hash < 1) {
       return undefined;
     }
     const file = url.slice(0, hash);
-    const found = linked?.(file)?.({ styleUrl: url.slice(hash) }, state);
+    const found = linked?.resolverFor(file)?.({ styleUrl: url.slice(hash) }, state);
     return (
       found && {
         style: found.style,
-        missing: found.missing.map((link) => (link.startsWith("#") ? `${file}${link}` : link)),
+        missing: found.missing.map((link) =>
+          link.startsWith("#") ? (linked?.rebase(`${file}${link}`) ?? link) : link,
+        ),
       }
     );
   }
@@ -171,7 +180,7 @@ export function resolverOf<S extends AnyStyle>(
     resolved[state].set(url, nothing);
     const selector = url.startsWith("#") ? styleWithId(url.slice(1)) : undefined;
     const found = selector === undefined ? ofLinked(url, state) : ofSelector(selector, state);
-    const result = found ?? { style: empty, missing: [url] };
+    const result = found ?? { style: empty, missing: [linked?.rebase(url) ?? url] };
     resolved[state].set(url, result);
     return result;
   }
