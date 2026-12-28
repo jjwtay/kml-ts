@@ -35,7 +35,7 @@ export type StyleResolver<Feature, Style> = (
 ) => ResolvedStyle<Style>;
 
 /** A `<StyleMap>` of either version. */
-interface AnyStyleMap<S> {
+export interface AnyStyleMap<S> {
   readonly kind: "StyleMap";
   readonly id?: string;
   readonly Pair?: readonly AnyPair<S>[];
@@ -65,6 +65,12 @@ export interface AnyFeatureTree<S> extends AnyFeature<S> {
   readonly AbstractFeatureGroup?: readonly AnyFeatureTree<S>[];
 }
 
+/**
+ * Gives the resolver of another file, by the part of a `styleUrl` before `#`,
+ * or `undefined` when it does not have that file.
+ */
+export type LinkedStyles<S> = (file: string) => StyleResolver<AnyFeature<S>, S> | undefined;
+
 /** The styles of a document that have an id. */
 interface StylesById<S> {
   /** Those that are children of a `<Document>`, which is where shared styles belong. */
@@ -89,14 +95,18 @@ function addStyles<S extends AnyStyle>(feature: AnyFeatureTree<S>, styles: Style
   }
 }
 
-/** Makes the resolver of the document whose root feature is `root`. `empty` is a style with no values. */
+/**
+ * Makes the resolver of the document whose root feature is `root`. `empty` is a style with no
+ * values. Without `linked`, styles in other files are missing.
+ */
 export function resolverOf<S extends AnyStyle>(
   root: AnyFeatureTree<S> | undefined,
   empty: S,
+  linked?: LinkedStyles<S>,
 ): StyleResolver<AnyFeature<S>, S> {
   const nothing: ResolvedStyle<S> = { style: empty, missing: [] };
   let styles: StylesById<S> | undefined;
-  /** What each shared style resolves to, so that each is resolved once. */
+  /** What each `styleUrl` resolves to, so that each is resolved once. */
   const resolved = {
     normal: new Map<string, ResolvedStyle<S>>(),
     highlight: new Map<string, ResolvedStyle<S>>(),
@@ -132,24 +142,37 @@ export function resolverOf<S extends AnyStyle>(
     );
   }
 
+  /** A style of another file. What is missing there is named as seen from here. */
+  function ofLinked(url: string, state: StyleState): ResolvedStyle<S> | undefined {
+    const hash = url.indexOf("#");
+    if (hash < 1) {
+      return undefined;
+    }
+    const file = url.slice(0, hash);
+    const found = linked?.(file)?.({ styleUrl: url.slice(hash) }, state);
+    return (
+      found && {
+        style: found.style,
+        missing: found.missing.map((link) => (link.startsWith("#") ? `${file}${link}` : link)),
+      }
+    );
+  }
+
   function ofUrl(styleUrl: string, state: StyleState): ResolvedStyle<S> {
     const url = styleUrl.trim();
     if (url === "") {
       return nothing;
     }
-    const id = url.slice(1);
-    const selector = url.startsWith("#") ? styleWithId(id) : undefined;
-    if (selector === undefined) {
-      return { style: empty, missing: [url] };
-    }
-    const known = resolved[state].get(id);
+    const known = resolved[state].get(url);
     if (known !== undefined) {
       return known;
     }
     // Until it is resolved it counts as empty, which ends a loop of style maps.
-    resolved[state].set(id, nothing);
-    const result = ofSelector(selector, state);
-    resolved[state].set(id, result);
+    resolved[state].set(url, nothing);
+    const selector = url.startsWith("#") ? styleWithId(url.slice(1)) : undefined;
+    const found = selector === undefined ? ofLinked(url, state) : ofSelector(selector, state);
+    const result = found ?? { style: empty, missing: [url] };
+    resolved[state].set(url, result);
     return result;
   }
 

@@ -150,7 +150,8 @@ styleOf(placemark, "highlight"); // the style when it is pointed at
   defaults of KML, such as white for a color.
 - `missing` lists each `styleUrl` that led to no style, because there is no
   style with that id or because it is in another file. Nothing is
-  fetched.
+  fetched. For a KMZ, [`kmzStyleResolver`](#styles-in-other-files-of-a-kmz)
+  finds those in its other files.
 - Shared styles belong in a `<Document>`, and are looked for there first. Real
   files also have them in a `<Folder>`, so after that any style with the id is
   used. Of two with one id in the same place the last is used, as Google Earth
@@ -162,6 +163,27 @@ styleOf(placemark, "highlight"); // the style when it is pointed at
 gives `red`, `green` and `blue` from 0 to 255 and `alpha` from 0 to 1, and
 throws a `ColorError` for text that is not a color. `formatColor` is the
 reverse.
+
+### Styles in other files of a KMZ
+
+A `styleUrl` can link to another KML file of the archive, such as
+`styles.kml#road`. `kmzStyleResolver` reads the files that the main one links to,
+and gives a resolver that knows their styles too:
+
+```ts
+import { kmzStyleResolver, parseKml } from "@kml-ts/parser";
+
+const kmz = await parseKml(bytes, fastXmlParserAdapter, { zip: fflateAdapter });
+const styleOf = await kmzStyleResolver(kmz, fastXmlParserAdapter);
+
+styleOf(placemark); // for the features of kmz.document, as with styleResolver
+```
+
+- Links in those files are followed as well, each from the folder of its file.
+- A style in a file that is not in the archive, or cannot be read as KML, is in
+  `missing`. Nothing is fetched.
+- The linked files can have `maxKmlBytes` together, 50 MB by default. Above that
+  the promise is rejected with a `KmzError`.
 
 ## Every feature of a document
 
@@ -434,6 +456,7 @@ reads them as programs that show KML do:
 | Several geometries in a placemark, some without coordinates                       | Those with coordinates                      |
 | A `<Track>` or `<MultiTrack>` without `gx:`, in KML 2.2                           | The one of `gx`                             |
 | Several features in `<kml>`, where KML allows one                                 | Those of one `<Document>`                   |
+| Several rings in an `<innerBoundaryIs>`, where KML allows one                     | A hole for each                             |
 
 The `earth.google.com` namespaces are the ones KML had before it became an
 OGC standard, and Google Earth wrote them for years. A `version="2.3"` on
@@ -457,7 +480,7 @@ parseKml(xml, fastXmlParserAdapter, {
 
 The options given as `read` are used in place of the defaults and are not
 merged with them, so spread `defaultReadOptions` to change one. There are
-nine:
+ten:
 
 | Option             | Values                                                                 | Default                                                    |
 | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -470,6 +493,7 @@ nine:
 | `emptyGeometries`  | `"keep"`, `"leaveOut"`                                                 | `"leaveOut"`                                               |
 | `tracks`           | `"gxOnly"`, `"anyNamespace"`                                           | `"anyNamespace"`                                           |
 | `severalFeatures`  | `"error"`, `"document"`                                                | `"document"`                                               |
+| `severalHoles`     | `"error"`, `"split"`                                                   | `"split"`                                                  |
 
 The read options are for reading only. `buildKml` writes the KML namespace
 and the values of the schema, so what is built from such a document is valid
@@ -512,8 +536,14 @@ left out.
 Where `<kml>` has several features, such as two `<Placemark>`, they are read as
 those of one new `<Document>`, and `buildKml` writes that `<Document>`. Errors and
 reports have it in their paths: `/kml/Document/Placemark[1]`. With
-`severalFeatures: "error"`, as in `strictReadOptions`, such a file throws. `onReport`
-is not called for these two, since nothing is lost.
+`severalFeatures: "error"`, as in `strictReadOptions`, such a file throws.
+
+City portals write all holes of a polygon in one `<innerBoundaryIs>`. Each ring in it
+is read as a hole, and `buildKml` writes an `<innerBoundaryIs>` for each. With
+`severalHoles: "error"`, as in `strictReadOptions`, such a file throws. An
+`<outerBoundaryIs>` with several rings always does, since that can mean several things.
+
+`onReport` is not called for these three, since nothing is lost.
 
 What the options do not cover throws an `XmlDataError`, such as
 `<visibility>yes</visibility>`, a second `<name>` or a second geometry with coordinates:

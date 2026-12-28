@@ -26,6 +26,8 @@ export { ColorError, formatColor, parseColor } from "./internal/style/color.js";
 export type { RgbaColor } from "./internal/style/color.js";
 export type { ResolvedStyle, StyleResolver, StyleState } from "./internal/style/resolve.js";
 export { styleResolver } from "./internal/style/resolver.js";
+export { kmzStyleResolver } from "./internal/kmz/style-resolver.js";
+export type { KmlStyleResolver } from "./internal/kmz/style-resolver.js";
 export type {
   BuildKmzOptions,
   KmzArchive,
