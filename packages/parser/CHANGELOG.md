@@ -1,5 +1,17 @@
 # @kml-ts/parser
 
+## 0.11.0
+
+### Minor Changes
+
+- c45208d: `kmzStyleResolver` gives the style that a feature of a KMZ is drawn with, also when it is in another KML file of the archive, such as for the `styleUrl` `styles.kml#road`. The links to icons in such a style are given as they start from the main file, so `kmz.file` finds them. `styleResolver` lists such links in `missing`, as before.
+- c45208d: An `<innerBoundaryIs>` with several rings, as city portals write the holes of a polygon, is read as one hole for each ring. Before, such a file threw, or lost all but the first hole with `errors: "report"`. The read option `severalHoles: "error"` brings that back, and `strictReadOptions` have it.
+
+### Patch Changes
+
+- @kml-ts/kml22-gx@0.11.0
+  - @kml-ts/kml23@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes
