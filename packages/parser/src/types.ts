@@ -178,6 +178,19 @@ export interface KmlReadOptions {
    * @defaultValue `"error"`
    */
   readonly severalFeatures?: "document" | "error";
+  /**
+   * What happens when an `<innerBoundaryIs>` has several rings, where KML allows
+   * one. City portals write all holes of a polygon like that. `"split"` reads
+   * each ring as a hole, as if it had an `<innerBoundaryIs>` of its own;
+   * {@link buildKml} then writes them so. `"error"` throws, or keeps the first
+   * with `errors: "report"`.
+   *
+   * An `<outerBoundaryIs>` with several rings always throws, since that can
+   * mean several things.
+   *
+   * @defaultValue `"error"`
+   */
+  readonly severalHoles?: "split" | "error";
 }
 
 /**

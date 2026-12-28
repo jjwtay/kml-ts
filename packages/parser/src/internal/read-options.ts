@@ -26,6 +26,8 @@ import { KML_NAMESPACE } from "./namespace.js";
  *   namespace of KML is read as the one of `gx`.
  * - **Several features.** Where `<kml>` has more than one feature, they are read
  *   as those of one `<Document>`.
+ * - **Several holes.** Where an `<innerBoundaryIs>` has more than one ring, each is
+ *   read as a hole.
  *
  * Elements and values that KML 2.2 does not have are not read: an element is
  * left out, and a value such as `<visibility>yes</visibility>` throws, unless
@@ -56,6 +58,7 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
   emptyGeometries: "leaveOut",
   tracks: "anyNamespace",
   severalFeatures: "document",
+  severalHoles: "split",
 });
 
 /**
@@ -87,6 +90,7 @@ export const strictReadOptions: Readonly<Required<KmlReadOptions>> = Object.free
   emptyGeometries: "keep",
   tracks: "gxOnly",
   severalFeatures: "error",
+  severalHoles: "error",
 });
 
 /** The options for a generated parser, from those of `parseKml`. */
@@ -101,6 +105,7 @@ export function xmlReadOptions({
     emptyGeometries: _geometries,
     tracks: _tracks,
     severalFeatures: _features,
+    severalHoles: _holes,
     ...forGenerated
   } = read;
   return {

@@ -87,7 +87,9 @@ const { red, green, blue, alpha } = parseColor(style.PolyStyle?.color ?? "ffffff
 `styleResolver` finds the shared style that a feature links to, goes through
 style maps, and merges the feature's own style over it. `parseColor` reads the
 order alpha, blue, green, red that KML has. The
-[parser's page](/packages/parser#the-style-of-a-feature) has the details.
+[parser's page](/packages/parser#the-style-of-a-feature) has the details. For a KMZ with
+styles in several files, use
+[`kmzStyleResolver`](/packages/parser#styles-in-other-files-of-a-kmz).
 
 ## Convert to and from GeoJSON
 

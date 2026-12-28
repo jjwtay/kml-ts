@@ -328,6 +328,7 @@ describe("the read options", () => {
       emptyGeometries: "leaveOut",
       tracks: "anyNamespace",
       severalFeatures: "document",
+      severalHoles: "split",
     });
   });
 
@@ -342,6 +343,7 @@ describe("the read options", () => {
       emptyGeometries: "keep",
       tracks: "gxOnly",
       severalFeatures: "error",
+      severalHoles: "error",
     });
   });
 
@@ -353,9 +355,12 @@ describe("the read options", () => {
     expect(Object.isFrozen(strictReadOptions.preferElements)).toBe(true);
   });
 
-  it("are the read options of the generated parsers, and four of our own", () => {
+  it("are the read options of the generated parsers, and five of our own", () => {
     expectTypeOf<
-      Omit<KmlReadOptions, "cascadingStyles" | "emptyGeometries" | "tracks" | "severalFeatures">
+      Omit<
+        KmlReadOptions,
+        "cascadingStyles" | "emptyGeometries" | "tracks" | "severalFeatures" | "severalHoles"
+      >
     >().toEqualTypeOf<Omit<XmlReadOptions, "errors" | "onReport" | "unknownMembers">>();
     expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();
     expectTypeOf(strictReadOptions).toExtend<KmlReadOptions>();
