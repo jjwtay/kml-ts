@@ -1,5 +1,13 @@
 # @kml-ts/zip-adapter-fflate
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [c45208d]
+- Updated dependencies [c45208d]
+  - @kml-ts/parser@0.11.0
+
 ## 0.10.1
 
 ### Patch Changes

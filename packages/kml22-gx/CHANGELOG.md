@@ -1,5 +1,9 @@
 # @kml-ts/kml22-gx
 
+## 0.11.0
+
+No changes in this release.
+
 ## 0.10.1
 
 ### Patch Changes
