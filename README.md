@@ -1,6 +1,8 @@
-<img src="docs/public/logo.svg" alt="kml-ts logo: a smiling map pin balancing on a small planet" width="160" height="160">
-
-# kml-ts
+<h1 align="center">
+  <!-- One image with its own background: GitHub picks <picture> sources by the
+       color scheme of the browser, which can differ from the GitHub theme. -->
+  <img src="docs/public/logo-banner.svg" alt="kml-ts" height="120">
+</h1>
 
 Typed KML for TypeScript: types generated from the KML schemas, and a parser
 and builder that reads each document as the version it is.

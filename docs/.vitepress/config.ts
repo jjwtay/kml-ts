@@ -41,7 +41,12 @@ export default defineConfig({
     },
   },
   themeConfig: {
-    logo: "/logo.svg",
+    logo: {
+      light: "/logo-wordmark.svg",
+      dark: "/logo-wordmark-dark.svg",
+      alt: "kml-ts",
+    },
+    siteTitle: false,
     nav,
     sidebar,
     outline: { level: [2, 3] },
