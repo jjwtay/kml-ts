@@ -1,5 +1,16 @@
 # @kml-ts/parser
 
+## 0.12.0
+
+### Minor Changes
+
+- 8000cf2: A `<kml>` in a namespace that is not known, such as `http://opengis.net` or `https://www.opengis.net/kml/2.2`, is read as KML. Before, such a file threw. The read option `unknownRootNamespace: "error"` brings that back, and `strictReadOptions` have it.
+
+### Patch Changes
+
+- @kml-ts/kml22-gx@0.12.0
+  - @kml-ts/kml23@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
