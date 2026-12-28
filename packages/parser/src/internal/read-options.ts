@@ -10,6 +10,8 @@ import { KML_NAMESPACE } from "./namespace.js";
  * - **Old namespaces.** A document in `http://earth.google.com/kml/2.0`,
  *   `2.1` or `2.2`, the namespaces KML had before it became an OGC standard,
  *   and a document in no namespace, is read as KML 2.2.
+ * - **Unknown namespaces.** A `<kml>` in any other namespace, such as
+ *   `http://opengis.net`, is read as if that were the one of KML.
  * - **Booleans in any case.** `TRUE` and `False` are read as `true` and `false`.
  * - **Empty values.** An element that takes a number, a boolean or one of a
  *   list of words and has no value, such as `<drawOrder/>`, is left out.
@@ -50,6 +52,7 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
     "http://earth.google.com/kml/2.1": KML_NAMESPACE,
     "http://earth.google.com/kml/2.2": KML_NAMESPACE,
   }),
+  unknownRootNamespace: "kml",
   booleans: "ignoreCase",
   emptyScalars: "absent",
   inexactIntegers: "round",
@@ -82,6 +85,7 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
  */
 export const strictReadOptions: Readonly<Required<KmlReadOptions>> = Object.freeze({
   namespaceAliases: Object.freeze({}),
+  unknownRootNamespace: "error",
   booleans: "exact",
   emptyScalars: "error",
   inexactIntegers: "error",
@@ -99,8 +103,9 @@ export function xmlReadOptions({
   errors,
   onReport,
 }: ParseKmlTextOptions = {}): XmlReadOptions {
-  // For this package and not for the generated parsers: see known-content.ts.
+  // For this package and not for the generated parsers: see root-namespace.ts and known-content.ts.
   const {
+    unknownRootNamespace: _namespace,
     cascadingStyles: _styles,
     emptyGeometries: _geometries,
     tracks: _tracks,

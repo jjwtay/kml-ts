@@ -1,10 +1,8 @@
 import type { Kml } from "@kml-ts/kml22-gx";
 import type { XmlAdapter } from "@xmlez/adapter";
 
-import { parseKml as parseGenerated } from "../generated/kml22-gx.xml.js";
 import type { ParseKmlTextOptions } from "../types.js";
-import { kml22GxAdapter } from "./known-content.js";
-import { xmlReadOptions } from "./read-options.js";
+import { readKml22Gx } from "./read-kml22-gx.js";
 
 /**
  * Parses a KML document as KML 2.2 with the Google `gx` extension, whatever
@@ -28,5 +26,5 @@ import { xmlReadOptions } from "./read-options.js";
  * ```
  */
 export function parseKml(xml: string, adapter: XmlAdapter, options?: ParseKmlTextOptions): Kml {
-  return parseGenerated(xml, kml22GxAdapter(adapter, options?.read), xmlReadOptions(options));
+  return readKml22Gx(adapter.parse(xml), adapter, options);
 }

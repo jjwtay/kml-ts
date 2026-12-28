@@ -452,6 +452,7 @@ reads them as programs that show KML do:
 | --------------------------------------------------------------------------------- | ------------------------------------------- |
 | The namespace `http://earth.google.com/kml/2.0`, `2.1` or `2.2`                   | KML 2.2                                     |
 | No namespace: `<kml>` with no `xmlns`                                             | KML 2.2                                     |
+| Any other namespace on `<kml>`, such as `http://opengis.net`                      | KML 2.2                                     |
 | A boolean in another case: `<visibility>TRUE</visibility>`                        | `true`                                      |
 | No value where a number, a boolean or one of a list of words goes: `<drawOrder/>` | The element is left out                     |
 | Both `<altitudeMode>` and `<gx:altitudeMode>`, where KML allows one               | The `<altitudeMode>`; the other is left out |
@@ -484,25 +485,33 @@ parseKml(xml, fastXmlParserAdapter, {
 
 The options given as `read` are used in place of the defaults and are not
 merged with them, so spread `defaultReadOptions` to change one. There are
-ten:
+eleven:
 
-| Option             | Values                                                                 | Default                                                    |
-| ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `namespaceAliases` | Namespaces, each with the one it is read as                            | The `earth.google.com` namespaces and no namespace, as KML |
-| `booleans`         | `"exact"`, `"ignoreCase"`                                              | `"ignoreCase"`                                             |
-| `emptyScalars`     | `"error"`, `"absent"`                                                  | `"absent"`                                                 |
-| `inexactIntegers`  | `"error"`, `"round"`                                                   | `"round"`                                                  |
-| `preferElements`   | Elements to keep where KML allows one of several, as `{namespace}name` | `{http://www.opengis.net/kml/2.2}altitudeMode`             |
-| `cascadingStyles`  | `"leaveOut"`, `"style"`                                                | `"style"`                                                  |
-| `emptyGeometries`  | `"keep"`, `"leaveOut"`                                                 | `"leaveOut"`                                               |
-| `tracks`           | `"gxOnly"`, `"anyNamespace"`                                           | `"anyNamespace"`                                           |
-| `severalFeatures`  | `"error"`, `"document"`                                                | `"document"`                                               |
-| `severalHoles`     | `"error"`, `"split"`                                                   | `"split"`                                                  |
+| Option                 | Values                                                                 | Default                                                    |
+| ---------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `namespaceAliases`     | Namespaces, each with the one it is read as                            | The `earth.google.com` namespaces and no namespace, as KML |
+| `unknownRootNamespace` | `"error"`, `"kml"`                                                     | `"kml"`                                                    |
+| `booleans`             | `"exact"`, `"ignoreCase"`                                              | `"ignoreCase"`                                             |
+| `emptyScalars`         | `"error"`, `"absent"`                                                  | `"absent"`                                                 |
+| `inexactIntegers`      | `"error"`, `"round"`                                                   | `"round"`                                                  |
+| `preferElements`       | Elements to keep where KML allows one of several, as `{namespace}name` | `{http://www.opengis.net/kml/2.2}altitudeMode`             |
+| `cascadingStyles`      | `"leaveOut"`, `"style"`                                                | `"style"`                                                  |
+| `emptyGeometries`      | `"keep"`, `"leaveOut"`                                                 | `"leaveOut"`                                               |
+| `tracks`               | `"gxOnly"`, `"anyNamespace"`                                           | `"anyNamespace"`                                           |
+| `severalFeatures`      | `"error"`, `"document"`                                                | `"document"`                                               |
+| `severalHoles`         | `"error"`, `"split"`                                                   | `"split"`                                                  |
 
 The read options are for reading only. `buildKml` writes the KML namespace
 and the values of the schema, so what is built from such a document is valid
 KML: an old namespace is not written again, and neither is an element that
 had no value.
+
+Some files have a namespace on `<kml>` that is not quite the one of KML, such as
+`http://opengis.net` or `https://www.opengis.net/kml/2.2`. Whatever it is, it is read
+as the one of KML, in the whole document. With `unknownRootNamespace: "error"`, as in
+`strictReadOptions`, such a file throws. A root element that is not `<kml>` always does,
+and so does a `<kml>` in the namespace of `gx`. This is only about the namespace of
+`<kml>`: a wrong one for the prefix `gx` still means that the `gx:` elements are left out.
 
 Some real files have both altitude modes, such as `relativeToGround` and
 `relativeToSeaFloor`. The value of the `<gx:altitudeMode>` is then lost,
@@ -547,7 +556,7 @@ is read as a hole, and `buildKml` writes an `<innerBoundaryIs>` for each. With
 `severalHoles: "error"`, as in `strictReadOptions`, such a file throws. An
 `<outerBoundaryIs>` with several rings always does, since that can mean several things.
 
-`onReport` is not called for these three, since nothing is lost.
+`onReport` is not called for these three or for a namespace, since nothing is lost.
 
 What the options do not cover throws an `XmlDataError`, such as
 `<visibility>yes</visibility>`, a second `<name>` or a second geometry with coordinates:

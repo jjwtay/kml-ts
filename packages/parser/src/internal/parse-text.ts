@@ -1,11 +1,8 @@
 import type { XmlAdapter, XmlDocument } from "@xmlez/adapter";
 
-import { parseKml as parseKml22Gx } from "../generated/kml22-gx.xml.js";
-import { parseKml as parseKml23 } from "../generated/kml23.xml.js";
 import type { KmlDocument, ParseKmlTextOptions } from "../types.js";
-import { kml22GxAdapter, kml23Adapter } from "./known-content.js";
-import { parsedAdapter } from "./parsed-adapter.js";
-import { xmlReadOptions } from "./read-options.js";
+import { readKml22Gx } from "./read-kml22-gx.js";
+import { readKml23 } from "./read-kml23.js";
 import { versionOf } from "./version.js";
 
 /**
@@ -26,14 +23,7 @@ export function readKmlDocument(
   adapter: XmlAdapter,
   options?: ParseKmlTextOptions,
 ): KmlDocument {
-  const read = xmlReadOptions(options);
-  const parsed = parsedAdapter(adapter, document);
-  // The adapter has the document already, and does not look at the text.
-  const xml = "";
   return versionOf(document) === "2.3"
-    ? { version: "2.3", kml: parseKml23(xml, kml23Adapter(parsed, options?.read), read) }
-    : {
-        version: "2.2",
-        kml: parseKml22Gx(xml, kml22GxAdapter(parsed, options?.read), read),
-      };
+    ? { version: "2.3", kml: readKml23(document, adapter, options) }
+    : { version: "2.2", kml: readKml22Gx(document, adapter, options) };
 }

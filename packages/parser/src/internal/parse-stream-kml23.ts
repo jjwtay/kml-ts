@@ -1,11 +1,8 @@
 import type { Kml } from "@kml-ts/kml23";
 import type { XmlAdapter, XmlInput } from "@xmlez/adapter";
 
-import { parseKml as parseGenerated } from "../generated/kml23.xml.js";
 import type { ParseKmlStreamOptions, ParseKmzStreamOptions } from "../stream-types.js";
-import { kml23Adapter } from "./known-content.js";
-import { parsedAdapter } from "./parsed-adapter.js";
-import { xmlReadOptions } from "./read-options.js";
+import { readKml23 } from "./read-kml23.js";
 import { piecesOf, type StreamInput } from "./stream/pieces.js";
 
 /**
@@ -62,14 +59,11 @@ export function parseKmlStream(
   adapter: XmlAdapter,
   options?: ParseKmlStreamOptions,
 ): AsyncGenerator<Kml, void, undefined> {
-  const read = xmlReadOptions(options);
   return piecesOf(
     input,
     adapter,
     options,
-    (document, add) =>
-      // The adapter has the document already, and does not look at the text.
-      add(parseGenerated("", kml23Adapter(parsedAdapter(adapter, document), options?.read), read)),
+    (document, add) => add(readKml23(document, adapter, options)),
     "2.3",
   );
 }
