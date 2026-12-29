@@ -86,7 +86,9 @@ describe("an <innerBoundaryIs> with several rings", () => {
 
 describe("what is still an error", () => {
   it("is an <outerBoundaryIs> with several rings, which can mean several things", () => {
-    expect(() => parseKml(placemark(polygon("", A + B)), adapter)).toThrow(/at most one/);
+    expect(() => parseKml(placemark(polygon("", A + B)), adapter, { errors: "throw" })).toThrow(
+      /at most one/,
+    );
   });
 });
 
@@ -96,7 +98,7 @@ describe("the read option severalHoles", () => {
   it.each<[string, KmlReadOptions]>([
     ["strictReadOptions", strictReadOptions],
     ["options that do not have it", { booleans: "ignoreCase" }],
-    ['"error"', { ...defaultReadOptions, severalHoles: "error" }],
+    ['"error"', { ...defaultReadOptions, severalHoles: "error", errors: "throw" }],
   ])("throws with %s, or keeps the first", (_, read) => {
     expect(() => parseKml(xml, adapter, { read })).toThrow(/at most one <LinearRing>, found 2/);
     const reported: ParseKmlTextOptions = { read, errors: "report", onReport: () => {} };

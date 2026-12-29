@@ -64,7 +64,7 @@ export function describeRealKmzFiles(name: string, adapter: WritableZipAdapter):
 
     beforeAll(async () => {
       archive = await file.bytes();
-      kmz = await parseKml(archive, xml, options);
+      kmz = await parseKml(archive, xml, { ...options, errors: "throw" });
       source = (await readKmz(archive, adapter)).xml;
     }, TIMEOUT_MS);
 

@@ -22,6 +22,10 @@ The `earth.google.com` namespaces are the ones KML had before it became an
 OGC standard, and Google Earth wrote them for years. A `version="2.3"` on
 `<kml>` still makes the document KML 2.3, whatever its namespace.
 
+What is not in the table and not valid KML, such as `<visibility>yes</visibility>`, is
+left out, and the rest is read. Pass `onReport` to know what: see
+[Files with errors](#files-with-errors).
+
 These are the default _read options_, `defaultReadOptions`. To read valid KML
 only, pass `strictReadOptions`; a document that differs then throws an
 `XmlDataError` that says where:
@@ -29,7 +33,7 @@ only, pass `strictReadOptions`; a document that differs then throws an
 ```ts
 import { defaultReadOptions, parseKml, strictReadOptions } from "@kml-ts/parser";
 
-parseKml(xml, fastXmlParserAdapter); // forgiving
+parseKml(xml, fastXmlParserAdapter); // reads what it can
 parseKml(xml, fastXmlParserAdapter, { read: strictReadOptions }); // valid KML only
 
 // The defaults, with booleans as the schema has them:
@@ -40,7 +44,7 @@ parseKml(xml, fastXmlParserAdapter, {
 
 The options given as `read` are used in place of the defaults and are not
 merged with them, so spread `defaultReadOptions` to change one. There are
-eleven:
+twelve:
 
 | Option                 | Values                                                                 | Default                                                    |
 | ---------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -55,6 +59,11 @@ eleven:
 | `tracks`               | `"gxOnly"`, `"anyNamespace"`                                           | `"anyNamespace"`                                           |
 | `severalFeatures`      | `"error"`, `"document"`                                                | `"document"`                                               |
 | `severalHoles`         | `"error"`, `"split"`                                                   | `"split"`                                                  |
+| `errors`               | `"throw"`, `"ignore"`                                                  | `"ignore"`                                                 |
+
+`"error"` means that it counts as an error, and `errors` says what happens with those:
+with `{ ...defaultReadOptions, booleans: "exact" }` a `TRUE` is left out, and with
+`errors: "throw"` beside it such a file throws. Options without `errors` throw.
 
 The read options are for reading only. `buildKml` writes the KML namespace
 and the values of the schema, so what is built from such a document is valid
@@ -92,7 +101,7 @@ and what happens in KML 2.3, which has no `gx`.
 The location history of Google has an empty `<Point>` before each `<gx:Track>`,
 and KML allows one geometry in a placemark. Where there are several, those
 without coordinates are left out, or all but the first when none has any, so the
-track is read. Two geometries with coordinates still throw. With
+track is read. Two geometries with coordinates are still an error. With
 `emptyGeometries: "keep"`, as in `strictReadOptions`, the empty ones count too.
 `onReport` tells which were left out, as `unknownElement`.
 
@@ -109,46 +118,59 @@ reports have it in their paths: `/kml/Document/Placemark[1]`. With
 City portals write all holes of a polygon in one `<innerBoundaryIs>`. Each ring in it
 is read as a hole, and `buildKml` writes an `<innerBoundaryIs>` for each. With
 `severalHoles: "error"`, as in `strictReadOptions`, such a file throws. An
-`<outerBoundaryIs>` with several rings always does, since that can mean several things.
+`<outerBoundaryIs>` with several rings is always an error, since that can mean several
+things.
 
 `onReport` is not called for these three or for a namespace, since nothing is lost.
 
-What the options do not cover throws an `XmlDataError`, such as
+What the options do not cover is an error, such as
 `<visibility>yes</visibility>`, a second `<name>` or a second geometry with coordinates:
 see the next section. An empty element still counts where only one is allowed, so
-`<visibility/><visibility>1</visibility>` throws too, and so does an empty
+`<visibility/><visibility>1</visibility>` is one too, and so is an empty
 `<altitudeMode/>` beside a `<gx:altitudeMode>` that has a value.
 
 ## Files with errors
 
-One bad value makes `parseKml` throw, and the rest of the file is lost with it.
-With `errors: "report"` it leaves out what it cannot read, tells you, and reads
-on:
+One bad value does not make a file unreadable: `parseKml` leaves out what it cannot
+read, and reads on. Pass `onReport` to be told about it:
 
 ```ts
 const document = parseKml(xml, fastXmlParserAdapter, {
-  errors: "report",
   onReport: ({ path, message }) => console.warn(`${path}: ${message}`),
 });
 // /kml/Placemark/visibility: expected a boolean, got "yes"
 ```
 
+The option `errors` says what happens:
+
+| `errors`   | What happens with an error                                        | When it is the default                      |
+| ---------- | ----------------------------------------------------------------- | ------------------------------------------- |
+| `"ignore"` | It is left out without a sign, and the rest is read               | Without `onReport`                          |
+| `"report"` | It is left out, `onReport` is called for it, and the rest is read | With `onReport`                             |
+| `"throw"`  | `parseKml` throws an `XmlDataError`, and nothing is read          | With `strictReadOptions`, `onReport` or not |
+
+**When you change a file and write it back, pass `onReport` or `errors: "throw"`.** What
+was left out is not in the file that `buildKml` writes, and with `"ignore"` nobody
+knows.
+
 - Where KML allows one element and there are more, the first that can be read is
   kept.
 - Something without a part that it needs is left out as a whole, such as a
   `<Data>` without a `<value>`.
-- A file that is not XML, or does not have `<kml>` as its root, throws all the same.
-- `errors: "report"` without `onReport` is a `TypeError`, so that nothing is lost
-  unnoticed.
-- The read options are still those of `read`, or the defaults. These options go
-  beside `read`, not in it.
+- A file that is not XML, such as one that was cut off, or that does not have `<kml>` as
+  its root, such as a web page, throws all the same. So files of users still need a
+  `try` and `catch`.
+- `errors: "report"` without `onReport` is a `TypeError`, and so is `errors: "ignore"`
+  with it, since it would not be called.
+- `errors` beside `read` is used in place of the one in `read`, so
+  `{ read: strictReadOptions, errors: "report", onReport }` reads on.
 - Coordinates are text for the parser, so it does not check them. `toGeoJson` of
   `@kml-ts/geojson` has [the same two options](/packages/geojson#coordinates-that-cannot-be-read) for those.
 
 ## What is left out
 
 An element that KML does not have, or not in that place, is left out without an
-error. To know about it, pass `onReport`, which also works on its own:
+error, also with `errors: "throw"`. `onReport` tells you about it:
 
 ```ts
 parseKml(xml, fastXmlParserAdapter, {
@@ -158,8 +180,8 @@ parseKml(xml, fastXmlParserAdapter, {
 ```
 
 The `reason` says why: `unknownElement`, `unknownAttribute` or `unknownText`;
-`emptyValue` or `notPreferred` for what the read options left out; and with
-`errors: "report"` also `invalid`, `tooMany` or `defaultUsed`. Later versions can
+`emptyValue` or `notPreferred` for what the read options left out; and for errors
+`invalid`, `tooMany` or `defaultUsed`. Later versions can
 add others. The reports are not in the order of the document.
 
 ## In a KMZ
@@ -188,10 +210,10 @@ const kml = parseKml(xml, fastXmlParserAdapter, { read: strictReadOptions });
 
 ## Telling a bad file from a bad option
 
-A document that cannot be read throws an `XmlDataError` of `@xmlez/adapter`.
-Its message starts with the place in the document, such as
+With `errors: "throw"`, content that is not valid KML throws an `XmlDataError` of
+`@xmlez/adapter`, and a root element that is not `<kml>` always does. Its message starts with the place in the document, such as
 `/kml/Placemark/visibility: expected a boolean, got "yes"`.
 
 Read options that make no sense throw a `TypeError` before the document is
 read: a namespace cannot be read as no namespace, so a `namespaceAliases`
-entry whose value is `""` is one. So does `errors: "report"` without `onReport`.
+entry whose value is `""` is one. So do `errors: "report"` without `onReport`, and `errors: "ignore"` with it.

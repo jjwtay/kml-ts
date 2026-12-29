@@ -192,12 +192,44 @@ describe('toGeoJson with errors: "report"', () => {
   });
 });
 
+type OtherErrors = Pick<ToGeoJsonOptions, "errors">;
+
 describe("toGeoJson without it", () => {
-  it.each([{}, { errors: "throw" }] as const)("throws and does not report with %j", (options) => {
+  const document = kml(
+    `<Document>${placemark("a", point("x,y"))}${placemark("b", point("1,2"))}</Document>`,
+  );
+
+  it.each<OtherErrors>([{}, { errors: "ignore" }])(
+    "leaves out a bad geometry and keeps its feature with %j",
+    (options) => {
+      expect(
+        toGeoJson(document, { ...options, style: "togeojson" }).features.map(
+          ({ geometry, properties }) => [properties.name, geometry],
+        ),
+      ).toEqual([
+        ["a", null],
+        ["b", { type: "Point", coordinates: [1, 2] }],
+      ]);
+    },
+  );
+
+  it("reports when there is only an onReport", () => {
+    const onReport = vi.fn<(report: ToGeoJsonReport) => void>();
+    expect(toGeoJson(document, { onReport }).features).toHaveLength(2);
+    expect(onReport.mock.calls.map(([{ feature }]) => feature.name)).toEqual(["a"]);
+  });
+
+  it('throws and does not report with errors: "throw"', () => {
     const onReport = vi.fn();
-    const document = kml(placemark("p", point("x,y")));
-    expect(() => toGeoJson(document, { ...options, onReport })).toThrow(CoordinatesError);
+    expect(() => toGeoJson(document, { errors: "throw" })).toThrow(CoordinatesError);
+    expect(() => toGeoJson(document, { errors: "throw", onReport })).toThrow(CoordinatesError);
     expect(onReport).not.toHaveBeenCalled();
+  });
+
+  it('is a TypeError with errors: "ignore" and onReport, which it would never call', () => {
+    expect(() => toGeoJson(kml(""), { errors: "ignore", onReport: () => {} })).toThrow(
+      new TypeError('errors: "ignore" does not call onReport: leave out one of the two'),
+    );
   });
 });
 
@@ -217,6 +249,8 @@ describe("the types", () => {
   it("give the feature and the error", () => {
     expectTypeOf<ToGeoJsonReport["feature"]>().toEqualTypeOf<KmlFeature>();
     expectTypeOf<ToGeoJsonReport["error"]>().toEqualTypeOf<CoordinatesError>();
-    expectTypeOf<ToGeoJsonOptions["errors"]>().toEqualTypeOf<"throw" | "report" | undefined>();
+    expectTypeOf<ToGeoJsonOptions["errors"]>().toEqualTypeOf<
+      "ignore" | "report" | "throw" | undefined
+    >();
   });
 });

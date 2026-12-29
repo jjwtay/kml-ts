@@ -74,7 +74,9 @@ describe("several features in <kml>", () => {
 
   it("are read when one of them cannot be, with its new path", () => {
     const bad = "<Placemark><visibility>yes</visibility></Placemark>";
-    expect(() => read(file(A + bad))).toThrow("/kml/Document/Placemark[1]/visibility");
+    expect(() => read(file(A + bad), { errors: "throw" })).toThrow(
+      "/kml/Document/Placemark[1]/visibility",
+    );
     expect(read(file(A + bad), { errors: "report" }).reports).toEqual([
       "invalid /kml/Document/Placemark[1]/visibility",
     ]);
@@ -116,7 +118,7 @@ describe("the read option severalFeatures", () => {
   it.each<[string, KmlReadOptions]>([
     ["strictReadOptions", strictReadOptions],
     ["options that do not have it", { booleans: "ignoreCase" }],
-    ['"error"', { ...defaultReadOptions, severalFeatures: "error" }],
+    ['"error"', { ...defaultReadOptions, severalFeatures: "error", errors: "throw" }],
   ])("throws with %s", (_, options) => {
     expect(() => read(file(A + B), { read: options })).toThrow(/at most one of .*, found 2/);
   });

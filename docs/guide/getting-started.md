@@ -28,7 +28,10 @@ import { domParserAdapter } from "@xmlez/adapter-domparser";
 
 async function readKml(file: File) {
   const xml = await file.text();
-  const parsed = parseKml(xml, domParserAdapter);
+  const parsed = parseKml(xml, domParserAdapter, {
+    // Called for what is not valid KML and is left out.
+    onReport: ({ path, message }) => console.warn(`${path}: ${message}`),
+  });
 
   if (parsed.version === "2.3") {
     parsed.kml; // Kml of @kml-ts/kml23
@@ -57,8 +60,12 @@ as. Comparing `version` narrows `kml` to the types of that version.
 
 Files written by hand and by older programs are often not quite valid KML:
 an old namespace, `TRUE` for a boolean, an element with no value. `parseKml`
-reads these by default, and can be told to read valid KML only. See
+reads these by default. A value that it cannot read, such as `yes` for a boolean, is left
+out, and `onReport` tells you. It can be told to read valid KML only. See
 [Files that are not valid KML](/guide/read-options).
+
+A file that is not XML or not KML at all, such as a download that was cut off, always
+throws. So catch errors where your users open files.
 
 ## Read coordinates as numbers
 
@@ -104,12 +111,11 @@ const back = fromGeoJson(geojson); // a document for buildKml
 styles and the names of folders into the properties of the features, and reads
 them from there.
 
-Coordinates that are not numbers throw an error. To go on without them, and be
-told which feature they are in:
+A feature whose coordinates are not numbers has the geometry `null`. To be told
+which feature that is:
 
 ```ts
 toGeoJson(document, {
-  errors: "report",
   onReport: ({ feature, error }) => console.warn(feature.name, error.message),
 });
 ```

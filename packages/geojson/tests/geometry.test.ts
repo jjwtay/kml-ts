@@ -11,7 +11,8 @@ function geometryOf(
   geometry: string,
   version: (typeof VERSIONS)[number] = "2.2",
 ): Geometry | null | undefined {
-  return toGeoJson(kml(`<Placemark>${geometry}</Placemark>`, version)).features[0]?.geometry;
+  const document = kml(`<Placemark>${geometry}</Placemark>`, version);
+  return toGeoJson(document, { errors: "throw" }).features[0]?.geometry;
 }
 
 const point = (coordinates: string) => `<Point><coordinates>${coordinates}</coordinates></Point>`;

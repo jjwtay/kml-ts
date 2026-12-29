@@ -31,9 +31,10 @@ import { KML_NAMESPACE } from "./namespace.js";
  * - **Several holes.** Where an `<innerBoundaryIs>` has more than one ring, each is
  *   read as a hole.
  *
- * Elements and values that KML 2.2 does not have are not read: an element is
- * left out, and a value such as `<visibility>yes</visibility>` throws, unless
- * {@link ParseKmlTextOptions.errors} is `"report"`.
+ * What is still not valid KML then is left out: an element that KML does not
+ * have, and a value such as `<visibility>yes</visibility>`. With an
+ * {@link ParseKmlTextOptions.onReport} you are told about it, and with
+ * {@link ParseKmlTextOptions.errors} set to `"throw"` such a value throws.
  *
  * The object is frozen. Spread it to read with one of the options changed.
  *
@@ -62,6 +63,7 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
   tracks: "anyNamespace",
   severalFeatures: "document",
   severalHoles: "split",
+  errors: "ignore",
 });
 
 /**
@@ -69,7 +71,8 @@ export const defaultReadOptions: Readonly<Required<KmlReadOptions>> = Object.fre
  * booleans are `true`, `false`, `1` or `0`, and an element that takes a
  * number, a boolean or one of a list of words has to have a value, and only
  * one element may be there where KML allows one of several. Anything else
- * throws an `XmlDataError` that says where in the document it is.
+ * throws an `XmlDataError` that says where in the document it is, unless
+ * {@link ParseKmlTextOptions.errors} is given and says otherwise.
  *
  * Elements that KML does not have are still left out without an error;
  * {@link ParseKmlTextOptions.onReport} tells which.
@@ -95,14 +98,28 @@ export const strictReadOptions: Readonly<Required<KmlReadOptions>> = Object.free
   tracks: "gxOnly",
   severalFeatures: "error",
   severalHoles: "error",
+  errors: "throw",
 });
 
-/** The options for a generated parser, from those of `parseKml`. */
-export function xmlReadOptions({
+/**
+ * What happens with errors: what `errors` says, and else what `read` says,
+ * where an `onReport` makes `"report"` of `"ignore"`.
+ */
+export function errorsOf({
   read = defaultReadOptions,
   errors,
   onReport,
-}: ParseKmlTextOptions = {}): XmlReadOptions {
+}: ParseKmlTextOptions = {}): "ignore" | "report" | "throw" {
+  if (errors === "ignore" && onReport !== undefined) {
+    throw new TypeError('errors: "ignore" does not call onReport: leave out one of the two');
+  }
+  const { errors: otherwise = "throw" } = read;
+  return errors ?? (otherwise === "ignore" && onReport !== undefined ? "report" : otherwise);
+}
+
+/** The options for a generated parser, from those of `parseKml`. */
+export function xmlReadOptions(options: ParseKmlTextOptions = {}): XmlReadOptions {
+  const { read = defaultReadOptions, onReport } = options;
   // For this package and not for the generated parsers: see root-namespace.ts and known-content.ts.
   const {
     unknownRootNamespace: _namespace,
@@ -111,11 +128,12 @@ export function xmlReadOptions({
     tracks: _tracks,
     severalFeatures: _features,
     severalHoles: _holes,
+    errors: _errors,
     ...forGenerated
   } = read;
   return {
     ...forGenerated,
-    ...(errors === undefined ? {} : { errors }),
+    errors: errorsOf(options),
     ...(onReport === undefined ? {} : { onReport }),
   };
 }

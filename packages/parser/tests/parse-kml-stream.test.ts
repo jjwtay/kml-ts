@@ -4,6 +4,7 @@ import { fastXmlParserAdapter as adapter } from "@xmlez/adapter-fast-xml-parser"
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
+  defaultReadOptions,
   featuresOf,
   parseKml,
   parseKmlStream,
@@ -209,6 +210,11 @@ describe("several features in <kml>", () => {
     await expect(piecesOf(xml, options)).rejects.toThrow(/^\/kml: expected at most one/);
   });
 
+  it("are left out but for the first with severalFeatures: error and errors: ignore", async () => {
+    const read = { ...defaultReadOptions, severalFeatures: "error" } as const;
+    expect(namesIn(await piecesOf(xml, { ...SMALL, read })).flat()).toEqual([" / 1", " / 2"]);
+  });
+
   it("are left out but for the first and reported with errors: report", async () => {
     const reports: KmlReadReport[] = [];
     const more = xml.replace("</kml>", `<Folder>${placemark("4")}${placemark("5")}</Folder></kml>`);
@@ -224,13 +230,23 @@ describe("several features in <kml>", () => {
 });
 
 describe("errors and reports", () => {
-  it("throws for a value that is not valid, after the pieces before it", async () => {
-    const xml = kmlOf(
-      `<Document>${placemark("1")}${placemark("2", "<visibility>yes</visibility>")}</Document>`,
-    );
+  const xml = kmlOf(
+    `<Document>${placemark("1")}${placemark("2", "<visibility>yes</visibility>")}</Document>`,
+  );
+
+  it("leaves out a value that is not valid by default, as parseKml does", async () => {
+    expect(namesIn(await piecesOf(xml, SMALL)).flat()).toEqual([" / 1", " / 2"]);
+  });
+
+  it('is a TypeError with errors: "ignore" and onReport', async () => {
+    const options = { ...SMALL, errors: "ignore", onReport: () => {} } as const;
+    await expect(piecesOf(xml, options)).rejects.toThrow(TypeError);
+  });
+
+  it("throws for a value that is not valid with errors: throw, after the pieces before it", async () => {
     const read: KmlDocument[] = [];
     const reading = (async () => {
-      for await (const piece of parseKmlStream(xml, adapter, SMALL)) {
+      for await (const piece of parseKmlStream(xml, adapter, { ...SMALL, errors: "throw" })) {
         read.push(piece);
       }
     })();
@@ -240,11 +256,11 @@ describe("errors and reports", () => {
 
   it("reports each thing once, also of a document that goes on", async () => {
     const reports: string[] = [];
-    const xml = kmlOf(
+    const goesOn = kmlOf(
       `<Document bar="1"><visibility>yes</visibility><unknown/><Folder baz="1">${placemark("1")}${placemark("2", "<other/>")}</Folder>${placemark("3")}</Document>`,
       'foo="1"',
     );
-    await piecesOf(xml, {
+    await piecesOf(goesOn, {
       ...SMALL,
       errors: "report",
       onReport: ({ reason, name }) => reports.push(`${reason} ${name}`),
@@ -271,9 +287,9 @@ describe("errors and reports", () => {
   });
 
   it("throws for a piece longer than maxPieceLength", async () => {
-    const xml = kmlOf(placemark("x".repeat(2000)));
-    await expect(piecesOf(xml, { maxPieceLength: 1000 })).rejects.toThrow();
-    await expect(piecesOf(xml, { maxPieceLength: Infinity })).resolves.toHaveLength(1);
+    const long = kmlOf(placemark("x".repeat(2000)));
+    await expect(piecesOf(long, { maxPieceLength: 1000 })).rejects.toThrow();
+    await expect(piecesOf(long, { maxPieceLength: Infinity })).resolves.toHaveLength(1);
   });
 
   it.each([

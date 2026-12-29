@@ -38,6 +38,8 @@ describe.each(VERSIONS)("a number in KML %s", (version) => {
   });
 
   it.each(["Infinity", "0x10"])("is not what only JavaScript has: %s", (text) => {
-    expect(() => parseKml(camera(text, version), adapter)).toThrow("expected a number");
+    expect(() => parseKml(camera(text, version), adapter, { errors: "throw" })).toThrow(
+      "expected a number",
+    );
   });
 });

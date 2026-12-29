@@ -13,8 +13,8 @@ import { readKml22Gx } from "./read-kml22-gx.js";
  * @param options - How a document that is not valid KML is read; see {@link ParseKmlTextOptions}.
  * @returns The `<kml>` root element, typed by `@kml-ts/kml22-gx`.
  * @throws `XmlDataError` from `@xmlez/adapter` when the root element is not
- * `<kml>` or the content does not fit the types, a `TypeError` when the
- * options make no sense, and what the adapter throws when `xml` is not
+ * `<kml>`, and with `errors: "throw"` when the content does not fit the types,
+ * a `TypeError` when the options make no sense, and what the adapter throws when `xml` is not
  * well-formed.
  *
  * @example

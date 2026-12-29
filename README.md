@@ -28,7 +28,10 @@ something up in the [API reference](https://jjwtay.github.io/kml-ts/api/).
 import { fastXmlParserAdapter } from "@xmlez/adapter-fast-xml-parser";
 import { parseKml } from "@kml-ts/parser";
 
-const document = parseKml(xml, fastXmlParserAdapter);
+const document = parseKml(xml, fastXmlParserAdapter, {
+  // Called for what is not valid KML and is left out.
+  onReport: ({ path, message }) => console.warn(`${path}: ${message}`),
+});
 if (document.version === "2.3") {
   document.kml; // Kml of @kml-ts/kml23
 } else {
@@ -43,7 +46,8 @@ speed in Node.js 22 or later, use `saxAdapter` of `@xmlez/adapter-sax`. See
 
 Files that are not quite valid KML are read too: an old
 `http://earth.google.com/kml/2.x` namespace, `TRUE` for a boolean, an element
-with no value, an `<altitudeMode>` beside a `<gx:altitudeMode>`. Pass
+with no value, an `<altitudeMode>` beside a `<gx:altitudeMode>`. A value that cannot
+be read is left out, and `onReport` tells you. Pass
 `{ read: strictReadOptions }` to read valid KML only; see
 [`@kml-ts/parser`](packages/parser#files-that-are-not-valid-kml).
 

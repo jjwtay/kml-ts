@@ -7,7 +7,7 @@ import { decodeXmlInChunks } from "../kmz/decode-xml.js";
 import { limitOf, streamWithin } from "../kmz/limits.js";
 import { openKmz } from "../kmz/read.js";
 import { zipOf } from "../kmz/zip-of.js";
-import { defaultReadOptions } from "../read-options.js";
+import { defaultReadOptions, errorsOf } from "../read-options.js";
 import { Carry } from "./carry.js";
 import { slicesOf, type Slice } from "./slices.js";
 
@@ -34,12 +34,12 @@ function rejectFeature(
   options: ParseKmlStreamOptions | undefined,
 ): void {
   const error = new XmlDataError("/kml", "expected at most one feature, found more");
-  if (options?.errors !== "report") {
+  if (errorsOf(options) === "throw") {
     throw error;
   }
   // One that goes on was reported when it began.
   if (depth === 0 || hasSeveral) {
-    options.onReport?.({ reason: "tooMany", path: "/kml", message: error.message, error });
+    options?.onReport?.({ reason: "tooMany", path: "/kml", message: error.message, error });
   }
 }
 

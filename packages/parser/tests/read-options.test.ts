@@ -150,16 +150,17 @@ describe("reading with the default options", () => {
   it.each([
     ["<visibility/><visibility>1</visibility>"],
     ["<Point><altitudeMode/><gx:altitudeMode>clampToSeaFloor</gx:altitudeMode></Point>"],
-  ])("throws on an empty element beside one with a value: %s", (content) => {
-    expect(() => parseKml(placemark(content, GX_NAMESPACES), adapter)).toThrow(
+  ])("has an error for an empty element beside one with a value: %s", (content) => {
+    const xml = placemark(content, GX_NAMESPACES);
+    expect(() => parseKml(xml, adapter, { errors: "throw" })).toThrow(
       /expected at most one .*, found 2/,
     );
   });
 
-  it("still throws on a value no option covers", () => {
-    expect(() => parseKml(placemark("<visibility>yes</visibility>"), adapter)).toThrow(
-      XmlDataError,
-    );
+  it("has an error for a value no option covers", () => {
+    expect(() =>
+      parseKml(placemark("<visibility>yes</visibility>"), adapter, { errors: "throw" }),
+    ).toThrow(XmlDataError);
   });
 
   it("builds the KML namespace and canonical values from what it read", () => {
@@ -250,8 +251,9 @@ describe("reading both <altitudeMode> and <gx:altitudeMode>", () => {
     ],
     ["two views", "<LookAt/><Camera/>"],
     ["two times", "<TimeStamp/><TimeSpan/>"],
-  ])("still throws on %s", (_, content) => {
-    expect(() => parseKml(placemark(content, GX_NAMESPACES), adapter)).toThrow(/at most one/);
+  ])("has an error for %s", (_, content) => {
+    const xml = placemark(content, GX_NAMESPACES);
+    expect(() => parseKml(xml, adapter, { errors: "throw" })).toThrow(/at most one/);
   });
 });
 
@@ -291,7 +293,7 @@ describe("reading with options of one's own", () => {
   });
 
   it("changes one of the defaults by spreading them", () => {
-    const read: KmlReadOptions = { ...defaultReadOptions, booleans: "exact" };
+    const read: KmlReadOptions = { ...defaultReadOptions, booleans: "exact", errors: "throw" };
     const old = `xmlns="${OLD_NAMESPACES[1]}"`;
     expect(parseKml(placemark("<open/>", old), adapter, { read }).version).toBe("2.2");
     expect(() =>
@@ -330,6 +332,7 @@ describe("the read options", () => {
       tracks: "anyNamespace",
       severalFeatures: "document",
       severalHoles: "split",
+      errors: "ignore",
     });
   });
 
@@ -346,6 +349,7 @@ describe("the read options", () => {
       tracks: "gxOnly",
       severalFeatures: "error",
       severalHoles: "error",
+      errors: "throw",
     });
   });
 
@@ -357,7 +361,7 @@ describe("the read options", () => {
     expect(Object.isFrozen(strictReadOptions.preferElements)).toBe(true);
   });
 
-  it("are the read options of the generated parsers, and six of our own", () => {
+  it("are the read options of the generated parsers, and seven of our own", () => {
     expectTypeOf<
       Omit<
         KmlReadOptions,
@@ -367,6 +371,7 @@ describe("the read options", () => {
         | "tracks"
         | "severalFeatures"
         | "severalHoles"
+        | "errors"
       >
     >().toEqualTypeOf<Omit<XmlReadOptions, "errors" | "onReport" | "unknownMembers">>();
     expectTypeOf(defaultReadOptions).toExtend<KmlReadOptions>();

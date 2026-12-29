@@ -200,7 +200,9 @@ describe("toGeoJson with a fetcher", () => {
   it("is rejected for a document it cannot convert, and for a base that is no address", async () => {
     const { fetcher } = fetcherOf({});
     const bad = kml(placemark("p", "<Point><coordinates>x,y</coordinates></Point>"));
-    await expect(toGeoJson(bad, { networkLinks: true, fetcher })).rejects.toThrow(CoordinatesError);
+    await expect(toGeoJson(bad, { networkLinks: true, fetcher, errors: "throw" })).rejects.toThrow(
+      CoordinatesError,
+    );
     await expect(
       toGeoJson(kml(""), { networkLinks: true, fetcher, baseUrl: "maps/" }),
     ).rejects.toThrow(TypeError);

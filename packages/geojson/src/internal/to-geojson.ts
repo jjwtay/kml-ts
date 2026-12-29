@@ -39,8 +39,8 @@ async function withLinkedFiles(
  * @returns The features, or with a `fetcher` a promise of them. One without a
  * place has the geometry `null`.
  * @throws `CoordinatesError` of `@kml-ts/parser` when coordinates are not finite numbers,
- * unless `errors` is `"report"`, and a `TypeError` for `"report"` without
- * `onReport`. With a `fetcher` these reject the promise, as do an error of the
+ * and `errors` is `"throw"`, and a `TypeError` for `"report"` without
+ * `onReport` or `"ignore"` with it. With a `fetcher` these reject the promise, as do an error of the
  * fetcher, and a `TypeError` when `baseUrl` is not an address.
  *
  * @example
@@ -58,10 +58,9 @@ async function withLinkedFiles(
  * ```
  *
  * @example
- * With the features whose coordinates cannot be read:
+ * Told about the features whose coordinates cannot be read:
  * ```ts
  * toGeoJson(document, {
- *   errors: "report",
  *   onReport: ({ feature, error }) => console.warn(feature.name, error.message),
  * });
  * ```
