@@ -10,13 +10,20 @@ const base = process.env["DOCS_BASE"] ?? "/kml-ts/";
 /** Every package with a page under `packages/`, and in the API reference. */
 const PACKAGES = API_PACKAGES.map((entry) => entry.slug);
 
+/** The published site. Link previews need the absolute URL of their image. */
+const SITE = "https://jjwtay.github.io/kml-ts/";
+
 export default defineConfig({
   title: "kml-ts",
   titleTemplate: ":title · kml-ts",
   description:
     "Typed KML for TypeScript: types generated from the KML schemas, and a parser and builder that picks the right version.",
   base,
-  head: [["link", { rel: "icon", type: "image/svg+xml", href: `${base}logo.svg` }]],
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: `${base}logo.svg` }],
+    ["meta", { property: "og:image", content: `${SITE}social.png` }],
+    ["meta", { name: "twitter:card", content: "summary_large_image" }],
+  ],
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ["scripts/**", "tests/**", "README.md"],
