@@ -1,4 +1,5 @@
 /** Files that are made to take a lot of memory. */
+import { readKmz } from "@ac-kit/kmz-format";
 import { toGeoJson } from "@kml-ts/geojson";
 import { parseKml } from "@kml-ts/parser";
 import { fflateAdapter } from "@kml-ts/zip-adapter-fflate";
@@ -28,6 +29,14 @@ const data = file(
   '<Placemark><ExtendedData><Data name="__proto__"><value>x</value></Data></ExtendedData></Placemark>',
 );
 
+/** Those of ac-kit's README: it has no default for them. */
+const kmzLimits = {
+  maxEntries: 1000,
+  maxEntrySize: 64 * 1024 * 1024,
+  maxCompressionRatio: 200,
+  maxDirectorySize: 1024 * 1024,
+};
+
 /** What our packages do, with each adapter. */
 const ours = (read) =>
   Object.fromEntries(
@@ -45,6 +54,7 @@ const cases = {
   },
   [`a KMZ of ${Math.round(kmz.length / 1000)} kB with ${megabytes} MB in it`]: {
     ...ours((adapter) => parseKml(kmz, adapter, { zip: fflateAdapter })),
+    "ac-kit": () => readKmz(kmz, kmzLimits),
   },
   "data named __proto__": {
     ...ours((adapter) => toGeoJson(parseKml(data, adapter))),

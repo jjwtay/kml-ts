@@ -11,7 +11,8 @@ export const OURS = [
 
 /** Packages of others, installed in their latest version. */
 export const RIVALS = [
-  "@ac-kit/format-kml",
+  "@ac-kit/kml-format",
+  "@ac-kit/kmz-format",
   "@tmcw/togeojson",
   "@placemarkio/tokml",
   "@rodeo.build/kml",
