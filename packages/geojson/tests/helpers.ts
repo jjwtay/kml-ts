@@ -9,11 +9,12 @@ export function kml(body: string, version: "2.2" | "2.3" = "2.2"): KmlDocument {
   return parseKml(
     `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"${attributes}>${body}</kml>`,
     adapter,
+    { errors: "throw" },
   );
 }
 
 /** Parses one of the parser's third-party fixtures. */
 export function thirdParty(path: string): KmlDocument {
   const file = new URL(`../../parser/tests/fixtures/third-party/${path}`, import.meta.url);
-  return parseKml(readFileSync(file, "utf8"), adapter);
+  return parseKml(readFileSync(file, "utf8"), adapter, { errors: "throw" });
 }

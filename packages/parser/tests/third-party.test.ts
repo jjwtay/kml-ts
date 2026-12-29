@@ -1,7 +1,7 @@
 import { fastXmlParserAdapter as adapter } from "@xmlez/adapter-fast-xml-parser";
 import { describe, expect, it } from "vitest";
 
-import { buildKml, parseKml, strictReadOptions } from "../src/index.js";
+import { buildKml, defaultReadOptions, parseKml, strictReadOptions } from "../src/index.js";
 import {
   SLOPPY_THIRD_PARTY_FILES,
   THIRD_PARTY_FILES,
@@ -49,8 +49,10 @@ describe.each(SLOPPY_THIRD_PARTY_FILES)("%s, which is not valid KML", (path, err
     expect(() => parseKml(xml, adapter, { read: strictReadOptions })).toThrow(error);
   });
 
-  it("is read with the default read options", () => {
-    expect(parseKml(xml, adapter).version).toBe("2.2");
+  it("is read with the default read options, without an error", () => {
+    const document = parseKml(xml, adapter, { read: defaultReadOptions, errors: "throw" });
+    expect(document.version).toBe("2.2");
+    expect(parseKml(xml, adapter)).toStrictEqual(document);
   });
 
   it("is built as valid KML that parses to exactly the same document", () => {

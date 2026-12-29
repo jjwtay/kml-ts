@@ -42,7 +42,7 @@ describe.each([
     ["is there twice", "<gx:fovy>1</gx:fovy><gx:fovy>2</gx:fovy>", "tooMany", 1],
   ])("throws when it %s, or is reported", (_name, content, reason, fovy) => {
     const xml = kml(`<LookAt>${content}</LookAt>`);
-    expect(() => parseKml(xml, adapter)).toThrow(/LookAt/);
+    expect(() => parseKml(xml, adapter, { errors: "throw" })).toThrow(/LookAt/);
     const reasons: string[] = [];
     const document = parseKml(xml, adapter, {
       errors: "report",

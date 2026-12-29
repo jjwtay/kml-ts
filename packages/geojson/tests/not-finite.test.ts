@@ -41,16 +41,24 @@ const VERSIONS = ["2.2", "2.3"] as const;
 
 describe.each(VERSIONS)("a place in KML %s with a number that is not finite", (version) => {
   it.each(["north", "south", "east", "west", "rotation"])("throws for the %s of a box", (side) => {
-    expect(() => toGeoJson(overlay({ [side]: "1e400" }, version))).toThrow(CoordinatesError);
+    expect(() => toGeoJson(overlay({ [side]: "1e400" }, version), { errors: "throw" })).toThrow(
+      CoordinatesError,
+    );
   });
 
   it.each(["longitude", "latitude", "altitude"])("throws for the %s of a model", (part) => {
-    expect(() => toGeoJson(model({ [part]: "-1e400" }, version))).toThrow(CoordinatesError);
+    expect(() => toGeoJson(model({ [part]: "-1e400" }, version), { errors: "throw" })).toThrow(
+      CoordinatesError,
+    );
   });
 
   it.each(["INF", "-INF", "NaN"])("throws for %s", (text) => {
-    expect(() => toGeoJson(overlay({ north: text }, version))).toThrow(CoordinatesError);
-    expect(() => toGeoJson(model({ altitude: text }, version))).toThrow(CoordinatesError);
+    expect(() => toGeoJson(overlay({ north: text }, version), { errors: "throw" })).toThrow(
+      CoordinatesError,
+    );
+    expect(() => toGeoJson(model({ altitude: text }, version), { errors: "throw" })).toThrow(
+      CoordinatesError,
+    );
   });
 
   it('is reported with errors: "report", and the feature stays', () => {
@@ -85,7 +93,7 @@ describe("a document of a program with NaN", () => {
         },
       },
     };
-    expect(() => toGeoJson(document)).toThrow("got NaN");
+    expect(() => toGeoJson(document, { errors: "throw" })).toThrow("got NaN");
   });
 });
 

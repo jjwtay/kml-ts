@@ -116,7 +116,7 @@ export type StyleFunction<Properties extends object = object> = (
   feature: KmlFeature,
 ) => Properties | undefined;
 
-/** What {@link toGeoJson} left out, with the option `errors: "report"`. */
+/** What {@link toGeoJson} left out, for the option `onReport`. */
 export interface ToGeoJsonReport {
   /** The KML feature with the geometry that was left out. */
   readonly feature: KmlFeature;
@@ -152,16 +152,18 @@ export interface ToGeoJsonOptions {
   readonly networkLinks?: boolean;
   /**
    * What happens with a geometry whose coordinates are not finite numbers. `"throw"`
-   * throws the `CoordinatesError` of `@kml-ts/parser`. `"report"` leaves out
-   * that geometry, calls `onReport` and goes on: the feature stays, with the
-   * geometry `null` or the other parts of its `<MultiGeometry>`.
+   * throws the `CoordinatesError` of `@kml-ts/parser`. `"ignore"` leaves out
+   * that geometry without a sign, and `"report"` leaves it out and calls
+   * `onReport`. With both the feature stays, with the geometry `null` or the
+   * other parts of its `<MultiGeometry>`.
    *
-   * @defaultValue `"throw"`
+   * @defaultValue `"report"` when there is an `onReport`, and else `"ignore"`
    */
-  readonly errors?: "throw" | "report";
+  readonly errors?: "ignore" | "report" | "throw";
   /**
-   * Is called for each geometry that is left out with `errors: "report"`,
-   * which needs it. An error that it throws stops the conversion.
+   * Is called for each geometry that is left out. `errors: "report"` needs it,
+   * and with `errors: "ignore"` it is a `TypeError`, since it would not be called.
+   * An error that it throws stops the conversion.
    */
   readonly onReport?: (report: ToGeoJsonReport) => void;
 }

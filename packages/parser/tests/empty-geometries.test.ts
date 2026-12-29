@@ -89,9 +89,9 @@ describe("a placemark with several geometries", () => {
     });
   });
 
-  it("still throws when two have coordinates, or keeps the first", () => {
+  it("is an error when two have coordinates, which keeps the first", () => {
     const xml = placemark(POINT + EMPTY_TRACK + TRACK);
-    expect(() => parseKml(xml, adapter)).toThrow(/at most one of .*, found 2/);
+    expect(() => parseKml(xml, adapter, { errors: "throw" })).toThrow(/at most one of .*, found 2/);
     expect(read(xml, { errors: "report" }).kind).toBe("Point");
   });
 
@@ -166,7 +166,7 @@ describe("the read option emptyGeometries", () => {
   it.each<[string, KmlReadOptions]>([
     ["strictReadOptions", strictReadOptions],
     ["options that do not have it", { booleans: "ignoreCase" }],
-    ['"keep"', { ...defaultReadOptions, emptyGeometries: "keep" }],
+    ['"keep"', { ...defaultReadOptions, emptyGeometries: "keep", errors: "throw" }],
   ])("throws with %s", (_, options) => {
     expect(() => parseKml(xml, adapter, { read: options })).toThrow(/at most one of .*, found 2/);
   });

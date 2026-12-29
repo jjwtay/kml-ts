@@ -163,13 +163,11 @@ also to one in your own network.
 
 ### Coordinates that cannot be read
 
-By default `toGeoJson` throws the `CoordinatesError` of `@kml-ts/parser` when
-coordinates are not numbers, such as `x,y`. With `errors: "report"` it leaves out
-that geometry, tells you, and goes on:
+When coordinates are not numbers, such as `x,y`, `toGeoJson` leaves out that geometry
+and goes on. Pass `onReport` to be told about it:
 
 ```ts
 const geojson = toGeoJson(document, {
-  errors: "report",
   onReport: ({ feature, error }) => console.warn(feature.name, error.message),
 });
 ```
@@ -181,11 +179,14 @@ const geojson = toGeoJson(document, {
   without it the shape would be wrong. The same goes for a polygon with a bad hole.
 - In a `MultiGeometry` or `MultiTrack` only the bad parts are left out, with a
   report for each.
-- `errors: "report"` without `onReport` is a `TypeError`, so that nothing is lost
-  unnoticed. To ignore the reports, give an empty function.
+- With `errors: "throw"` it throws the `CoordinatesError` of `@kml-ts/parser` instead.
+  Without that option, `errors` is `"report"` when there is an `onReport`, and else
+  `"ignore"`.
+- `errors: "report"` without `onReport` is a `TypeError`, and so is `errors: "ignore"`
+  with it, since it would not be called.
 - With a `fetcher` it is the same for the features of the linked files.
 - `parseKml` has [the same two options](../parser#files-with-errors) for what else
-  can be wrong in a file. Give both to read as much of it as there is.
+  can be wrong in a file. Give both an `onReport` to know all that was left out.
 
 ### What becomes what
 

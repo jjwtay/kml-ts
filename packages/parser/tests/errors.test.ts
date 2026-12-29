@@ -4,8 +4,10 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
   buildKml,
+  defaultReadOptions,
   parseKml,
   strictReadOptions,
+  type KmlReadOptions,
   type KmlReadReport,
   type ParseKmlTextOptions,
 } from "../src/index.js";
@@ -61,8 +63,82 @@ describe("onReport", () => {
     ]);
   });
 
-  it("does not make errors go away on its own", () => {
-    expect(() => reporting(placemark("<visibility>yes</visibility>"))).toThrow(XmlDataError);
+  it('is enough for errors: "report"', () => {
+    const { feature, reports } = reporting(placemark("<name>a</name><visibility>yes</visibility>"));
+    expect(feature).toEqual({ kind: "Placemark", name: "a" });
+    expect(reports).toEqual(["invalid /kml/Placemark/visibility"]);
+  });
+
+  it.each([
+    ["the strict options", { read: strictReadOptions }],
+    ["read options that do not say so", { read: {} }],
+    ['errors: "throw"', { errors: "throw" }],
+  ] as const)("does not make errors go away with %s", (_name, options) => {
+    const onReport = vi.fn<(report: KmlReadReport) => void>();
+    const parse = (body: string) => parseKml(placemark(body), adapter, { ...options, onReport });
+    expect(() => parse("<visibility>yes</visibility>")).toThrow(XmlDataError);
+    parse("<drawOrder>1</drawOrder>");
+    expect(onReport.mock.calls.map(([{ reason }]) => reason)).toEqual(["unknownElement"]);
+  });
+});
+
+describe('errors: "ignore"', () => {
+  const xml = placemark("<name>a</name><name>b</name><visibility>yes</visibility><open>1</open>");
+  const rest = { kind: "Placemark", name: "a", open: true };
+
+  it.each([
+    ["is the default", undefined],
+    ["can be set", { errors: "ignore" }],
+    ["is in the default read options", { read: { ...defaultReadOptions, booleans: "exact" } }],
+    ["can be set in read options", { read: { errors: "ignore" } }],
+    ["wins over the read options", { read: strictReadOptions, errors: "ignore" }],
+  ] as const)("%s, and leaves out what cannot be read", (_name, options) => {
+    expect(parseKml(xml, adapter, options).kml.AbstractFeatureGroup).toEqual(rest);
+  });
+
+  it("reads the same as with reports", () => {
+    expect(parseKml(xml, adapter)).toEqual(reporting(xml, { errors: "report" }).document);
+  });
+
+  it("rejects what is not a <kml> element, or not XML", () => {
+    expect(() => parseKml("<html/>", adapter)).toThrow(XmlDataError);
+    expect(() => parseKml("<kml><Placemark></kml>", adapter)).toThrow("Placemark");
+  });
+
+  it("is a TypeError with onReport, which it would never call", () => {
+    expect(() => parseKml(xml, adapter, { errors: "ignore", onReport: () => {} })).toThrow(
+      new TypeError('errors: "ignore" does not call onReport: leave out one of the two'),
+    );
+  });
+
+  it("is for the KML of a KMZ too", async () => {
+    const zip = fakeZip([["doc.kml", xml]]);
+    const { document } = await parseKml(new Uint8Array(), adapter, { zip });
+    expect(document.kml.AbstractFeatureGroup).toEqual(rest);
+    await expect(parseKml(new Uint8Array(), adapter, { zip, errors: "throw" })).rejects.toThrow(
+      XmlDataError,
+    );
+  });
+
+  it.each([
+    ["kml22-gx", parseKml22Gx],
+    ["kml23", parseKml23],
+  ] as const)("is the default of @kml-ts/parser/%s too", (_name, parse) => {
+    expect(parse(xml, adapter).AbstractFeatureGroup).toEqual(rest);
+    expect(() => parse(xml, adapter, { read: strictReadOptions })).toThrow(XmlDataError);
+  });
+});
+
+describe('errors: "throw"', () => {
+  const xml = placemark("<visibility>yes</visibility>");
+
+  it.each([
+    ["can be set", { errors: "throw" }],
+    ["is in the strict read options", { read: strictReadOptions }],
+    ["is what read options without it have", { read: { booleans: "ignoreCase" } }],
+    ["wins over the read options", { read: defaultReadOptions, errors: "throw" }],
+  ] as const)("%s", (_name, options) => {
+    expect(() => parseKml(xml, adapter, options)).toThrow(XmlDataError);
   });
 });
 
@@ -151,13 +227,6 @@ describe('errors: "report"', () => {
     expect(() => parseKml(kml(""), adapter, options)).toThrow(TypeError);
   });
 
-  it("throws when it is not set, or set to throw", () => {
-    const xml = placemark("<visibility>yes</visibility>");
-    const onReport = vi.fn();
-    expect(() => parseKml(xml, adapter, { errors: "throw", onReport })).toThrow(XmlDataError);
-    expect(onReport).not.toHaveBeenCalled();
-  });
-
   it("is for the KML of a KMZ too", async () => {
     const reports: string[] = [];
     const xml = placemark("<name>a</name><visibility>yes</visibility>");
@@ -201,5 +270,12 @@ describe("a whole number that a number cannot hold", () => {
 describe("the types", () => {
   it("are those of the generated parsers", () => {
     expectTypeOf<KmlReadReport>().toEqualTypeOf<XmlReadReport>();
+  });
+
+  it("have the three modes, and only two in the read options", () => {
+    expectTypeOf<ParseKmlTextOptions["errors"]>().toEqualTypeOf<
+      "ignore" | "report" | "throw" | undefined
+    >();
+    expectTypeOf<KmlReadOptions["errors"]>().toEqualTypeOf<"ignore" | "throw" | undefined>();
   });
 });

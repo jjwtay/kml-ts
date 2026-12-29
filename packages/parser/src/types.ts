@@ -185,7 +185,8 @@ export interface KmlReadOptions {
    * where KML allows one. `"document"` reads them as the content of one new
    * `<Document>`, in the same order; {@link buildKml} then writes that
    * `<Document>`, and errors and reports have it in their paths. `"error"`
-   * throws, or keeps the first with `errors: "report"`.
+   * makes it an error: with `errors: "throw"` it throws, and else the first is
+   * kept.
    *
    * @defaultValue `"error"`
    */
@@ -194,15 +195,27 @@ export interface KmlReadOptions {
    * What happens when an `<innerBoundaryIs>` has several rings, where KML allows
    * one. City portals write all holes of a polygon like that. `"split"` reads
    * each ring as a hole, as if it had an `<innerBoundaryIs>` of its own;
-   * {@link buildKml} then writes them so. `"error"` throws, or keeps the first
-   * with `errors: "report"`.
+   * {@link buildKml} then writes them so. `"error"` makes it an error: with
+   * `errors: "throw"` it throws, and else the first is kept.
    *
-   * An `<outerBoundaryIs>` with several rings always throws, since that can
+   * An `<outerBoundaryIs>` with several rings is always an error, since that can
    * mean several things.
    *
    * @defaultValue `"error"`
    */
   readonly severalHoles?: "split" | "error";
+  /**
+   * What happens with an error: content that is not valid KML and that the other
+   * options do not forgive. Where they say that something throws, that is with
+   * `"throw"`. `"ignore"` leaves it out without a sign, or with a report when
+   * there is an {@link ParseKmlTextOptions.onReport}.
+   *
+   * {@link ParseKmlTextOptions.errors} is used in place of this one, and says
+   * what is left out. This one is there so that {@link strictReadOptions} throw.
+   *
+   * @defaultValue `"throw"`
+   */
+  readonly errors?: "ignore" | "throw";
 }
 
 /**
@@ -268,8 +281,9 @@ export interface ParseKmlTextOptions {
   readonly read?: KmlReadOptions;
   /**
    * What happens with content that is not valid KML and that `read` does not
-   * forgive. `"throw"` throws an `XmlDataError`. `"report"` leaves it out,
-   * calls `onReport` and reads on:
+   * forgive. `"throw"` throws an `XmlDataError`, and nothing is read.
+   * `"ignore"` leaves it out without a sign, and `"report"` leaves it out and
+   * calls `onReport`. With both, the rest is read:
    *
    * - A value that cannot be read is left out, and so is an object without
    *   something that it needs, such as a `<Data>` without a `<value>`.
@@ -277,15 +291,22 @@ export interface ParseKmlTextOptions {
    *   read is kept.
    *
    * What is read is always valid for the types. A document that is not XML, or
-   * not a `<kml>` element, throws with either.
+   * not a `<kml>` element, throws with each of them.
    *
-   * @defaultValue `"throw"`
+   * Do not use `"ignore"` for a file that you change and write back: what was
+   * left out is then lost, and nobody knows.
+   *
+   * @defaultValue What the `errors` of `read` say, which is `"ignore"` in
+   * {@link defaultReadOptions} and `"throw"` in {@link strictReadOptions}. An
+   * `onReport` makes `"report"` of that `"ignore"`, and does not change `"throw"`.
    */
-  readonly errors?: "throw" | "report";
+  readonly errors?: "ignore" | "report" | "throw";
   /**
    * Is called for all that the document has and the result does not, such as
-   * an element that KML does not have. `errors: "report"` needs it. It does not
-   * change what is read, and an error that it throws stops the parsing. The
+   * an element that KML does not have. `errors: "report"` needs it, and with
+   * `errors: "ignore"` it is a `TypeError`, since it would not be called. It does
+   * not change what is read, except that errors are reported where they were
+   * ignored, and an error that it throws stops the parsing. The
    * reports are not in the order of the document, and most come at the end.
    *
    * @defaultValue None: such content is left out without a sign.

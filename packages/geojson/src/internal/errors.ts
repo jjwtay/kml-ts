@@ -21,13 +21,19 @@ export function unlessBad<T>(convert: () => T, otherwise: T, onError: OnCoordina
 
 /** What to do with the errors of a feature, by the options `errors` and `onReport`. */
 export function errorHandler({
-  errors,
   onReport,
+  errors = onReport === undefined ? "ignore" : "report",
 }: ToGeoJsonOptions): (feature: KmlFeature) => OnCoordinatesError {
-  if (errors !== "report") {
+  if (errors === "throw") {
     return () => (error) => {
       throw error;
     };
+  }
+  if (errors === "ignore") {
+    if (onReport !== undefined) {
+      throw new TypeError('errors: "ignore" does not call onReport: leave out one of the two');
+    }
+    return () => () => {};
   }
   if (onReport === undefined) {
     throw new TypeError('errors: "report" needs the option onReport');

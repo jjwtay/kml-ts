@@ -16,9 +16,10 @@ import { parseKmlText } from "./parse-text.js";
  * {@link KmlReadOptions} as `read` in `options`, such as
  * {@link strictReadOptions} to read valid KML only.
  *
- * Anything else that KML does not allow throws, and one bad value then loses
- * the whole document. With `errors: "report"` it is left out and reported to
- * `onReport` instead.
+ * Anything else that KML does not allow is left out, and the rest is read. Pass
+ * an `onReport` to be told what was left out, or `errors: "throw"` to have an
+ * error instead: do one of the two when you write the document back, since what
+ * was left out is then lost.
  *
  * When the version is known beforehand, `parseKml` of `@kml-ts/parser/kml22-gx`
  * or `@kml-ts/parser/kml23` reads that version only, without the code for
@@ -43,9 +44,9 @@ import { parseKmlText } from "./parse-text.js";
  * For a KMZ archive, a promise of a {@link ParsedKmz}, or of a
  * {@link StoredKmz} with `dataUrls: true`.
  * @throws `XmlDataError` from `@xmlez/adapter` when the root element is not
- * `<kml>` or the content does not fit the types, in a way the read options
- * do not forgive and `errors: "report"` cannot leave out; a `TypeError` when
- * the options make no sense, such as `errors: "report"` without `onReport`; and
+ * `<kml>`, and with `errors: "throw"` when the content does not fit the types in
+ * a way the read options do not forgive; a `TypeError` when the options make no
+ * sense, such as `errors: "report"` without `onReport`; and
  * what the adapter throws when `xml` is not well-formed. For a KMZ archive
  * these reject the promise, as do a {@link KmzError} when there is no zip
  * adapter, no `.kml` file in the archive, or more in it than `maxKmlBytes` or
@@ -63,6 +64,14 @@ import { parseKmlText } from "./parse-text.js";
  * } else {
  *   document.kml; // Kml of @kml-ts/kml22-gx
  * }
+ * ```
+ *
+ * @example
+ * Told what is not valid KML and was left out:
+ * ```ts
+ * parseKml(xml, fastXmlParserAdapter, {
+ *   onReport: ({ path, message }) => console.warn(`${path}: ${message}`),
+ * });
  * ```
  *
  * @example
