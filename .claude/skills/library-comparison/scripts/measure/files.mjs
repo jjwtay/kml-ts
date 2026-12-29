@@ -76,7 +76,8 @@ const FEATURE = /^(?:Document|Folder|Placemark|NetworkLink|\w+Overlay|Tour)$/;
  * Each value of a document with its path, and how often it is there. Several
  * features in `<kml>` count as those of one `<Document>`: kml-ts writes them so,
  * and nothing is lost by that. An element with an older name counts as the one
- * that replaced it, and `FF` is `ff` in a color, whatever library wrote it.
+ * that replaced it, and `#FF0000FF` is `ff0000ff` in a color, whatever library
+ * wrote it.
  */
 function values(xml) {
   const found = new Map();
@@ -96,7 +97,7 @@ function values(xml) {
     const children = Array.from(element.childNodes).filter((node) => node.nodeType === 1);
     const text = element.textContent ?? "";
     if (children.length === 0 && text.trim() !== "") {
-      add(path, COLOR.test(element.localName) ? text.toLowerCase() : text);
+      add(path, COLOR.test(element.localName) ? text.trim().toLowerCase().replace(/^#/, "") : text);
     }
     const features = children.filter((child) => FEATURE.test(child.localName));
     const inDocument = parent === "" && features.length > 1 ? features : [];

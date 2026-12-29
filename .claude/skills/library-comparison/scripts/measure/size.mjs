@@ -24,8 +24,8 @@ const ours = {
 
 /** They are not installed beside our published packages. */
 const others = {
-  "ac-kit: read": 'export { parseKml } from "@ac-kit/format-kml";',
-  "ac-kit: read and write": 'export { parseKml, printKml } from "@ac-kit/format-kml";',
+  "ac-kit: read": 'export { parseKml } from "@ac-kit/kml-format";',
+  "ac-kit: read and write": 'export { parseKml, printKml } from "@ac-kit/kml-format";',
   "togeojson: to GeoJSON": 'export { kml } from "@tmcw/togeojson";',
   "togeojson and tokml: both ways":
     'export { kml } from "@tmcw/togeojson";export { toKML } from "@placemarkio/tokml";',
@@ -35,7 +35,7 @@ const others = {
 
 const kB = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 const sizes = await Promise.all(
-  Object.entries({ ...ours, ...(isInstalled("@ac-kit/format-kml") ? others : {}) }).map(
+  Object.entries({ ...ours, ...(isInstalled("@ac-kit/kml-format") ? others : {}) }).map(
     async ([bundle, contents]) => {
       try {
         const { outputFiles } = await build({
