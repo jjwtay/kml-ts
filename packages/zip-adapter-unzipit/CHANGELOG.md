@@ -1,5 +1,12 @@
 # @kml-ts/zip-adapter-unzipit
 
+## 0.13.0
+
+### Patch Changes
+
+- Updated dependencies [7dfadbc]
+  - @kml-ts/parser@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes
