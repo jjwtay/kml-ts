@@ -64,8 +64,8 @@ const document = parseKml(xml, domParserAdapter);
 ```
 
 - **`saxAdapter` makes `parseKml` faster.** Reading a file with 10,000
-  placemarks took about a third less time than with `fastXmlParserAdapter`, in
-  Node.js 24. It needs Node.js 22 or later.
+  placemarks took less than half the time that it takes with `fastXmlParserAdapter`,
+  in Node.js 24. It needs Node.js 22 or later.
 - **`fastXmlParserAdapter` can fail to load in a browser,** with
   `Buffer is not defined`. As of version 0.13.0 one of its dependencies needs the
   `Buffer` of Node.js. Production builds of Vite 8 and webpack 5 leave that part
@@ -85,9 +85,9 @@ const document = parseKml(xml, domParserAdapter);
 
   | What is imported                                | `fastXmlParserAdapter` | `saxAdapter` | `domParserAdapter` |
   | ----------------------------------------------- | ---------------------- | ------------ | ------------------ |
-  | `parseKml` for [one version](#one-version-only) | 68 kB                  | 29 kB        | 18 kB              |
-  | `parseKml` and `buildKml` for one version       | 80 kB                  | 41 kB        | 30 kB              |
-  | `parseKml` and `buildKml` of `@kml-ts/parser`   | 110 kB                 | 72 kB        | 60 kB              |
+  | `parseKml` for [one version](#one-version-only) | 72 kB                  | 31 kB        | 20 kB              |
+  | `parseKml` and `buildKml` for one version       | 85 kB                  | 45 kB        | 33 kB              |
+  | `parseKml` and `buildKml` of `@kml-ts/parser`   | 114 kB                 | 74 kB        | 63 kB              |
 
 - **`fastXmlParserAdapter` is the most tolerant of mistakes in the XML.** The
   others throw an `XmlParseError` for some documents that it reads:
