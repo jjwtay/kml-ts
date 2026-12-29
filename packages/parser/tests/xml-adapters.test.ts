@@ -61,9 +61,12 @@ it("reads a document that starts with a style sheet with every adapter", () => {
   expect(parseKml(xml, fastXmlParserAdapter)).toStrictEqual(document);
 });
 
-it("reports an attribute named __proto__", () => {
+it.each([
+  ["saxAdapter", saxAdapter],
+  ["domParserAdapter", domAdapter],
+])("reports an attribute named __proto__ with %s", (_name, adapter) => {
   const xml = `<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark __proto__="a"/></kml>`;
   const paths: string[] = [];
-  parseKml(xml, saxAdapter, { onReport: ({ path }) => paths.push(path) });
+  parseKml(xml, adapter, { onReport: ({ path }) => paths.push(path) });
   expect(paths).toEqual(["/kml/Placemark/@__proto__"]);
 });
