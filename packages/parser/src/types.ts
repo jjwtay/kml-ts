@@ -254,7 +254,9 @@ export interface KmlReadReport {
   /**
    * Where it is: `/kml/Placemark/LookAt/roll` for an element and
    * `/kml/Placemark/@foo` for an attribute, with an index such as
-   * `/kml/Placemark/name[1]` when there are several.
+   * `/kml/Placemark/name[1]` when there can be several. It starts at 0 and counts
+   * the elements with the same name: `/kml/Document/Folder[0]` is the first
+   * folder, also when it comes after a placemark.
    */
   readonly path: string;
   /**
