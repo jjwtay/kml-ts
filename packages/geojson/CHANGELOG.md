@@ -1,5 +1,12 @@
 # @kml-ts/geojson
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [e68c28e]
+  - @kml-ts/parser@0.13.1
+
 ## 0.13.0
 
 ### Minor Changes
