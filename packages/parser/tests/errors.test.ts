@@ -178,6 +178,20 @@ describe('errors: "report"', () => {
     expect(reports).toEqual(["invalid /kml/Placemark/ExtendedData/Data[0]"]);
   });
 
+  it("counts the features with the same name in a path, and not those before with another", () => {
+    const bad = "<visibility>yes</visibility>";
+    const xml = kml(
+      `<Document><Placemark/><Folder>${bad}</Folder><Placemark>${bad}</Placemark></Document>`,
+    );
+    expect(reporting(xml, options).reports).toEqual([
+      "invalid /kml/Document/Folder[0]/visibility",
+      "invalid /kml/Document/Placemark[1]/visibility",
+    ]);
+    expect(() => parseKml(xml, adapter, { errors: "throw" })).toThrow(
+      "/kml/Document/Folder[0]/visibility: ",
+    );
+  });
+
   it("never gives an optional element its default", () => {
     const style = `<Style><LineStyle><width>2</width><gx:outerWidth>foo</gx:outerWidth></LineStyle></Style>`;
     const { feature, reports } = reporting(placemark(style), options);
