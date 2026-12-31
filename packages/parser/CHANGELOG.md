@@ -1,5 +1,13 @@
 # @kml-ts/parser
 
+## 0.13.1
+
+### Patch Changes
+
+- e68c28e: The index in the paths of errors and reports counts the elements with the same name. The first `<Folder>` after two `<Placemark>` is now `/kml/Document/Folder[0]`, and was `/kml/Document/Folder[2]`. What is read and written stays the same, but code that compares or stores these paths gets other indexes.
+- @kml-ts/kml22-gx@0.13.1
+  - @kml-ts/kml23@0.13.1
+
 ## 0.13.0
 
 ### Minor Changes
